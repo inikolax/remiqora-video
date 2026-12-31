@@ -84,7 +84,7 @@ def _cast_list(cast) -> list[dict]:
 
 def person(cast: list[dict], i: int) -> bool:
     """A human hero: the car rules (seated inside, standing by it) are for people only - a robot that IS the car, or a
-    dog, is not a passenger (GPU test 2026-11-10, «Стальные стражи»: the robot Volt was put «inside the car»)."""
+    dog, is not a passenger (GPU test 2026-11-10: a robot was put «inside the car»)."""
     return 0 <= i < len(cast) and (cast[i].get("kind") or "person") == "person"
 
 
@@ -198,7 +198,7 @@ def plural(text: str) -> bool:
     return any(w in _PLURAL for w in _words(text))
 
 
-# Cars (GPU test «Полный газ: Рио» 2026-11-10, the owner: «люди плывут по асфальту, девушка проходит сквозь машины»):
+# Cars (GPU test: people glided along the asphalt and walked through cars):
 # a car action with no hero named got the scene's heroine as its face, and H3 drew her standing on the highway gliding
 # along with the traffic; «leans out of the car window» became standing on the car. A car with no hero named is a
 # shot of cars only; a hero in a car stays seated inside it, and the prompt asks for solid cars.
@@ -207,7 +207,7 @@ _VEHICLE_EN = {"car", "cars", "truck", "trucks", "suv", "van", "motorcycle", "ve
 _IN_CAR = ("за рулем", "сиденье", "сиденьи", "из окна", "в окне", "в машине", "в салоне", "behind the wheel", "seat", "window",
            # the driver's verbs: «Марко разворачивает маслкар в заносе» is at the wheel
            "разворачива", "ведет", "гонит", "жмет", "тормозит", "дрифт", "занос")
-# Second GPU test (the owner: «люди выходят сквозь машины, полицейский стоя, машина едет назад»): a hero «ставит
+# Second GPU test (people got out through car bodies, cars drove backwards): a hero «ставит
 # внедорожник поперёк моста» was drawn standing on the road, a car drove backwards. A hero with a car is at its wheel
 # unless the action puts them by it («стоит у», «выходит из»), and the cars drive nose first.
 _OUT_OF_CAR = ("стоит у", "стоят у", "стоит возле", "стоят возле", "рядом с", "выходит", "выходят", "выпрыгивает",
@@ -217,7 +217,7 @@ CAR_PHYSICS = ("Real physics: the cars are solid and never pass through each oth
                "nobody stands or walks on the road among moving traffic.")
 IN_CAR_ACTION = ("{who} stays inside the car the whole time, seen through the windshield or the side window, at most "
                  "leaning out of the window; {who} never stands on the road or walks through a car.")
-# Third GPU test (the owner: «все люди вылазят сквозь машину», «смотрит вбок - там персонаж»): heroes «у машины» were
+# Third GPU test (climbing through car bodies, doubles in the look's direction): heroes «у машины» were
 # drawn climbing out through the car body, and a hero looking off-screen got a double of a hero in that direction.
 # By a car the heroes stand still in front of it, the car closed behind them; a look goes just past the lens.
 BY_CAR = ("{who} already stand{s} outside the car from the first frame, a step in front of it, the car parked behind "
@@ -256,7 +256,7 @@ def words_of(text: str) -> int:
     return len(re.findall(r"[\w'-]+", text or ""))
 
 
-# The camera moves (the owner, 2026-11-10: «фон будто статичный, мы же кино делаем — нужны динамичные сцены»): every
+# The camera moves (a static background looks dead, the scenes must be dynamic): every
 # shot gets a camera move and a living background instead of «static camera». A scene opens on a wide establishing
 # move; the actions cycle through the moves; a line keeps the speaker in a close-up, the camera drifting gently.
 OPENING_MOVES = ("a slow sweeping crane shot descending", "a smooth drone-like glide forward", "a slow orbit")
@@ -448,7 +448,7 @@ def prompt_of(shot: dict, cast: list[dict], looks_en: dict[int, dict], photos: l
         elif lst:
             # shot / reverse shot: the speaker alone, the listener off-screen. Any over-the-shoulder wording (the
             # listener's picture or not, «exactly two people») made H3 draw both facing the camera plus a third person
-            # from behind, and the listener's face drifted without a picture (GPU tests 2026-11-09, «Зонт»). A look
+            # from behind, and the listener's face drifted without a picture (GPU tests 2026-11-09). A look
             # «off-screen to the right at the other person» drew that person (a double) on that side (2026-11-10):
             # the eyes go just past the lens and nobody else is named.
             side = "left" if shot.get("gaze") == "left" else "right"

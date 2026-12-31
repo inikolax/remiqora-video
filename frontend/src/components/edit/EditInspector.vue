@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The montage's panel, in four tabs - the selection opens its own: «Клип» - the selected clip (its trims, its take,
+// The montage's panel, in five tabs - the selection opens its own (a line of «Слова»: CaptionStyles): «Клип» - the selected clip (its trims, its take,
 // its speed and level, the seam before it in a line, cut / copy / remove, «Как было»), a seam (the two clips it joins,
 // what the join is and why it jumps, «Вернуть стык», the transition and its length, «Проиграть стык») or a piece
 // «Поверх»; «Цвет» - the look over the video and the precise correction of the clip, its scene or the whole video;
@@ -12,7 +12,8 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Icon from '../Icon.vue'
 import HelpQ from '../HelpQ.vue'
-import { COLOR_DEFAULT, ED, FRAME, MIN_CLIP, SEAM, SEAM_ICON, SEAM_NAME, SPEEDS, TD, TR_NAME, clipOf, duplicate, fileUrl, flushEdit, mendSeam, overlayOf, overlayScenes, remove, resetClip, resetEdit, restoreScene, seamKind, seamOf, seamWhy, setOverlayScene, setTake, setTr, soundOf, split, tc, touch, trim, trimOverlay, xn, type Clip, type ClipColor, type Overlay } from '../../lib/edit'
+import CaptionStyles from './CaptionStyles.vue'
+import { COLOR_DEFAULT, CUE, ED, FRAME, MIN_CLIP, SEAM, SEAM_ICON, SEAM_NAME, SPEEDS, TD, TR_NAME, clipOf, duplicate, fileUrl, flushEdit, mendSeam, overlayOf, overlayScenes, remove, resetClip, resetEdit, restoreScene, seamKind, seamOf, seamWhy, setOverlayScene, setTake, setTr, soundOf, split, tc, touch, trim, trimOverlay, xn, type Clip, type ClipColor, type Overlay } from '../../lib/edit'
 import { P, projectCall } from '../../lib/project'
 import { api } from '../../lib/api'
 import { banner } from '../../lib/store'
@@ -24,14 +25,15 @@ const router = useRouter()
 const { t } = useI18n()
 const emit = defineEmits<{ addSound: [] }>()
 const c = computed(() => (ED.sel && ED.sel !== 'music' ? clipOf(ED.sel) : null))
-type Tab = 'clip' | 'color' | 'sound' | 'out'
-const TABS: { k: Tab; icon: string }[] = [{ k: 'clip', icon: 'cut' }, { k: 'color', icon: 'image' }, { k: 'sound', icon: 'music' }, { k: 'out', icon: 'export' }]
+type Tab = 'clip' | 'color' | 'sound' | 'words' | 'out'
+const TABS: { k: Tab; icon: string }[] = [{ k: 'clip', icon: 'cut' }, { k: 'color', icon: 'image' }, { k: 'sound', icon: 'music' }, { k: 'words', icon: 'pen' }, { k: 'out', icon: 'export' }]
 const tab = ref<Tab>('out')
 // a selection opens its tab: a sound or the track - «Звук», a clip, a seam, «Поверх» - «Клип» (a clip picked while
 // «Цвет» is open stays there - its colour is what is being set); nothing selected leaves «Клип» for «Вывод»
 watch(() => ED.sel, (s) => {
   if (!s) { if (tab.value === 'clip') tab.value = 'out'; return }
-  if (s === 'music' || soundOf(s)) tab.value = 'sound'
+  if (s.startsWith(CUE)) tab.value = 'words'
+  else if (s === 'music' || soundOf(s)) tab.value = 'sound'
   else if (!(tab.value === 'color' && clipOf(s))) tab.value = 'clip'
 }, { immediate: true })
 watch(() => c.value?.id, (id) => { ED.colorScope = id ? 'clip' : 'video'; ED.colorSceneId = c.value?.scene || null }, { immediate: true })
@@ -197,7 +199,7 @@ defineExpose({ upload })
   <!-- the tabs: what is selected opens its own (a clip, a seam, «Поверх» - «Клип»; a sound, the track - «Звук») -->
   <div class="ei-tabs" role="tablist" :aria-label="t('edit.montage')">
     <button v-for="x in TABS" :key="x.k" type="button" role="tab" :aria-selected="tab === x.k" :class="{ on: tab === x.k }" @click="tab = x.k">
-      <Icon :name="x.icon" :size="14" />{{ t(`edit.tab.${x.k}`) }}</button>
+      <Icon :name="x.icon" :size="14" />{{ x.k === 'words' ? t('captions.tab') : t(`edit.tab.${x.k}`) }}</button>
   </div>
 
   <template v-if="tab === 'clip'">
@@ -335,6 +337,8 @@ defineExpose({ upload })
       <p class="ei-color-note">{{ !c || ED.colorScope === 'video' ? t('edit.scope.videoHint') : ED.colorScope === 'scene' ? t('edit.scope.sceneHint') : t('edit.sceneColorHint') }}</p>
     </div>
   </div>
+
+  <CaptionStyles v-else-if="tab === 'words'" />
 
   <template v-else-if="tab === 'sound'">
   <!-- a sound from a file -->

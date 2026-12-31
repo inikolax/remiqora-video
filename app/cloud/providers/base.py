@@ -60,6 +60,14 @@ class Provider:
         """A disk and a server with it; -> the record kept in cloud.json: {id, volume_id, datacenter, url, ...}."""
         raise NotImplementedError
 
+    def cleanup(self, name: str) -> None:
+        """Every server and disk named `name` removed: a create() whose answer was lost (a timeout, the studio closed)
+        may have made them though the studio has no record. Raises ProviderError when it could not look."""
+
+    def cleanup(self, name: str) -> None:
+        """Every server and disk named `name` removed: a create() whose answer was lost (a timeout, the studio closed)
+        may have made them though the studio has no record. Raises ProviderError when it could not look."""
+
     def status(self, pod: dict) -> str:
         """starting | running | stopped | error | missing"""
         raise NotImplementedError

@@ -12,7 +12,7 @@ body.graph .head { flex: none; }
 .graph-tools .ghost { text-decoration: none; }
 .graph-tools .nowrap { white-space: nowrap; }
 /* the tool bar's pop-ups («Добавить», «Линии») open over the «Стиль проекта» bar under it, not beneath it */
-.graph-canvas .graph-bars > .graph-tools { position: relative; inset: auto; z-index: 6; }
+.graph-canvas .graph-bars > .graph-tools { position: relative; inset: auto; z-index: 8; }
 .graph-tools .sep { width: 1px; height: 20px; background: var(--rule); margin: 0 4px; }
 .graph-tools .view-only { font-size: 12px; color: var(--faint); padding: 0 4px 0 2px; }
 
@@ -106,24 +106,76 @@ body.graph .head { flex: none; }
 }
 
 /* ---------- the editor (#/g/<id>) ---------- */
-.ge-node { position: relative; width: 240px; border-radius: 12px; background: var(--panel); border: 1px solid var(--rule); color: var(--text); font-size: 12px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .3); padding-bottom: 2px; }
+/* a card: one width (aligned columns), 12 px corners, the header a row of 40 px, the ports in rows of 22 px under it
+   (graphDoc PORT_HEAD / PORT_PAD / PORT_ROW - «Упорядочить» counts on them), 10 px side padding everywhere */
+.ge-node { position: relative; width: 256px; border-radius: 12px; background: var(--panel); border: 1px solid var(--rule); color: var(--text); font-size: 12px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .3); padding-bottom: 2px; transition: border-color .15s, box-shadow .15s; }
 .ge-node:hover { border-color: var(--rule-3); }
-.ge-node.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-deep), 0 6px 18px rgba(0, 0, 0, .3); }
+.ge-node.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent), 0 10px 28px rgba(0, 0, 0, .45); }
 .ge-node.now { border-color: var(--h); box-shadow: 0 0 0 3px color-mix(in srgb, var(--h) 35%, transparent); }
 .ge-node.bad { border-color: #6b2a32; }
-.ge-node header { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--rule); border-radius: 12px 12px 0 0;
-  background: color-mix(in srgb, var(--h) 20%, var(--panel)); }
-.ge-node header svg { color: var(--h); flex: none; }
-.ge-node header b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ge-node header .seed { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ge-node .grow { flex: 1; }
-.ge-node .pl { position: absolute; transform: translateY(-50%); font-size: 10.5px; color: var(--faint); white-space: nowrap; pointer-events: none; line-height: 1; }
-.ge-node .pl.in { right: calc(100% + 10px); }
-.ge-node .pl.out { left: calc(100% + 10px); }
-.ge-node .vue-flow__handle { width: 11px; height: 11px; border: 2px solid var(--bg); min-width: 0; min-height: 0; }
+.ge-head { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 8px; border-bottom: 1px solid var(--rule); border-radius: 11px 11px 0 0;
+  background: var(--field); box-sizing: border-box; }
+.ge-head b { min-width: 0; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* who does the work: a tinted tile with the node's icon */
+.ge-tile { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; color: var(--h);
+  background: color-mix(in srgb, var(--h) 16%, transparent); border: 1px solid color-mix(in srgb, var(--h) 38%, transparent); }
+/* the state: ready, going (a slow pulse), error, waiting, to make (a ring), nothing yet */
+.ge-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--rule-3); }
+.ge-dot.d-ok { background: var(--ok); }
+.ge-dot.d-now { background: var(--accent-hi); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); animation: ge-pulse 1.6s ease-in-out infinite; }
+.ge-dot.d-bad { background: #f87171; }
+.ge-dot.d-warn { background: var(--warn); }
+.ge-dot.d-todo { background: transparent; box-shadow: inset 0 0 0 1.5px var(--accent-hi); }
+@keyframes ge-pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 10%, transparent); } }
+/* what runs it */
+.ge-runs { flex: none; padding: 1px 5px; border-radius: 5px; border: 1px solid; font: 600 9.5px/1.4 var(--mono, ui-monospace, monospace); letter-spacing: .02em; }
+.ge-runs.r-gpu { color: #f9a8d4; background: rgba(236, 72, 153, .12); border-color: rgba(236, 72, 153, .35); }
+.ge-runs.r-llm { color: #d8b4fe; background: rgba(168, 85, 247, .12); border-color: rgba(168, 85, 247, .35); }
+.ge-runs.r-cpu { color: #93c5fd; background: rgba(59, 130, 246, .12); border-color: rgba(59, 130, 246, .35); }
+.ge-runs.r-input { color: #86efac; background: rgba(34, 197, 94, .12); border-color: rgba(34, 197, 94, .35); }
+.ge-hbtn { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: zoom-in; }
+.ge-hbtn:hover { background: var(--hover); color: var(--text); }
+/* «Запустить»: the app's gradient, small */
+.ge-run { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px 0 7px; border: 0; border-radius: 7px; color: #fff;
+  background: var(--grad, linear-gradient(135deg, #9333ea, #db2777)); font: 600 11px var(--ui, inherit); cursor: pointer; }
+.ge-run:hover:not(:disabled) { filter: brightness(1.1); }
+.ge-run:disabled { background: var(--hover); color: var(--faint); cursor: default; }
+.ge-run svg { fill: currentColor; }
+.ge-node.compact .ge-run { width: 24px; padding: 0; justify-content: center; }
+.ge-head button:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 1px; }
+/* the ports: two columns of labelled rows; the dot sits on the card's edge, on its row */
+.ge-ports { padding: 6px 0; border-bottom: 1px solid var(--rule); }
+.ge-prow { position: relative; display: flex; align-items: center; height: 22px; padding: 0 12px; gap: 8px; }
+.ge-port { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: 11px; line-height: 1; color: var(--muted); }
+.ge-port svg { flex: none; color: var(--pc); }
+.ge-port.in.on, .ge-port.out { color: var(--soft); }
+.ge-port.out { margin-left: auto; }
+.ge-plbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ge-pn { font-style: normal; font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 99px; color: var(--pc); background: color-mix(in srgb, var(--pc) 15%, transparent); }
+.ge-node .vue-flow__handle { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--panel); min-width: 0; min-height: 0; background: var(--pc);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pc) 45%, transparent); transition: transform .12s; }
 .ge-node .vue-flow__handle.multi { border-radius: 3px; }
-.ge-thumb { position: relative; height: 118px; margin: 8px 10px 0; border-radius: 8px; overflow: hidden; background: var(--field); border: 1px dashed var(--rule-2); }
+.ge-node .vue-flow__handle:hover, .vue-flow__handle.connectingfrom, .ge-node .vue-flow__handle.valid { transform: translate(-50%, -50%) scale(1.35); }
+.ge-node .vue-flow__handle-right:hover, .ge-node .vue-flow__handle-right.connectingfrom, .ge-node .vue-flow__handle-right.valid { transform: translate(50%, -50%) scale(1.35); }
+/* a sized tile: the header and the ports stay, what it holds fills the rest */
+.ge-node.sized { display: flex; flex-direction: column; }
+.ge-node.sized > .ge-head, .ge-node.sized > .ge-ports { flex: none; }
+.ge-node.sized > .ge-in { flex: 1; min-height: 0; }
+/* «Компактно»: no picture, one line of what it holds, the warnings one line each */
+.ge-node.compact .ge-body { -webkit-line-clamp: 1; line-clamp: 1; white-space: normal; margin-top: 6px; color: var(--muted); font-size: 11.5px; }
+.ge-node.compact.t-note .ge-body { -webkit-line-clamp: 3; line-clamp: 3; }
+.ge-node.compact .ge-warn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; margin-top: 6px; }
+.ge-node.compact .ge-warn svg { vertical-align: -2px; margin-right: 4px; }
+.ge-node.compact .ge-need { -webkit-line-clamp: 1; line-clamp: 1; margin-top: 6px; padding: 4px 7px; }
+.ge-node.compact .ge-badges { margin-top: 6px; }
+.ge-node.compact footer { padding-top: 6px; }
+/* the picture: 104 px; not made yet - a short placeholder (the port rows took the height an old layout left for it), and
+   under a picture the text keeps one line (the panel has it all) */
+.ge-node:not(.sized) .ge-thumb:not(:has(img)) { height: 52px; }
+.ge-node:not(.sized):has(.ge-thumb img) .ge-body { -webkit-line-clamp: 1; line-clamp: 1; white-space: normal; }
+.ge-thumb { position: relative; height: 104px; margin: 8px 10px 0; border-radius: 8px; overflow: hidden; background: var(--field); border: 1px dashed var(--rule-2); }
 .ge-thumb:has(img) { border: 0; }
 .ge-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ge-thumb .none { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--faint); font-size: 11.5px; }
@@ -133,19 +185,23 @@ body.graph .head { flex: none; }
 .ge-line { margin: 6px 10px 0; font-size: 12px; line-height: 1.35; color: var(--text); border-left: 2px solid #ec4899; padding-left: 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ge-line b { color: var(--soft); font-weight: 500; }
 .ge-warn { display: flex; align-items: center; gap: 5px; margin: 8px 10px 0; font-size: 11.5px; color: var(--warn); }
+.ge-warn .ge-clamp { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ge-badges { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 10px 0; }
 .ge-badges span { font-size: 10.5px; padding: 2px 6px; border-radius: 5px; background: var(--bg); color: var(--soft); }
 /* the pool writer's own buttons on its card («Написать», «Развернуть») */
 .ge-acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 10px 0; }
 .ge-acts .btn { min-height: 30px; padding: 0 10px; font-size: 12px; }
-.ge-node footer { padding: 7px 10px 6px; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ge-node footer.ok { color: var(--ok-hi); }
-.ge-node footer.todo { color: var(--accent-hi); }
-.ge-node footer.warn { color: var(--warn); }
-.ge-node footer.bad { color: #f87171; white-space: normal; }
-.ge-node footer.now { color: var(--text); }
+.ge-node footer { display: flex; align-items: center; gap: 6px; padding: 7px 10px 6px; font-size: 11.5px; color: var(--muted); }
+.ge-node footer .ge-st { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ge-node footer .seed { flex: none; font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.ge-node footer.ok .ge-st { color: var(--ok-hi); }
+.ge-node footer.todo .ge-st { color: var(--accent-hi); }
+.ge-node footer.warn .ge-st { color: var(--warn); }
+.ge-node footer.bad { align-items: flex-start; }
+.ge-node footer.bad .ge-st { color: #f87171; white-space: normal; }
+.ge-node footer.now .ge-st { color: var(--text); }
 /* a tile with its own height: a column; the thumb (else the body) takes what is left, the footer stays at the bottom */
-.ge-node.sized .ge-in { display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: inherit; }
+.ge-node.sized .ge-in { display: flex; flex-direction: column; overflow: hidden; border-radius: 0 0 11px 11px; }
 .ge-node.sized .ge-in > * { flex: none; }
 .ge-node.sized .ge-thumb { flex: 1; height: auto; min-height: 60px; }
 .ge-node.sized:not(:has(.ge-thumb)) .ge-body { flex: 1; min-height: 0; display: block; -webkit-line-clamp: unset; overflow: hidden; }
@@ -158,14 +214,25 @@ body.graph .head { flex: none; }
 .ge-group { border-radius: 14px; border: 1.5px dashed var(--rule-3); background: color-mix(in srgb, var(--g) 35%, transparent); }
 .ge-group.sel { border-color: var(--accent); }
 .ge-group b { display: block; padding: 8px 12px; font-size: 14px; color: var(--soft); cursor: grab; }
-.graph-canvas .ge-text .vue-flow__edge-path { stroke: var(--soft); }
-.graph-canvas .ge-look .vue-flow__edge-path { stroke: var(--ok); }
-.graph-canvas .ge-image .vue-flow__edge-path { stroke: #e879f9; }
-.graph-canvas .ge-clip .vue-flow__edge-path, .graph-canvas .ge-video .vue-flow__edge-path { stroke: #378ADD; }
-.graph-canvas .ge-audio .vue-flow__edge-path { stroke: #eab308; }
-.graph-canvas .ge-lora .vue-flow__edge-path { stroke: var(--accent-hi); stroke-dasharray: 5 4; }
-.graph-canvas .ge-song .vue-flow__edge-path { stroke: #f97316; }
-.graph-canvas .vue-flow__edge.selected .vue-flow__edge-path { stroke-width: 3.5; filter: drop-shadow(0 0 3px rgba(255, 255, 255, .5)); }
+/* the editor's links: the data type's colour (graphDoc PORT_COLOR); a reference (text, look, picture, LoRA) dashed,
+   the media stream (scene, video, sound, song) solid. Calm by default, the selected node's links bright and marching
+   from output to input, the rest dimmed; the hovered node's a little brighter. Only CSS: no frame-by-frame JS */
+.graph-canvas .vue-flow__edge.ge-text { --ec: #a5b4fc; } .graph-canvas .vue-flow__edge.ge-look { --ec: #4ade80; }
+.graph-canvas .vue-flow__edge.ge-image { --ec: #f472b6; } .graph-canvas .vue-flow__edge.ge-clip { --ec: #38bdf8; }
+.graph-canvas .vue-flow__edge.ge-video { --ec: #60a5fa; } .graph-canvas .vue-flow__edge.ge-audio { --ec: #facc15; }
+.graph-canvas .vue-flow__edge.ge-lora { --ec: #c084fc; } .graph-canvas .vue-flow__edge.ge-song { --ec: #fb923c; }
+.graph-canvas .vue-flow__edge[class*="ge-"] .vue-flow__edge-path { stroke: var(--ec, var(--rule-3)); stroke-width: 1.75; stroke-opacity: .72; stroke-linecap: round;
+  transition: stroke-opacity .15s, stroke-width .15s; }
+.graph-canvas .vue-flow__edge:is(.ge-text, .ge-look, .ge-image, .ge-lora) .vue-flow__edge-path { stroke-dasharray: 6 5; }
+.graph-canvas .vue-flow__edge .ge-warm .vue-flow__edge-path { stroke-opacity: 1; stroke-width: 2.25; }
+.graph-canvas .vue-flow__edge .ge-dim .vue-flow__edge-path { stroke-opacity: .14; }
+.graph-canvas .vue-flow__edge .ge-hot .vue-flow__edge-path { stroke-opacity: 1; stroke-width: 2.5; stroke-dasharray: 9 6; animation: ge-march .7s linear infinite; }
+@keyframes ge-march { from { stroke-dashoffset: 15; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .graph-canvas .vue-flow__edge .ge-hot .vue-flow__edge-path { animation: none; }
+  .ge-dot.d-now { animation: none; }
+}
+.graph-canvas .vue-flow__edge.selected .vue-flow__edge-path { stroke-width: 3.25; stroke-opacity: 1; }
 .graph-canvas .vue-flow__connection-path { stroke: var(--accent-hi); stroke-width: 2; }
 .graph-canvas .vue-flow__selection { background: rgba(168, 85, 247, .08); border: 1px solid var(--accent); }
 
@@ -192,6 +259,23 @@ body.graph .head { flex: none; }
 .gs-size .field-in::-webkit-outer-spin-button, .gs-size .field-in::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .out-row .grow { flex: 1; justify-content: flex-start; }
 .who-line i.dot { width: 10px; height: 10px; border-radius: 50%; }
+/* the legend's data types: a piece of the link (dashed for a reference) and the type's icon, in its colour */
+.who-line[style*="--pc"] svg { color: var(--pc); flex: none; }
+.who-line i.ln { background: var(--pc); }
+.who-line.ref i.ln { background: repeating-linear-gradient(90deg, var(--pc) 0 5px, transparent 5px 8px); }
+/* «Вид карточек»: a segmented pill on the board's bottom left */
+.graph-viewsw { position: absolute; left: 16px; bottom: 14px; z-index: 5; display: flex; gap: 2px; padding: 3px; border-radius: 10px;
+  background: var(--panel); border: 1px solid var(--rule); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
+.graph-viewsw button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 11px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--muted); font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.graph-viewsw button:hover { color: var(--text); background: var(--hover); }
+.graph-viewsw button.on { color: var(--text); background: var(--accent-deep); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+.graph-viewsw button:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 1px; }
+/* a phone: the board is short - icons only (the names stay in the buttons' labels) */
+@media (max-width: 640px) {
+  .graph-viewsw { left: 8px; bottom: 8px; }
+  .graph-viewsw button { min-height: 36px; min-width: 40px; padding: 0 10px; justify-content: center; font-size: 0; gap: 0; }
+}
 .ni { display: flex; flex-direction: column; gap: 12px; }
 .ni-head { display: flex; align-items: center; gap: 8px; }
 .ni-type { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 15px; }
@@ -199,6 +283,9 @@ body.graph .head { flex: none; }
 .ni-row { display: flex; align-items: center; gap: 8px; }
 .ni-row .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ni-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+/* a scene's «План» / «Эмоция» and «Объектив» / «Диафрагма»: two selects side by side */
+.ni-row.ni-cam { align-items: flex-start; }
+.ni-row.ni-cam .grow { flex: 1 1 0; overflow: visible; white-space: normal; }
 .ni .stack input[type="range"] { accent-color: var(--accent); }
 .ni label.btn { cursor: pointer; }
 .ni-acts { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--rule); padding-top: 12px; margin-top: 4px; }
@@ -277,7 +364,13 @@ body.graph .head { flex: none; }
   color: var(--text); background: color-mix(in srgb, var(--accent) 14%, transparent); border: 1px dashed color-mix(in srgb, var(--accent) 50%, transparent);
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ge-need svg { flex: none; margin-top: 1px; }
+/* an input still to be filled («Заполните это», lib/tplAttach.ts emptyInput): an outline that the selection's ring leaves alone */
+.ge-node.fill { outline: 2px dashed var(--warn); outline-offset: 3px; }
+.ge-node.fill .ge-need { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.ge-fill { color: var(--warn); }
 .ni-what { margin: -4px 0 0; font-size: 13px; color: var(--soft); line-height: 1.45; display: flex; flex-direction: column; gap: 2px; }
+.ni-list { margin: 2px 0 0; padding-left: 18px; font-size: 13px; color: var(--soft); line-height: 1.45; display: flex; flex-direction: column; gap: 3px; }
+.ni-list b { color: var(--text); font-weight: 600; }
 .ni-what small { font-size: 12px; color: var(--muted); }
 .ni-next { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border-radius: 9px; font-size: 13px; line-height: 1.45;
   background: var(--deep); border: 1px solid var(--rule-2); }
@@ -286,9 +379,25 @@ body.graph .head { flex: none; }
 .ni-next.need b { color: var(--accent-hi); }
 
 /* a phone (last: over .tool-menu and .tm-pop above): the toolbar wraps inside the screen, its pop-ups open under it across the screen, not past its edge */
+.graph-tools .gt-more { display: none; }
+.gt-more-pop { right: 0; left: auto; min-width: 240px; gap: 2px; }
+.gt-more-pop .gt-row { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 6px 6px; }
+.gt-more-pop .gt-chip { padding: 6px 10px; border: 1px solid var(--rule-2); border-radius: 99px; font-size: 13px; }
+.gt-more-pop .gt-chip.on { border-color: var(--accent); background: var(--accent-bg); }
+.gt-more-pop .tm-hint { padding: 6px 10px 2px; }
 @media (max-width: 640px) {
-  .graph-tools { right: 16px; flex-wrap: wrap; row-gap: 2px; }
-  .graph-tools .sep { display: none; }
+  /* one row: back, add, templates, whole graph, «…»; the rest lives in «…» */
+  .graph-tools { flex-wrap: nowrap; max-width: 100%; }
+  .graph-tools .sep, .graph-tools .gt-wide, .graph-tools .gt-lbl { display: none; }
+  .graph-tools .gt-more { display: block; }
+  .graph-tools > .ghost, .graph-tools > .tool-menu > .ghost, .graph-tools > .btn { min-height: 40px; padding-left: 9px; padding-right: 9px; white-space: nowrap; }
+  /* «Стиль проекта» is one row that scrolls sideways, its hint is the help's */
+  .graph-style { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .graph-style > * { flex: none; white-space: nowrap; }
+  .graph-style .muted.small { display: none; }
+  /* the board gets the height; the panel under it keeps a third of the screen and scrolls */
+  .graph-canvas { flex: 1 1 auto; min-height: 0; }
+  .graph-side { flex: none; height: 34dvh; max-height: none; }
   .tool-menu { position: static; }
   .tm-pop, .tm-pop.wide, .add-pop { left: 0; right: 0; min-width: 0; max-height: min(60vh, 520px); }
 }
@@ -302,3 +411,25 @@ body.graph .head { flex: none; }
 .ge-zoom:hover { background: var(--accent-deep); }
 .ni-img.zoomable { cursor: zoom-in; }
 @media (hover: none) { .ge-zoom { opacity: 1; } }
+
+/* ---- the step of the six a node belongs to (stage 5; lib/flow.ts NODE_STEP) ---- */
+[data-step="script"] { --step: #c084fc; } [data-step="cast"] { --step: #f472b6; } [data-step="places"] { --step: #4ade80; }
+[data-step="frames"] { --step: #facc15; } [data-step="shoot"] { --step: #38bdf8; } [data-step="edit"] { --step: #fb923c; }
+.fl-node-step { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 1px 7px 1px 6px; border-radius: 99px;
+  background: color-mix(in srgb, var(--step) 16%, transparent); color: var(--step); font-size: 10.5px; font-weight: 600; letter-spacing: .01em; white-space: nowrap; }
+.fl-node-step::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--step); }
+.fl-back { min-height: 32px; font-size: 13px; }
+.fl-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: var(--muted); }
+.fl-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.fl-legend i { width: 8px; height: 8px; border-radius: 50%; background: var(--step); }
+/* the folded inputs' row «+ ещё N входов»: as tall as a port row, so the dots below it stay on PORT_Y */
+.ge-more { flex: none; height: 18px; margin: 0 0 0 -4px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--faint);
+  font: 11px var(--ui, inherit); line-height: 18px; cursor: pointer; }
+.ge-more:hover { color: var(--soft); background: var(--hover); }
+.ge-more:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 1px; color: var(--soft); }
+/* an input shown only while a link is dragged: marked, faded in */
+.ge-port.in.rev { color: var(--soft); }
+.ge-port.in.rev .ge-plbl { text-decoration: underline dotted color-mix(in srgb, var(--pc) 70%, transparent); text-underline-offset: 3px; }
+.ge-prow:has(> .ge-port.in.rev) { animation: ge-rev .14s ease-out; background: color-mix(in srgb, var(--pc, var(--accent)) 6%, transparent); }
+@keyframes ge-rev { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ge-prow:has(> .ge-port.in.rev) { animation: none; } }

@@ -1,0 +1,278 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 5.2,
+ "name": "Person, outfit, place",
+ "about": "Three photos - a person, an outfit, a place: FLUX.2 Klein dresses the same person in that outfit and puts them in that place; two 5 s scenes joined into a video.",
+ "nodes": [
+  {
+   "id": "note",
+   "type": "note",
+   "position": {
+    "x": 0,
+    "y": -420
+   },
+   "data": {
+    "text": "Person, outfit, place: three photos in, a video out where this person wears this outfit in this place.\n\nWhat to put into each photo:\n- «Person»: the face and figure are visible, even light, front or three-quarter view.\n- «Outfit»: the garment on a hanger, a mannequin or a person; the cut, colour and details are visible.\n- «Place»: the place itself without people, with the light and time of day you want.\n\nTwo FLUX.2 Klein «Pictures» take the photos in order (the first is the person, the second the outfit, the third the place) and draw a new frame; each is the first frame of its «Scene» (5 s), and the person's photo also goes to the scene's «faces» input so Ref2VA keeps the face. «Shoot all»: «Join» -> «Output».\n\nDo not describe the place or the clothes in the scene prompts - the picture carries them."
+   }
+  },
+  {
+   "id": "ph1",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Person"
+   }
+  },
+  {
+   "id": "ph2",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 320
+   },
+   "data": {
+    "title": "Outfit"
+   }
+  },
+  {
+   "id": "ph3",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 640
+   },
+   "data": {
+    "title": "Place"
+   }
+  },
+  {
+   "id": "k1",
+   "type": "picture",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Shot 1",
+    "model": "flux2",
+    "seed": 21,
+    "prompt": "The person from the first image: exactly the same face, the same haircut and the same body. A new photograph of them wearing the clothes from the second image (the same cut, colour, fabric and details), standing in the place from the third image (the same background, light and time of day). The clothes from the second image replace their own clothes completely: nothing of the old clothes shows under, over or beside them. Full body or knee-up, the person looks straight into the camera, natural skin, sharp focus. No text, no logos."
+   }
+  },
+  {
+   "id": "k2",
+   "type": "picture",
+   "position": {
+    "x": 360,
+    "y": 480
+   },
+   "data": {
+    "title": "Shot 2",
+    "model": "flux2",
+    "seed": 22,
+    "prompt": "The person from the first image: exactly the same face, the same haircut and the same body. A new photograph of them wearing the clothes from the second image (the same cut, colour, fabric and details), in the place from the third image (the same light and time of day). The clothes from the second image replace their own clothes completely: nothing of the old clothes shows under, over or beside them. Seen from a different side: a three-quarter turn, mid-stride, chest-up to knee-up, a calm look past the camera. Natural skin, sharp focus. No text, no logos."
+   }
+  },
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 720,
+    "y": 0
+   },
+   "data": {
+    "title": "Shot 1",
+    "text": "Continue seamlessly from <Picture 1>. Everything stays as in <Picture 1>: the same person, clothes, place, light, colours and framing.\n\nCamera: static camera, a slight handheld feel.\n\nTimeline:\n[0s-2s] They stand still and look into the camera; a light breeze moves the hair and the fabric.\n[2s-5s] A slow half-turn of the head, a calm half-smile, one hand lightly adjusts the clothes.\n\nAudio: the quiet sound of the place, no music.\n\nKeep the face, hair and outfit exactly as in the picture. No new people. No text, subtitles, logos or watermarks."
+   }
+  },
+  {
+   "id": "p2",
+   "type": "prompt",
+   "position": {
+    "x": 720,
+    "y": 480
+   },
+   "data": {
+    "title": "Shot 2",
+    "text": "Continue seamlessly from <Picture 1>. Everything stays as in <Picture 1>: the same person, clothes, place, light, colours and framing.\n\nCamera: static camera, slowly drifting closer.\n\nTimeline:\n[0s-2s] They take a slow step forward, the clothes move with the stride.\n[2s-5s] They turn their head toward the camera and hold a calm, steady gaze.\n\nAudio: footsteps and the quiet sound of the place, no music.\n\nKeep the face, hair and outfit exactly as in the picture. No new people. No text, subtitles, logos or watermarks."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 1080,
+    "y": 0
+   },
+   "data": {
+    "title": "Shot 1",
+    "seconds": 5,
+    "role": "close",
+    "takes": [
+     2001
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "s2",
+   "type": "scene",
+   "position": {
+    "x": 1080,
+    "y": 480
+   },
+   "data": {
+    "title": "Shot 2",
+    "seconds": 5,
+    "role": "close",
+    "takes": [
+     2002
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "j",
+   "type": "join",
+   "position": {
+    "x": 1440,
+    "y": 240
+   },
+   "data": {
+    "order": [
+     "s1",
+     "s2"
+    ]
+   }
+  },
+  {
+   "id": "o1",
+   "type": "output",
+   "position": {
+    "x": 1800,
+    "y": 240
+   },
+   "data": {
+    "title": "Video",
+    "output": {
+     "size": "1080p",
+     "hdr": false,
+     "fps48": false
+    },
+    "phone": true,
+    "cover": true
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "ph1-k1",
+   "source": "ph1",
+   "sourceHandle": "image",
+   "target": "k1",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "ph2-k1",
+   "source": "ph2",
+   "sourceHandle": "image",
+   "target": "k1",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "ph3-k1",
+   "source": "ph3",
+   "sourceHandle": "image",
+   "target": "k1",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "ph1-k2",
+   "source": "ph1",
+   "sourceHandle": "image",
+   "target": "k2",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "ph2-k2",
+   "source": "ph2",
+   "sourceHandle": "image",
+   "target": "k2",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "ph3-k2",
+   "source": "ph3",
+   "sourceHandle": "image",
+   "target": "k2",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "k1-s1",
+   "source": "k1",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p1-s1",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "ph1-s1",
+   "source": "ph1",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "s1-j",
+   "source": "s1",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "k2-s2",
+   "source": "k2",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p2-s2",
+   "source": "p2",
+   "sourceHandle": "text",
+   "target": "s2",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "ph1-s2",
+   "source": "ph1",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "s2-j",
+   "source": "s2",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "j-o1",
+   "source": "j",
+   "sourceHandle": "video",
+   "target": "o1",
+   "targetHandle": "video"
+  }
+ ]
+}

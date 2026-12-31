@@ -93,6 +93,7 @@ def h3_turbo_lora() -> str | None:
 
 REF_BIG_PX = 0.9 * 1024 * 1024   # a Ref2VA shot of this many pixels or more is a final one (1344x768 = 0.98 MP; the draft is 0.5 MP)
 SIGMA_SHIFT = (6.0, 3.0)         # MiniMaxH3SigmaShift video/audio: what the 768p LoRA was trained with
+FUSION_SHIFT = (12.0, 3.0)       # the same for the Fusion LoRA, from its card
 
 
 def ref_lora_768_here() -> bool:
@@ -105,8 +106,13 @@ def ref_lora_768_here() -> bool:
 def ref_recipe(width: int, height: int) -> dict:
     """How a Ref2VA shot is sampled. A final-size one (and the 768p LoRA is installed): that LoRA, 8 steps and
     MiniMaxH3SigmaShift 6/3 - the LoRA and the shift match the size it was trained at (GPU A/B 2026-11-10: SFace +0.06..0.11
-    on close-ups). Otherwise (the 960x544 draft, or no file): the 544p 4-step LoRA, with er_sde + beta (+0.03 SFace, same time)."""
+    on close-ups). lightx2v's Fusion LoRA in its place («fusion» in the name) takes its own card's recipe: euler, shift 12/3
+    (bench 2026-12-07, 10 seeds incl. singing: face and lips equal or better than v1.1, same time).
+    Otherwise (the 960x544 draft, or no file): the 544p 4-step LoRA, with er_sde + beta (+0.03 SFace, same time)."""
     if width * height >= REF_BIG_PX and ref_lora_768_here():
+        if "fusion" in config.H3_REF_LORA_768.lower():
+            return {"lora": config.H3_REF_LORA_768, "steps": config.REF_STEPS_768, "shift": FUSION_SHIFT,
+                    "sampler": "euler", "scheduler": "simple"}
         return {"lora": config.H3_REF_LORA_768, "steps": config.REF_STEPS_768, "shift": SIGMA_SHIFT,
                 "sampler": SAMPLER, "scheduler": "simple"}
     return {"lora": config.H3_REF_LORA, "steps": REF_STEPS, "shift": None, "sampler": "er_sde", "scheduler": "beta"}

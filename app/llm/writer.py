@@ -17,7 +17,7 @@ from typing import Optional
 
 from ..planner import beat, prompts
 from ..planner.grid import SCENE_SECONDS, grid
-from .. import i18n, looks
+from .. import i18n, items, looks
 from . import client, describe
 
 GENDERS = ["female", "male", "other"]
@@ -114,6 +114,8 @@ def _mode_rules(plan: dict) -> str:
 SHOTS = ("sing", "perform", "insert")
 SHOTS_NONE = ("perform", "insert")
 SING_MIN_VOICE = 0.2   # under this much voice in a scene "sing" is a mistake: it becomes "perform"
+CLIP_SING = '- "sing": character 1 (the singer) sings, the face big and clear (framing close or medium), facing the camera, lips moving with the words. Only on scenes whose voice is there (see "sung" and "voice").'
+CLIP_PERFORM = '- "perform": the body to the music - swaying, dancing with the upper body, walking toward the camera, playing; lips don\'t matter.'
 CLIP_RULES = ("""This is a MUSIC VIDEO to the user's song. Every scene is its own shot, cut on the song's bars; the scenes have different lengths (given per scene), a loud part cuts often, a quiet one holds.
 For each scene choose shot:
 - "sing": character 1 (the singer) sings, the face big and clear (framing close or medium), facing the camera, lips moving with the words. Only on scenes whose voice is there (see "sung" and "voice").
@@ -139,11 +141,15 @@ def _mmss(t: float) -> str:
     return f"{t // 60}:{t % 60:02d}"
 
 
-def _clip_line(s: dict) -> str:
+def _clip_line(s: dict, plan: Optional[dict] = None) -> str:
     """A clip's scene for the writer: its time and length, its part of the song, what is sung and how much voice; a
-    shot kind fixed beforehand (shot_user: the skeleton's, «Песня → клип»'s) - its text must be that kind."""
+    shot kind fixed beforehand (shot_user: the skeleton's, «Песня → клип»'s) - its text must be that kind. rules_v 8:
+    a scene the voice sings through is said to be "sing" (prompts.sing_problem would send it back otherwise)."""
     sung = " / ".join(x["text"] for x in s.get("sung") or [])
     fixed = f'; its shot is fixed: "{s["shot"]}"' + (" (no face in it)" if s["shot"] == "insert" else "") if s.get("shot_user") and s.get("shot") else ""
+    if (not fixed and plan is not None and sung and prompts._singer_clip(plan) and not prompts.nonperson_cast(plan)
+            and float(s.get("voice") or 0) >= prompts.SING_STRONG and s.get("source") != "user" and not s.get("locked")):
+        fixed = '; shot "sing" (the voice is strong)'
     return (f"scene {s['index'] + 1} ({_mmss(s['start'])}, {grid_seconds(s):.1f} s): {s.get('part', '')}, "
             f"{'loud' if s.get('loud') else 'quiet'}; " + (f"sung: «{sung}»; voice: {s.get('singing', '')}" if sung else "no singing") + fixed)
 
@@ -200,7 +206,7 @@ def _scene_schema(mode: str, clip: bool = False, plan: Optional[dict] = None) ->
         **({"shot": {"type": "string", "enum": list(SHOTS if mode != "none" else SHOTS_NONE)}} if clip else {}),
         "ru": {"type": "string"},
         "beats_en": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 3},
-        "framing": {"type": "string", "enum": list(prompts.FRAMING)},
+        "framing": {"type": "string", "enum": framings(plan)},
         "camera": {"type": "string", "enum": cameras(plan)},
         "sound_en": {"type": "string"},
         "place_en": {"type": "string"},
@@ -231,6 +237,56 @@ def _plan_schema(mode: str, n: int, cast_count: Optional[tuple[int, int]], plan:
 
 
 def _system(plan: dict) -> str:
+    """The writer's rules (rules_v 6: no film grain in the style, NO_GRAIN_RULE; rules_v 7: ru in the third person,
+    RU_THIRD); see _system_v5."""
+    out = _system_v5(plan)
+    if int(plan.get("rules_v") or 0) >= 6:
+        out = out.replace("colour palette, film grain.", "colour palette.").replace("light, lens, palette, grain.", "light, lens, palette.") + NO_GRAIN_RULE
+    if int(plan.get("rules_v") or 0) >= 7:
+        out += RU_THIRD
+    if int(plan.get("rules_v") or 0) >= 9:
+        out = out.replace(FRAMING_RULE, FRAMING_RULE_V10 if int(plan.get("rules_v") or 0) >= 10 else FRAMING_RULE_V9)
+    if int(plan.get("rules_v") or 0) >= 11 and plan.get("mode") != "none":
+        out += WARDROBE_RULE
+    return out
+
+
+# rules_v 11 (2026-12-11, two GPU trials): heels in one scene and barefoot in the next, a jacket «on her shoulders» that
+# became a flapping cape, a brown dress in one scene instead of the blue one. The outfit (outfit_en) is pasted into
+# every scene by code; the beats must not dress the hero again. prompts.outfit_problem / wardrobe_problem send it back
+WARDROBE_RULE = ("\n- One wardrobe for the whole video: each person's outfit_en - the top, the bottom (trousers, jeans, skirt or shorts, with their colour) or a one-piece (a dress, a jumpsuit), AND the footwear, always named - is "
+                 "decided once and is the same in every scene. The beats never change, add or take off clothes or shoes, never "
+                 "give a garment another colour, never say barefoot unless the idea asks for it. No loose or flying garments: no "
+                 "jacket or coat over the shoulders, no cape, cloak, shawl or poncho, no scarf or fabric blowing in the wind - the "
+                 "video model turns them into a flapping cape. Fitted clothes that are worn properly.")
+
+
+# rules_v 9 (2026-12-11, «шесть крупностей»): the seven shot sizes of prompts.FRAMING, the writer picks among them
+FRAMING_RULE = "- framing (wide / medium / close) and camera are separate fields"
+FRAMING_RULE_V9 = ("- framing is the shot size: extreme_wide (the place, the people small in it), wide (the people and the place "
+                   "around them), full (the whole figure head to toe), medium (from the waist up), medium_close (from the chest "
+                   "up), close (the face), detail (one small thing or a hand filling the frame). framing and camera are separate fields")
+FRAMING_RULE_V10 = FRAMING_RULE_V9.replace("detail (one small thing or a hand filling the frame)",
+                                           "detail (one small object filling the frame - never a hand, a foot or another part of a body)")
+assert FRAMING_RULE_V10 != FRAMING_RULE_V9
+assert FRAMING_RULE in SYSTEM
+
+
+def framings(plan: Optional[dict]) -> list[str]:
+    """The shot sizes the writer may pick: the seven from rules_v 9, the three before (an older plan's schema stays word
+    for word, and so its answers in the LLM cache)."""
+    if plan is not None and int(plan.get("rules_v") or 0) >= 9:
+        return list(prompts.FRAMING)
+    return ["wide", "medium", "close"]
+
+
+# rules_v 7: a local writer wrote «Она делает шаг вперёд, поёте уверенно» (2026-12-10, test 06) - the user's text slid
+# into «you»; told plainly, the people are always «she / he / they»
+RU_THIRD = ('\n- ru speaks of the people in the third person, as a narrator ("she sings", "he turns", "they laugh"), in correct '
+            'grammar: never "you", never addressing the user or a character.')
+
+
+def _system_v5(plan: dict) -> str:
     """The writer's rules; a clip's scenes are not 5 s each, nor are a 10 s grid's (plan.scene_seconds: the H3 rules
     stay word for word, and so its answers in the LLM cache). A plan of formula 2 (prompts.formula) gets its rules too."""
     base = SYSTEM_GENERIC if generic(plan) else SYSTEM
@@ -255,6 +311,12 @@ NO_TOOLS_RULE = ("\n- Never name a video model, an AI tool or software anywhere 
                  'no "Shot on <model>"): style_en says only how it looks - light, lens, palette, grain.')
 
 
+# rules_v 6: the image model draws film grain for real into the start frame and the video model freezes it on the skin and
+# the sky as a dotted texture (looks.ungrain); the style says nothing of grain or of the film it was «shot» on
+NO_GRAIN_RULE = ("\n- No grain and no words about film anywhere in style_en or the beats: no film grain, noise, grainy, "
+                 'no "shot on 35mm film", no film stock or Kodak. The look is light, lens, colour palette - the picture stays clean.')
+
+
 def _rules_v2(plan: dict) -> str:
     return (CONTINUE_RULE if prompts.formula(plan) >= 2 else "") + (NO_TOOLS_RULE if int(plan.get("rules_v") or 0) >= 3 else "")
 
@@ -263,11 +325,31 @@ def _rules_v2(plan: dict) -> str:
 # words - «девушка едет в ночном трамвае» got a stern 32-year-old twice, once with this rule at the end of the system
 # text: it stands next to the cast's rules (_mode_rules), where the look is written. Nothing fixed: the idea's word
 # decides, nothing said - the writer does. An older plan keeps its brief word for word (its LLM-cache answers).
-RULES_V = 5   # 2: no «feminine, attractive» in the people's rules (LOOK_RULE_V2) and in Krea's portrait (hero.who_of)
+RULES_V = 13   # 13: an indoor scene's weather stays outside the windows (prompts.style_in); 2: no «feminine, attractive» in the people's rules (LOOK_RULE_V2) and in Krea's portrait (hero.who_of)
               # 3: no model / tool names in the style (NO_TOOLS_RULE, looks.no_tools); a singer's calm mouth (SING_CALM, frames.SING_CALM)
               # 4: the hero may be an animal / creature / toy / robot (KIND_RULE, cast kind, hero.who_of, frames' «Only this one ...»)
               # 5: a clip with a non-person cast: the singer is that kind, no humans from the lyrics (CLIP_NONPERSON,
               #    prompts.human_in_nonperson_cast); looks.unphoto strips the adjective before «grain» too
+              # 6: no film grain and no «shot on film» in any style or prompt (NO_GRAIN_RULE, looks.ungrain, prompts.style_of)
+              # 7: the night tests of 2026-12-10 - a clip shows its singer in two scenes of three, inserts never in a row
+              #    (CLIP_SHARE, prompts.insert_problem); the idea's own clothes win over a given hero's card for this video
+              #    (OUTFIT_RULE, take_outfits); a scene from the user's photo starts with the idea's action at once
+              #    (_start_note); ru tells of the people in the third person (RU_THIRD)
+              # 8: a trial - a clip's singer sings in every scene the voice sings through, walking or not
+              #    (CLIP_SING_V8, CLIP_SHARE_V8, prompts.sing_problem, HOW_SUNG), her scenes change framing (CLIP_VARIETY,
+              #    prompts.framing_problem, _settle_clip); the autopilot's fixed inserts are never more than its share
+              #    (clip_api.clip_plan: the delivery's 0.5 had made 3 of 6)
+              # 9: seven shot sizes - extreme wide, wide, full, medium, medium close-up, close, detail (FRAMING_RULE_V9,
+              #    framings, prompts.sing_framings); the scene's lens, depth and emotion are the user's picks, never the writer's
+              # 10: an insert / detail shot shows objects and surroundings only, never a body part (CLIP_INSERT_V10,
+              #    FRAMING_RULE_V10, prompts.insert_body_problem, _settle_inserts)
+              # 11: one wardrobe for the whole video, no loose or flying garments, no bare feet the idea did not ask for
+              #    (WARDROBE_RULE, prompts.wardrobe_problem, prompts.outfit_problem, _settle_wardrobe, prompts.outfit_hold);
+              #    an insert at most clip.INSERT_MAX (clip.short_inserts, INSERT_SHORT_V11, _take_scene); a singer from the
+              #    waist up does not walk fast (CLIP_SING_WALK_V11, prompts.walk_problem, _settle_walk)
+              # 12: the night trials of 2026-12-12 - a place's picture draws its signs as lights (places.prompt_of,
+              #    model_prompts.no_signs): «a flickering red neon sign» drew «NODEL POTEOL» over the motel, in every frame
+              #    after it; a close scene's outfit words without the bottom and without a dangling «and scuffed»
 PEOPLE_FROM_IDEA = (" The idea's own words for a person set their age and look: read them before choosing (in the "
                     "user's language: «девушка» - a girl, a young woman; «женщина» - a woman; «парень» - a young man; "
                     "«бабушка» - an old woman); when the idea says nothing about them, choose freely.")
@@ -320,10 +402,72 @@ CLIP_NONPERSON = ('\n- The cast has no person: the character of "who" N is exact
                   "girl or boy) - nobody who is not in cast.")
 
 
+# rules_v 7: «Mostly "sing" where the voice is» left the writer free to fill half a clip with heels, puddles and hands
+# (2026-12-10, tests 06 and 09p: the singer in 5 scenes of 11); the share is said as a number, and inserts never come in a row
+CLIP_MOSTLY = 'Mostly "sing" where the voice is; "perform" and "insert" in the instrumental parts and between the lines.'
+CLIP_SHARE = ('Character 1 carries the video: at least two of every three scenes show them - "sing" where the voice is, '
+              '"perform" in the instrumental parts. "insert" is a short breath between them: at most one scene in three, never two '
+              'in a row, and none of your own where some inserts are already fixed for you.')
+assert CLIP_MOSTLY in CLIP_RULES[0]
+
+# rules_v 8: rules 7 said «"perform" in the instrumental parts», yet "perform" was still «walking toward the camera»:
+# over a piece sung from end to end the writer made the walking scenes "perform", and the singer sang in 1 scene of 6
+# (2026-12-10, test 04; the night before, with «Mostly "sing"», 5 of 5). Walking while singing is "sing" now, "perform"
+# only where nobody sings, and the singer's scenes change framing and angle (all of test 04 was one walking shot);
+# prompts.sing_problem and prompts.framing_problem send a scene back, _settle_clip decides what still fails
+CLIP_SING_V8 = ('- "sing": character 1 (the singer) sings the words of the scene, the lips moving with them, the face clear and '
+                'turned to the camera (framing close or medium). The body may move while singing - walking toward the camera, a '
+                'sway, a step, a dance of the upper body: walking while singing is "sing", and its beats say the singer sings.')
+CLIP_PERFORM_V8 = ('- "perform": only where nobody sings (an instrumental part, a gap between the lines): the body to the music - '
+                   'swaying, dancing, walking toward the camera; the lips stay closed.')
+CLIP_SHARE_V8 = ('Character 1 carries the video. Every scene the voice sings through ("voice: through most of the shot") is '
+                 '"sing" unless its shot is fixed as "insert": at least half of all scenes sing. "perform" only where nobody '
+                 'sings. "insert" is a short breath between them: at most one scene in three, never two in a row, and none of '
+                 'your own where some inserts are already fixed for you.')
+CLIP_VARIETY = ('\n- Vary the scenes of character 1: two of them in a row (inserts between do not count) never have the same '
+                'framing - a close-up after a medium shot, a medium shot after a close-up, wide only for "perform"; change the '
+                'angle too (low angle, from the side, eye level) and the spot of the place (a corner, a doorway, under the '
+                'lights, the middle of the street), and spread the singing scenes over at least two places.')
+assert CLIP_SING in CLIP_RULES[0] and CLIP_PERFORM in CLIP_RULES[0]
+
+# rules_v 10 (a trial): an insert of «heels stepping on the pavement» drew a HAND holding the shoe on the
+# asphalt, «hands adjust the dress» drew strangers' hands - the video model breaks anatomy in a body-part close-up. An
+# insert (and a detail shot) shows objects and surroundings only; prompts.insert_body_problem sends a scene back,
+# insert_object makes the last decision in code
+CLIP_INSERT = '- "insert": a detail without a face - hands, light, fire, smoke, fabric, the place itself (a short breath between faces).'
+CLIP_INSERT_V10 = ('- "insert": ONLY objects and the surroundings, never a part of a body or a person partly in frame: no hands, fingers, '
+                   "feet, legs, shoes or heels being worn, lips, eyes. Good inserts: a neon sign reflected in a puddle, rain on glass, "
+                   "a coffee cup, the city from above, a dropped earring on the wet ground, a car's headlights, smoke, fire, fabric "
+                   "moving in the wind (a short breath between faces).")
+INSERT_NONE_V10 = ('"insert" - a close detail (fire, a lamp, rain on glass, fabric)',
+                   '"insert" - a close detail of an object or the place (fire, a lamp, rain on glass, a cup, a puddle with the lights in it), never a part of a body')
+assert CLIP_INSERT in CLIP_RULES[0] and INSERT_NONE_V10[0] in CLIP_RULES[1]
+
+# rules_v 11 (2026-12-11, two GPU trials): an insert is a short breath - at most clip.INSERT_MAX (a 6.2 s puddle stood
+# almost still, twice a clip; the code cuts a long scene picked as an insert, _take_scene keeps the writer's own inserts
+# off a long one); a singer seen from the waist up does not walk briskly or run (the model pulls the camera back to fit
+# the walk and the face shrinks to half in a second - it looks like a jump, prompts.walk_problem)
+INSERT_SHORT_V11 = " An insert only on a scene of at most 3 s."
+CLIP_SING_WALK_V11 = ('\n- A "sing" scene framed medium or closer never walks briskly, strides, hurries or runs, and in a scene under '
+                      '3 s it does not walk at all: the video model pulls the camera back to fit the walk and the face shrinks. '
+                      'A slow step, a sway, a turn of the head instead.')
+
+
 def _clip_rules(plan: dict) -> str:
     rules = CLIP_RULES[plan["mode"] == "none"]
+    v8 = int(plan.get("rules_v") or 0) >= 8 and plan["mode"] != "none"
+    if int(plan.get("rules_v") or 0) >= 7 and plan["mode"] != "none":
+        rules = rules.replace(CLIP_MOSTLY, CLIP_SHARE_V8 if v8 else CLIP_SHARE)
+    if v8:
+        rules = rules.replace(CLIP_SING, CLIP_SING_V8).replace(CLIP_PERFORM, CLIP_PERFORM_V8) + CLIP_VARIETY
     if int(plan.get("rules_v") or 0) >= 5 and prompts.nonperson_cast(plan):
         rules += CLIP_NONPERSON
+    if int(plan.get("rules_v") or 0) >= 9:   # the seven sizes: the chest-up one sings too
+        rules = rules.replace("(framing close or medium)", "(framing close, medium_close or medium)")
+    if int(plan.get("rules_v") or 0) >= 10:   # an insert shows objects, never a body part
+        rules = rules.replace(CLIP_INSERT, CLIP_INSERT_V10).replace(*INSERT_NONE_V10)
+    if int(plan.get("rules_v") or 0) >= 11 and plan["mode"] != "none":   # a short insert; a singer close up does not walk fast
+        rules = rules.replace(CLIP_INSERT_V10, CLIP_INSERT_V10 + INSERT_SHORT_V11) + CLIP_SING_WALK_V11
     if plan["mode"] == "none" or prompts.formula(plan) < 2:
         return rules
     first = SING_FIRST_BEAT_CALM if int(plan.get("rules_v") or 0) >= 3 else SING_FIRST_BEAT
@@ -370,14 +514,15 @@ def _model_note(plan: dict) -> str:
 
 def _brief(plan: dict) -> str:
     if plan.get("clip"):
-        return _clip_brief(plan) + _model_note(plan)
+        return _clip_brief(plan) + _model_note(plan) + items.writer_lines(plan)
     music = plan.get("music") or NO_MUSIC
     length = (f"Length: {len(plan['scenes'])} scenes x {SCENE_SECONDS} s = {len(plan['scenes']) * SCENE_SECONDS} s.\n" if not plan.get("scene_seconds")
               else f"Length: {len(plan['scenes'])} scenes, {plan['seconds']:g} s in all (each scene's seconds are given with it).\n")
     return (f"Idea ({client.lang()}): {plan['idea']}\n" + length
             + (looks.brief(plan) if looks.active(plan) else f"Mood: {plan.get('mood') or 'as the idea suggests'}.\n")
             + f"Music: {music}. audio_en describes the music and the overall soundscape of the whole video in one sentence.\n"
-            + _model_note(plan))
+            + _model_note(plan)
+            + items.writer_lines(plan))   # the user's Library items: "" without them
 
 
 def _outline_text(plan: dict, want: set[int]) -> str:
@@ -397,21 +542,28 @@ def _grid_text(plan: dict, only: Optional[set[int]] = None) -> str:
         if only is not None and s["index"] not in only:
             continue
         if plan.get("clip"):
-            lines.append(_clip_line(s))
+            lines.append(_clip_line(s, plan))
             continue
         src = prompts.from_of(plan, s)
         lines.append(f"scene {s['index'] + 1} ({s['start']:g}-{s['end']:g} s): {s['kind']}"
                      + (" - opens a new shot" if s["kind"] == "new" and s["index"] else "")
                      + (f" - goes on from the end of scene {src['index'] + 1}, not of the scene before it"
-                        if src is not None and src["index"] != s["index"] - 1 else "") + _start_note(s))
+                        if src is not None and src["index"] != s["index"] - 1 else "") + _start_note(s, plan))
     return "\n".join(lines)
 
 
-def _start_note(s: dict) -> str:
-    """A new scene that starts from the user's photo (prompts.starts_from_photo): the writer must begin from it."""
+def _start_note(s: dict, plan: Optional[dict] = None) -> str:
+    """A new scene that starts from the user's photo (prompts.starts_from_photo): the writer must begin from it. rules_v 7:
+    the idea's action begins at once - «Оживить фото» got a first beat that only said what the photo shows («She stands
+    still facing the camera») and the idea's step toward the light was hardly seen (2026-12-10, test 02)."""
     if not prompts.starts_from_photo(s):
         return ""
     seen = s.get("start_en") or "(not described yet)"
+    if int((plan or {}).get("rules_v") or 0) >= 7:
+        return (f" - STARTS FROM THE USER'S PHOTO: second 0 is exactly this picture: {seen} The idea's action starts at once from"
+                " that pose and place: the first beat is already the idea's first action, never a beat that only says what the"
+                " picture shows (no \"stands still\" or \"looks at the camera\" unless the idea says so), and the idea's actions"
+                " all happen in the scenes, in its order. place_en is that place.")
     return (f" - STARTS FROM THE USER'S PHOTO: second 0 is exactly this picture: {seen} Begin from that very moment,"
             " pose and place and let the action grow out of it; place_en is that place.")
 
@@ -476,8 +628,20 @@ def _take_scene(plan: dict, index: int, d: dict) -> None:
         if plan.get("clip"):
             s["sound_en"] = ""   # the song is the clip's sound; "her voice singing" here opened H3's mouths (CLIP_RULES asks for "" too)
     if plan.get("clip"):   # a shot kind the user picked, or of a scene the user wrote (the clip's skeleton), stays theirs
-        clip_shot(plan, s, s.get("shot") if s.get("shot_user") or s.get("source") == "user" else d.get("shot"))
+        own = s.get("shot_user") or s.get("source") == "user"
+        shot = s.get("shot") if own else d.get("shot")
+        if not own and shot == "insert" and long_insert(plan, s):   # rules_v 11: an insert is short
+            shot = s.get("shot") if s.get("shot") not in (None, "insert") else "perform"
+        clip_shot(plan, s, shot)
     s["source"] = "llm"
+
+
+def long_insert(plan: dict, s: dict) -> bool:
+    """rules_v 11: a clip's scene too long for an insert (clip.INSERT_MAX) - the writer's own insert there is not
+    taken (a clip without people is all inserts and things: any length)."""
+    from ..planner.clip import INSERT_MAX
+    return (int(plan.get("rules_v") or 0) >= 11 and plan.get("mode") != "none"
+            and float(s.get("seconds") or 0) > INSERT_MAX + 0.05)
 
 
 def _hold_framing(plan: dict, s: dict) -> None:
@@ -525,8 +689,8 @@ async def _fix_looks(llm: client.Client, plan: dict, seed: int) -> None:
         return
     mode = plan["mode"]
     props: dict = {"style_en": {"type": "string"}}
-    keep = [c for c in plan.get("cast") or [] if c.get("from_photo") or c.get("from_user")]   # the user's look: theirs
-    others = [c for c in plan.get("cast") or [] if not (c.get("from_photo") or c.get("from_user"))]
+    keep = [c for c in plan.get("cast") or [] if _kept(c)]   # the user's look: theirs
+    others = [c for c in plan.get("cast") or [] if not _kept(c)]
     if mode == "none":
         props["world"] = {"type": "object", "properties": {"en": {"type": "string"}, "ru": {"type": "string"}},
                           "required": ["en", "ru"], "additionalProperties": False}
@@ -545,6 +709,7 @@ async def _fix_looks(llm: client.Client, plan: dict, seed: int) -> None:
         plan["cast"] = keep + list(d["cast"])
         prompts.fix_cast(plan)
     looks.apply(plan)   # «Вид»: style_en from the look, the heroes by its rules
+    items.dress(plan)   # the video's clothes items (plan["items"]) on the first hero
 
 
 async def _rewrite(llm: client.Client, plan: dict, indices: list[int], why: dict[int, list[str]], how: str, seed: int,
@@ -594,8 +759,102 @@ async def _fix_round(llm: client.Client, plan: dict, seed: int, only: Optional[s
                        "Rewrite these scenes so they pass the rules; keep what the scene is about.", seed + 1 + k)
     if bad:
         check(plan)
+        changed = _settle_clip(plan, bad, only)
+        if _settle_inserts(plan, only):   # rules_v 10: an insert still naming a body part gets an object of its place
+            changed = True
+        if _settle_wardrobe(plan, only) | _settle_walk(plan, only):   # rules_v 11: one outfit; a singer close up does not walk fast
+            changed = True
+        if changed:
+            check(plan)
     for s in plan["scenes"]:
         s["status"] = "check" if s["problems"] else "ok"
+
+
+def _settle_inserts(plan: dict, only: Optional[set[int]] = None) -> bool:
+    """rules_v 10: an insert or a detail shot that still names a body part after the writer's fixing round gets an object
+    of its place instead (prompts.insert_object) - the ru text too; so does one whose English the round made clean but
+    whose Russian it handed back as it was (prompts.insert_ru_problem: the board told the old body part over a puddle).
+    -> whether anything changed."""
+    changed = False
+    for s in plan.get("scenes") or []:
+        if (only is None or s["index"] in only) and (prompts.insert_body_problem(plan, s) or prompts.insert_ru_problem(plan, s)):
+            ru, en = prompts.insert_object(s)
+            s["beats_en"] = [en]
+            s["to_en"] = en
+            s["ru"] = ru
+            changed = True
+    return changed
+
+
+def _settle_wardrobe(plan: dict, only: Optional[set[int]] = None) -> bool:
+    """rules_v 11: what the fixing round left of a hero scene dressing the hero again is cut in code - its sentences of a
+    loose or flying garment or bare feet, in the English and in the Russian alike (prompts.wardrobe_cut); a beat left
+    empty becomes a plain one. A garment of another colour stays marked for the user. -> whether anything changed."""
+    changed = False
+    for s in plan.get("scenes") or []:
+        if (only is not None and s["index"] not in only) or not prompts.wardrobe_problem(plan, s):
+            continue
+        beats = [prompts.wardrobe_cut(b) for b in s.get("beats_en") or []]
+        if beats == list(s.get("beats_en") or []):
+            continue   # nothing of the kind to cut (a colour, a footwear): left for the user
+        beats = [b for b in beats if b.strip()] or [_plain_beat(plan, s)]
+        s["beats_en"] = beats
+        s["to_en"] = prompts.wardrobe_cut(s.get("to_en") or "")
+        ru = prompts.wardrobe_cut(s.get("ru") or "", ru=True)
+        s["ru"] = ru or s.get("ru") or ""   # a short true text over a long stale one
+        changed = True
+    return changed
+
+
+def _settle_walk(plan: dict, only: Optional[set[int]] = None) -> bool:
+    """rules_v 11: a singer framed medium or closer still walking fast after the round takes a slow step instead
+    (prompts.walk_calm). -> whether anything changed."""
+    changed = False
+    for s in plan.get("scenes") or []:
+        if (only is None or s["index"] in only) and prompts.walk_problem(plan, s):
+            s["beats_en"] = [prompts.walk_calm(b) for b in s.get("beats_en") or []]
+            changed = True
+    return changed
+
+
+def _plain_beat(plan: dict, s: dict) -> str:
+    g = (plan.get("cast") or [{}])[0].get("gender")
+    if s.get("shot") == "sing":
+        return SING_BEAT.get(g, SING_BEAT[""])
+    return {"female": "She stands still and looks at the camera.", "male": "He stands still and looks at the camera."}.get(
+        g, "They stand still and look at the camera.")
+
+
+SING_BEAT = {"female": "She faces the camera and sings softly, a slight sway of the shoulders.",
+             "male": "He faces the camera and sings softly, a slight sway of the shoulders.",
+             "": "They face the camera and sing softly, a slight sway of the shoulders."}
+
+
+def _settle_clip(plan: dict, bad: list[int], only: Optional[set[int]] = None) -> bool:
+    """rules_v 8: what the fixing round left of a clip's singer problems is decided in code - a scene sent back that
+    the voice still sings through becomes "sing" (in a close or medium framing), then, in order, a scene of the singer
+    framed like the singer's scene before it gets another framing (prompts.other_framing) - any scene the round may
+    touch (`only`, all when None), as a scene made "sing" may now match the next one. -> whether anything changed."""
+    if not prompts._singer_clip(plan):
+        return False
+    changed = False
+    for i in bad:
+        s = plan["scenes"][i]
+        if not s.get("locked") and prompts.sing_problem(plan, s):
+            clip_shot(plan, s, "sing")
+            if s.get("framing") not in prompts.sing_framings(plan):
+                s["framing"] = prompts.other_framing(plan, s)
+            # a singer is shot from her face: a beat walking away from the camera would turn her back on the words
+            beats = s.get("beats_en") or []
+            keep = [b for b in beats if not prompts.AWAY.search(b)]
+            if len(keep) != len(beats):
+                s["beats_en"] = keep or [SING_BEAT.get((plan.get("cast") or [{}])[0].get("gender"), SING_BEAT[""])]
+            changed = True
+    for s in plan["scenes"]:
+        if (only is None or s["index"] in only) and not s.get("locked") and prompts.framing_problem(plan, s):
+            s["framing"] = prompts.other_framing(plan, s)
+            changed = True
+    return changed
 
 
 # Phase 2's open point: the writer picks "static" for nearly every scene though asked to vary (gemma: 14 of 16). A new
@@ -617,11 +876,109 @@ def vary_cameras(plan: dict) -> None:
     for x in static[1::2]:
         if _WALK.search(" ".join(x.get("beats_en") or [])):
             x["camera"] = "track_side"
-        elif x.get("framing") == "close":
+        elif x.get("framing") in ("close", "medium_close", "detail"):
             x["camera"] = "push_in"
         else:
             x["camera"] = _CALM[k % len(_CALM)]
             k += 1
+
+
+def _kept(c: dict) -> bool:
+    """A cast member whose look is the user's: from their photo, their own words or a library actor."""
+    return bool(c.get("from_photo") or c.get("from_user") or c.get("from_actor"))
+
+
+def fixed_cast(plan: dict) -> Optional[list[dict]]:
+    """The cast given whole from the actor library (actors.cast_member): the writer invents nobody and changes nobody."""
+    cast = plan.get("cast") or []
+    return cast if plan.get("mode") != "none" and cast and all(c.get("from_actor") for c in cast) else None
+
+
+def fixed_text(cast: list[dict]) -> str:
+    """The writer's lines about a cast given from the library: who is who, by number and by the name the idea uses."""
+    rows = []
+    for k, c in enumerate(cast, 1):
+        nm = (c.get("name") or "").strip()
+        rows.append(f"Character {k}" + (f" (called «{nm}» in the idea)" if nm else "") + f": {c.get('en', '')} Outfit: {c.get('outfit_en', '')}")
+    names = any((c.get("name") or "").strip() for c in cast)
+    return (f"\n\nThe cast is fixed from the user's actor library: exactly {len(cast)} "
+            + ("character" if len(cast) == 1 else "characters") + ", in this order; do not add, remove or change anyone, "
+            "do not repeat their looks in the beats:\n" + "\n".join(rows)
+            + ("\nThe idea calls them by these names: in the English fields refer to them as the rules say, never by name; "
+               "the Russian text may use the names." if names else ""))
+
+
+# rules_v 7: the idea's own clothes win over a given hero's card for this video - «она идёт ... на каблуках» got the
+# actor's cargo pants and bare feet in every singing scene and heels only in the inserts (2026-12-10, test 06). The
+# outfit is pasted into every scene by code, so the writer gives it: the card's outfit with the idea's pieces in place,
+# and the words of the idea it took them from (take_outfits keeps the card's outfit unless those words are the idea's).
+OUTFIT_RULE = ("\n\noutfits: one entry per fixed character above, in order. The idea decides what they wear in this video: when the "
+               "idea itself names clothes or shoes for that character (e.g. «на каблуках» - high heels, «в красном платье» - a red "
+               "dress), idea_words is those words copied exactly from the idea, outfit_en is their outfit for this video - the "
+               "card's outfit with the idea's pieces in place of what they replace (shoes replace shoes, a dress replaces the top "
+               "and the trousers), the rest of the card kept - and outfit_ru is the same outfit in the user's language. When the "
+               "idea says nothing about what that character wears, all three are \"\" and the card's outfit stays.")
+
+
+def given_count(plan: dict, fixed: Optional[list[dict]], hero: Optional[dict], more: Optional[list[dict]] = None) -> int:
+    """rules_v 7: how many characters at the head of the cast are given to the writer as they are (the library's, the
+    photo's, the user's words, the graph's heroes) and so may get the idea's clothes (OUTFIT_RULE); 0 for an older plan."""
+    if int(plan.get("rules_v") or 0) < 7 or plan.get("mode") == "none":
+        return 0
+    return len(fixed) if fixed else (1 + len(more or [])) if hero else 0
+
+
+def with_outfits(schema: dict, n: int) -> dict:
+    """The answer's schema with `outfits` (OUTFIT_RULE) for n given characters; n 0 - as it is."""
+    if not n:
+        return schema
+    item = {"type": "object", "properties": {k: {"type": "string"} for k in ("idea_words", "outfit_en", "outfit_ru")},
+            "required": ["idea_words", "outfit_en", "outfit_ru"], "additionalProperties": False}
+    props = {**schema["properties"], "outfits": {"type": "array", "items": item, "minItems": n, "maxItems": n}}
+    return {**schema, "properties": props, "required": list(props)}
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s-]", " ", (text or "").lower().replace("ё", "е"))).strip()
+
+
+def in_idea(words: str, idea: str) -> bool:
+    """The words are the idea's own: as they are, or every word of them (its first five letters - «каблуках» /
+    «каблуки») in it."""
+    w, i = _norm(words), _norm(_idea_only(idea))
+    if not w or not i:
+        return False
+    if w in i:
+        return True
+    toks = [t for t in w.split() if len(t) >= 3]
+    return bool(toks) and all(t[:5] in i for t in toks)
+
+
+def take_outfits(plan: dict, got: list, n: int) -> None:
+    """The writer's `outfits` onto the first n characters: an outfit only where its idea_words are the idea's own (a
+    writer that dresses a hero by its own taste changes nothing); the card's outfit kept beside it (`outfit_card`)."""
+    cast = plan.get("cast") or []
+    for c, d in zip(cast[:n], got or []):
+        if not isinstance(d, dict):
+            continue
+        words, en = str(d.get("idea_words") or "").strip(), str(d.get("outfit_en") or "").strip()
+        if not words or not en or not in_idea(words, plan.get("idea") or ""):
+            continue
+        c.setdefault("outfit_card", {"en": c.get("outfit_en", ""), "ru": c.get("outfit_ru", "")})
+        c.update(outfit_en=en, outfit_ru=str(d.get("outfit_ru") or "").strip() or c.get("outfit_ru", ""), outfit_idea=words)
+
+
+async def _given_looks(llm: client.Client, plan: dict, folder: Optional[Path]) -> None:
+    """Library actors (from_actor) without an English look: no words at all - their picture described (the vision
+    model, as a photo's hero is); Russian words only - put into English (rewrite_looks). The others stay word for word."""
+    cast = (plan.get("cast") or []) if plan.get("mode") != "none" else []
+    for c in cast:
+        if c.get("from_actor") and not (c.get("en") or "").strip() and not (c.get("ru") or "").strip() and folder and c.get("photo"):
+            h = await describe.describe_with(llm, folder / c["photo"], kind=c.get("kind") or "person")
+            c.update({k: h.get(k, c.get(k, "")) for k in ("gender", "age", "en", "outfit_en", "ru", "outfit_ru")})
+    dirty = [i for i, c in enumerate(cast) if c.get("from_actor") and c.get("ru_dirty")]
+    if dirty:
+        await rewrite_looks(plan, dirty)
 
 
 def new_plan(idea: str, seconds: float, mode: str, mood: str = "", music: str = "", hero: Optional[dict] = None,
@@ -662,39 +1019,49 @@ async def write(plan: dict, photo: Optional[Path] = None, folder: Optional[Path]
         own = (plan.get("cast") or [None])[0] if mode != "none" else None
         if own and own.get("from_user") and own.get("ru_dirty") and int(plan.get("rules_v") or 0) >= 4:   # «Герой своими словами»
             await rewrite_looks(plan, [0])
+        await _given_looks(llm, plan, folder)   # library actors: only a missing look is written
         hero = (plan.get("cast") or [None])[0] if mode != "none" else None
+        fixed = fixed_cast(plan)
         cast_count = None
         if mode == "one" and not hero:
             cast_count = CAST_COUNT["one"]
-        elif mode == "several":
+        elif mode == "several" and not fixed:
             cast_count = (1, 2) if hero else CAST_COUNT["several"]
         # the graph's other heroes («Кино»): fixed too - the cast is exactly them, so the beats and `who` name the right people
-        more = [c for c in (plan.get("cast") or [])[1:3] if (c.get("en") or "").strip()] if mode == "several" and hero else []
+        more = [c for c in (plan.get("cast") or [])[1:3] if (c.get("en") or "").strip()] if mode == "several" and hero and not fixed else []
         if more:
             cast_count = (len(more), len(more))
         user = _brief(plan) + "\n" + _mode_rules(plan)
-        if hero:
+        if fixed:   # the home's actors: the cast is exactly them, kept as they are (no cast in the answer)
+            user += fixed_text(fixed)
+        elif hero:
             user += ("\n\nCharacter 1 is fixed from the user's " + ("own description" if hero.get("from_user") else "photo") + ", do not change or repeat it" + (", list only the others in cast" if mode == "several" else "")
                      + f":\n{hero['en']} Outfit: {hero.get('outfit_en', '')}")
             if more:
                 user += (f"\nThe others are fixed too: there are exactly {len(more) + 1} people, your cast lists only these {len(more)}, "
                          "in this order, with these looks:\n" + "\n".join(f"Character {k}: {c['en']} Outfit: {c.get('outfit_en', '')}"
                                                                  for k, c in enumerate(more, 2)))
+        given = given_count(plan, fixed, hero, more)
+        if given:
+            user += OUTFIT_RULE
         user += "\n\nThe scenes (fixed, write exactly one entry per line, in order):\n" + _grid_text(plan)
-        d = await llm.chat_json(_system(plan), user, _plan_schema(mode, n, cast_count, plan), temperature=0.8, seed=plan["seed"],
-                                max_tokens=420 * n + 900)
+        d = await llm.chat_json(_system(plan), user, with_outfits(_plan_schema(mode, n, cast_count, plan), given), temperature=0.8,
+                                seed=plan["seed"], max_tokens=420 * n + 900 + 150 * given)
         for k in ("title_ru", "style_en", "audio_en"):
             plan[k] = str(d.get(k, "")).strip()
         if mode == "none":
             plan["world"] = d.get("world") or plan["world"]
         elif cast_count:
             plan["cast"] = ([hero] if hero else []) + list(d.get("cast") or [])
+        take_outfits(plan, d.get("outfits") or [], given)   # rules_v 7: the idea's clothes for this video
         prompts.fix_cast(plan)
         looks.apply(plan)   # «Вид»: style_en from the look, the heroes by its rules
+        items.dress(plan)   # the video's clothes items (plan["items"]) on the first hero
         for i, s in enumerate(d.get("scenes", [])[:n]):
             _take_scene(plan, i, s)
         await _fix_round(llm, plan, plan["seed"])
         vary_cameras(plan)
+        items.carry(plan)   # a prop not put down elsewhere: in the first hero's hands (items.unplaced)
         plan["writer"] = {"model": llm.model.name, "seconds": round(time.time() - t0, 1), "calls": llm.calls, "cached": llm.cached}
     return plan
 
@@ -734,11 +1101,13 @@ async def write_long(plan: dict, photo: Optional[Path] = None, folder: Optional[
         if photo and mode != "none" and not plan.get("cast"):
             h = await describe.describe_with(llm, photo)
             plan["cast"] = [{**{k: h.get(k, "") for k in ("gender", "age", "en", "outfit_en", "ru", "outfit_ru")}, "from_photo": True}]
+        await _given_looks(llm, plan, folder)   # library actors: only a missing look is written
         hero = (plan.get("cast") or [None])[0] if mode != "none" else None
+        fixed = fixed_cast(plan)
         cast_count = None
         if mode == "one" and not hero:
             cast_count = CAST_COUNT["one"]
-        elif mode == "several":
+        elif mode == "several" and not fixed:
             cast_count = (1, 2) if hero else CAST_COUNT["several"]
         spans = []
         for c in chains:
@@ -747,18 +1116,25 @@ async def write_long(plan: dict, photo: Optional[Path] = None, folder: Optional[
         user = (_brief(plan) + "\n" + _mode_rules(plan) + "\n\n" + OUTLINE_RULES
                 + f"\n\nThe film has {n} scenes in {len(chains)} chains:\n"
                 + "\n".join(f"chapter {c + 1}: scenes {a + 1}-{b + 1} ({sum(grid_seconds(plan['scenes'][i]) for i in range(a, b + 1)):g} s)" for c, a, b in spans))
-        if hero:
+        if fixed:
+            user += fixed_text(fixed)
+        elif hero:
             user += (f"\n\nCharacter 1 is fixed from the user's photo, do not change it:\n{hero['en']} Outfit: {hero.get('outfit_en', '')}")
-        d = await llm.chat_json(_system(plan), user, _outline_schema(mode, len(chains), cast_count, plan), temperature=0.8,
-                                seed=plan["seed"], max_tokens=140 * len(chains) + 1600)
+        given = given_count(plan, fixed, hero)
+        if given:
+            user += OUTFIT_RULE
+        d = await llm.chat_json(_system(plan), user, with_outfits(_outline_schema(mode, len(chains), cast_count, plan), given),
+                                temperature=0.8, seed=plan["seed"], max_tokens=140 * len(chains) + 1600 + 150 * given)
         for k in ("title_ru", "style_en", "audio_en"):
             plan[k] = str(d.get(k, "")).strip()
         if mode == "none":
             plan["world"] = d.get("world") or plan["world"]
         elif cast_count:
             plan["cast"] = ([hero] if hero else []) + list(d.get("cast") or [])
+        take_outfits(plan, d.get("outfits") or [], given)   # rules_v 7: the idea's clothes for this video
         prompts.fix_cast(plan)
         looks.apply(plan)   # «Вид»: style_en from the look, the heroes by its rules
+        items.dress(plan)   # the video's clothes items (plan["items"]) on the first hero
         got = d.get("chapters") or []
         plan["outline"] = [{"chain": c, "first": a, "last": b, **{k: str((got[k_i] if k_i < len(got) else {}).get(k, "")).strip()
                                                                     for k in ("en", "ru", "place_en")}}
@@ -777,6 +1153,7 @@ async def write_long(plan: dict, photo: Optional[Path] = None, folder: Optional[
                 batch = []
         await _fix_round(llm, plan, plan["seed"])
         vary_cameras(plan)
+        items.carry(plan)   # a prop not put down elsewhere: in the first hero's hands (items.unplaced)
         plan["writer"] = {"model": llm.model.name, "seconds": round(time.time() - t0, 1), "calls": llm.calls,
                           "cached": llm.cached, "long": True}
     return plan
@@ -879,12 +1256,14 @@ async def write_clip(plan: dict, photo: Optional[Path] = None, folder: Optional[
         own = (plan.get("cast") or [None])[0] if mode != "none" else None
         if own and own.get("from_user") and own.get("ru_dirty"):   # «Опишу сам»: the user's look into English
             await rewrite_looks(plan, [0])
+        await _given_looks(llm, plan, folder)   # a library actor: only a missing look is written
         hero = (plan.get("cast") or [None])[0] if mode != "none" else None
+        fixed = fixed_cast(plan)
         if first:
             cast_count = None
             if mode == "one" and not hero:
                 cast_count = CAST_COUNT["one"]
-            elif mode == "several":
+            elif mode == "several" and not (fixed and len(fixed) > 1):
                 cast_count = (1, 2) if hero else CAST_COUNT["several"]
             user = (_brief(plan) + "\n" + _mode_rules(plan) + "\n" + _clip_rules(plan) + "\n\n" + TREATMENT_RULES
                     + (f"\n{IDEA_AS_IS}" if plan["clip"].get("story") == "idea" else "")
@@ -895,13 +1274,20 @@ async def write_clip(plan: dict, photo: Optional[Path] = None, folder: Optional[
                 user += "\nCharacter 1 is the singer of the song."
                 if _rules_people(plan) and not hero and plan.get("idea"):   # the idea's words next to the cast it decides
                     user += f" Their age and look follow what the idea says about them: «{_idea_only(plan['idea'])}»."
-            if hero:
+            if fixed and (mode == "one" or len(fixed) > 1):
+                user += fixed_text(fixed)
+            elif hero:
                 user += (f"\n\nCharacter 1 is fixed, do not change it:\n{hero['en']} Outfit: {hero.get('outfit_en', '')}")
+                if (hero.get("name") or "").strip():   # a library actor in a clip with others the writer adds
+                    user += f"\nThe idea calls character 1 «{hero['name'].strip()}»: in the English fields never by name."
+            given = given_count(plan, fixed if fixed and (mode == "one" or len(fixed) > 1) else None, hero)
+            if given:
+                user += OUTFIT_RULE
             if mine:   # the user's own scenes: the story goes through them
                 user += ("\n\nThe user wrote these scenes themselves; the treatment must lead to them:\n"
                          + "\n".join(f"scene {i + 1}: {scenes[i]['ru']}" for i in sorted(mine)))
-            d = await llm.chat_json(_system(plan), user, _treatment_schema(mode, len(chapters), cast_count, plan), temperature=0.8,
-                                    seed=plan["seed"], max_tokens=160 * len(chapters) + 1800)
+            d = await llm.chat_json(_system(plan), user, with_outfits(_treatment_schema(mode, len(chapters), cast_count, plan), given),
+                                    temperature=0.8, seed=plan["seed"], max_tokens=160 * len(chapters) + 1800 + 150 * given)
             for k in ("title_ru", "style_en", "audio_en"):
                 plan[k] = str(d.get(k, "")).strip()
             plan["clip"]["treatment_en"] = str(d.get("format_en", "")).strip()
@@ -909,8 +1295,10 @@ async def write_clip(plan: dict, photo: Optional[Path] = None, folder: Optional[
                 plan["world"] = d.get("world") or plan["world"]
             elif cast_count:
                 plan["cast"] = ([hero] if hero else []) + list(d.get("cast") or [])
+            take_outfits(plan, d.get("outfits") or [], given)   # rules_v 7: the idea's clothes for this video
             prompts.fix_cast(plan)
             looks.apply(plan)   # «Вид»: style_en from the look, the heroes by its rules
+            items.dress(plan)   # the video's clothes items (plan["items"]) on the first hero
             got = d.get("chapters") or []
             plan["outline"] = [{"chain": k, "first": c["first"], "last": c["last"],
                                 **{f: str((got[k] if k < len(got) else {}).get(f, "")).strip() for f in ("en", "ru", "place_en")}}
@@ -947,6 +1335,7 @@ async def write_clip(plan: dict, photo: Optional[Path] = None, folder: Optional[
         if prompts.formula(plan) >= 3 and _hand_ok(plan):   # ...and the camera of a singing scene it sent back
             hand_held([scenes[i] for i in todo])
             check(plan)
+        items.carry(plan)   # a prop not put down elsewhere: in the first hero's hands (items.unplaced)
         plan["writer"] = {"model": llm.model.name, "seconds": round(time.time() - t0, 1), "calls": llm.calls,
                           "cached": llm.cached, "clip": True}
     return plan
@@ -995,6 +1384,39 @@ WORLD_SYSTEM_GENERIC = WORLD_SYSTEM.replace("for the video model MiniMax H3, fro
 assert WORLD_SYSTEM_GENERIC != WORLD_SYSTEM
 
 
+_YOUNG_PAIR = re.compile(r"\b(?:teen(?:age[rd]?)?|pre-?teen|little|small|young|juvenile|adolescent)\s+(boy|girl)s?\b", re.I)
+_YEAR_OLD = re.compile(r"\b(\d{1,3})\s*-?\s*years?\s*-?\s*old\b", re.I)
+_OPEN_ARTICLE = re.compile(r"^\s*(?:an?|the)\s+(?:young\s+|adult\s+)?(man|woman|male|female|person|guy|lady)\b", re.I)
+
+
+def adult_look(en: str, gender: str = "", age: Optional[int] = None) -> str:
+    """The studio's rule for a person's English look: an adult of 21 or older. Children's words become a young man / young
+    woman, and the look opens with «a <age>-year-old ...» (the autopilot's cast does the same: prompts.MIN_AGE)."""
+    en = (en or "").strip()
+    if not en:
+        return en
+    n = max(prompts.MIN_AGE, int(age or prompts.MIN_AGE))
+    en = _YOUNG_PAIR.sub(lambda m: "young man" if m.group(1).lower() == "boy" else "young woman", en)
+    en = re.sub(r"\b(?:boys?|lads?)\b", "young man", en, flags=re.I)
+    en = re.sub(r"\bgirls?\b", "young woman", en, flags=re.I)
+    en = re.sub(r"\b(?:children|child|kids?|toddlers?|teen(?:age[rd]?)?s?|pre-?teens?|adolescents?|juveniles?|youngsters?)\b", "young adult", en, flags=re.I)
+    en = re.sub(r"\byoung young\b", "young", en, flags=re.I)
+    bad = [int(m.group(1)) for m in _YEAR_OLD.finditer(en) if int(m.group(1)) < prompts.MIN_AGE]
+    if bad or _YEAR_OLD.search(en):
+        # an age is said: raise one under 21; say nothing more
+        return _YEAR_OLD.sub(lambda m: f"{max(prompts.MIN_AGE, int(m.group(1)))}-year-old", en)
+    g = (gender or "").lower()
+    kind = "man" if g.startswith(("m", "м")) else "woman" if g.startswith(("f", "w", "ж")) else ""
+    m = _OPEN_ARTICLE.match(en)
+    if m:
+        who = m.group(1).lower()
+        who = {"male": "man", "guy": "man", "female": "woman", "lady": "woman"}.get(who, who)
+        return f"A {n}-year-old {who}" + en[m.end():]
+    if not kind:
+        kind = "man" if re.search(r"\b(?:he|his|man|male|beard)\b", en, re.I) else "woman" if re.search(r"\b(?:she|her|woman|female)\b", en, re.I) else "person"
+    return f"A {n}-year-old {kind}. {en}"
+
+
 async def translate_look(ru: str, gender: str = "", age: Optional[int] = None, model_id: Optional[str] = None, kind: str = "person") -> dict:
     """A graph's Hero written in Russian («Перевести на английский»): its English look and outfit, by the rules a
     storyboard's cast is written with (LOOKS_SYSTEM). Only by the button."""
@@ -1003,6 +1425,11 @@ async def translate_look(ru: str, gender: str = "", age: Optional[int] = None, m
               "required": ["en", "outfit_en"], "additionalProperties": False}
     who = ", ".join(x for x in (gender, f"{max(prompts.MIN_AGE, int(age))} years old" if age else "") if x) or "an adult"
     system, head = LOOKS_SYSTEM_GENERIC, f"Person 1: {who}."
+    if kind not in ("animal", "robot", "creature"):
+        # the studio's rule: everyone is an adult of 21 or older, whatever the words say («мальчик» -> a young man)
+        system += (" Everyone is an adult of 21 or older: the en opens with «a <age>-year-old man / woman» (age 21 or more); "
+                   "never boy, girl, child, kid or teen - say young man / young woman instead.")
+        head = f"Person 1: {who if age else (gender + ', ' if gender else '') + '21 years old'}."
     if kind in ("animal", "robot", "creature"):   # a graph hero that is not a person (rules_v 4's wording)
         system = looks_system({"rules_v": RULES_V, "generic": True})
         head = f"{kind.capitalize()} 1."
@@ -1013,6 +1440,8 @@ async def translate_look(ru: str, gender: str = "", age: Optional[int] = None, m
         got = (d.get("people") or [{}])[0]
         # a small model writes the outfit into the look too ("... glasses. outfit_en: Dark blue ..."): the look stops there
         en = re.split(r"\s*\boutfit(?:_en)?\s*:", str(got.get("en", "")), maxsplit=1, flags=re.I)[0].strip()
+        if kind not in ("animal", "robot", "creature"):
+            en = adult_look(en, gender, age)
         return {"en": en, "outfit_en": str(got.get("outfit_en", "")).strip(), "model": llm.model.name}
 
 
@@ -1047,6 +1476,7 @@ async def rewrite_looks(plan: dict, indices: Optional[list[int]] = None, seed: O
                                outfit_en=_ECHO.sub("", str(got.get("outfit_en", ""))).strip(), ru_dirty=False)
             prompts.fix_cast(plan)
             looks.apply(plan)   # «Вид»: style_en from the look, the heroes by its rules
+            items.dress(plan)   # the video's clothes items (plan["items"]) on the first hero
         check(plan)
         for s in plan["scenes"]:
             s["status"] = "check" if s["problems"] else "ok"
@@ -1281,7 +1711,7 @@ Each shot: title (1-3 English words with underscores, e.g. "laser_fan"), framing
 Roles - at least {hero_min} "hero" (the hero in a shot), at least {atmos_min} "atmos" (the place, light, crowd, machines - NO hero), exactly one "close" (an extreme close-up of the hero's head: the mask), exactly one "impact" (the sharpest, strongest shot of the hero), exactly one "riser" (a point-of-view flight forward through a tunnel).
 Rules:
 - In every picture_en with the hero write the marker [HERO] once, where the hero is named, and describe nothing about the hero's look: the marker is replaced by the exact words. In shots without the hero never mention a person.
-- close and macro shots show ONE thing filling the frame (the mask, a speaker cone, an eye, water drops, a hand on a knob) and name NO place: no room, street, stage, tunnel or crowd.
+- close and macro shots show ONE thing filling the frame (the mask, a speaker cone, water drops, a rotary knob) and name NO place: no room, street, stage, tunnel or crowd.
 - A person does ONE concrete, moderate movement - never "hard", "wild" or "frantic". The energy comes from light, smoke, sparks, water, fabric and the camera.
 - Never any text, signs, letters, logos, numbers or screens with writing in a picture.
 - Vary the framing; mix macros, wides and mediums. motion_en: movement first, then the camera ("Static camera", "Slow push-in", "Fast forward flight")."""

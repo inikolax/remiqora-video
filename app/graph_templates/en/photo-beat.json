@@ -1,0 +1,483 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 122,
+ "name": "Photos on the beat",
+ "about": "Six of your photos come alive and are cut on the song's beat: a vertical video.",
+ "nodes": [
+  {
+   "id": "note",
+   "type": "note",
+   "position": {
+    "x": 0,
+    "y": -440
+   },
+   "data": {
+    "text": "First: put a photo into each of the six «Photo» nodes and a song into «Song», then «Make the video».\n\n- every photo comes alive in a 3 s scene, the beat montage cuts the scenes on the song's beats\n- fewer than six photos: delete the extra rows (photo, prompt, scene) - an empty node stops the shoot\n- upright photos fit best: the video is 9:16, others are cropped at the sides\n\nOnly your own pictures and videos, or ones you have the rights to, with the people in them agreeing."
+   }
+  },
+  {
+   "id": "g1",
+   "type": "group",
+   "position": {
+    "x": -20,
+    "y": -60
+   },
+   "data": {
+    "title": "What you give",
+    "w": 340,
+    "h": 3560
+   }
+  },
+  {
+   "id": "g2",
+   "type": "group",
+   "position": {
+    "x": 340,
+    "y": -60
+   },
+   "data": {
+    "title": "Shooting",
+    "w": 680,
+    "h": 3560
+   }
+  },
+  {
+   "id": "g3",
+   "type": "group",
+   "position": {
+    "x": 1040,
+    "y": -60
+   },
+   "data": {
+    "title": "Assembly",
+    "w": 660,
+    "h": 3560
+   }
+  },
+  {
+   "id": "ph1",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Photo 1"
+   }
+  },
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Motion 1",
+    "text": "Continue seamlessly from <Picture 1>. Everything stays as in the picture: the same people, objects, place, light, colours and framing.\n\nCamera: slow push in.\n\nTimeline:\n[0s-3s] The people and objects in the picture come alive: a breath, a turn of the head, light moving.\n\nAudio: quiet room tone."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 700,
+    "y": 0
+   },
+   "data": {
+    "title": "Scene 1",
+    "seconds": 3,
+    "role": "atmos",
+    "takes": [
+     6201
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "ph2",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 520
+   },
+   "data": {
+    "title": "Photo 2"
+   }
+  },
+  {
+   "id": "p2",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 520
+   },
+   "data": {
+    "title": "Motion 2",
+    "text": "Continue seamlessly from <Picture 1>. Everything stays as in the picture: the same people, objects, place, light, colours and framing.\n\nCamera: static camera.\n\nTimeline:\n[0s-3s] A small natural movement: hair and fabric stir in a light breeze.\n\nAudio: quiet room tone."
+   }
+  },
+  {
+   "id": "s2",
+   "type": "scene",
+   "position": {
+    "x": 700,
+    "y": 520
+   },
+   "data": {
+    "title": "Scene 2",
+    "seconds": 3,
+    "role": "close",
+    "takes": [
+     6202
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "ph3",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 1040
+   },
+   "data": {
+    "title": "Photo 3"
+   }
+  },
+  {
+   "id": "p3",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 1040
+   },
+   "data": {
+    "title": "Motion 3",
+    "text": "Continue seamlessly from <Picture 1>. Everything stays as in the picture: the same people, objects, place, light, colours and framing.\n\nCamera: slow drift to the right.\n\nTimeline:\n[0s-3s] The light slides across the frame and the subject looks toward it.\n\nAudio: quiet room tone."
+   }
+  },
+  {
+   "id": "s3",
+   "type": "scene",
+   "position": {
+    "x": 700,
+    "y": 1040
+   },
+   "data": {
+    "title": "Scene 3",
+    "seconds": 3,
+    "role": "atmos",
+    "takes": [
+     6203
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "ph4",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 1560
+   },
+   "data": {
+    "title": "Photo 4"
+   }
+  },
+  {
+   "id": "p4",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 1560
+   },
+   "data": {
+    "title": "Motion 4",
+    "text": "Continue seamlessly from <Picture 1>. Everything stays as in the picture: the same people, objects, place, light, colours and framing.\n\nCamera: quick push in.\n\nTimeline:\n[0s-3s] One energetic movement towards the camera, then a short hold.\n\nAudio: quiet room tone."
+   }
+  },
+  {
+   "id": "s4",
+   "type": "scene",
+   "position": {
+    "x": 700,
+    "y": 1560
+   },
+   "data": {
+    "title": "Scene 4",
+    "seconds": 3,
+    "role": "hero",
+    "takes": [
+     6204
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "ph5",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 2080
+   },
+   "data": {
+    "title": "Photo 5"
+   }
+  },
+  {
+   "id": "p5",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 2080
+   },
+   "data": {
+    "title": "Motion 5",
+    "text": "Continue seamlessly from <Picture 1>. Everything stays as in the picture: the same people, objects, place, light, colours and framing.\n\nCamera: slow pull back.\n\nTimeline:\n[0s-3s] The frame opens a little while the subject stays in motion.\n\nAudio: quiet room tone."
+   }
+  },
+  {
+   "id": "s5",
+   "type": "scene",
+   "position": {
+    "x": 700,
+    "y": 2080
+   },
+   "data": {
+    "title": "Scene 5",
+    "seconds": 3,
+    "role": "hero",
+    "takes": [
+     6205
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "ph6",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 2600
+   },
+   "data": {
+    "title": "Photo 6"
+   }
+  },
+  {
+   "id": "p6",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 2600
+   },
+   "data": {
+    "title": "Motion 6",
+    "text": "Continue seamlessly from <Picture 1>. Everything stays as in the picture: the same people, objects, place, light, colours and framing.\n\nCamera: gentle orbit to the left.\n\nTimeline:\n[0s-3s] The subject holds still while the background moves softly behind it.\n\nAudio: quiet room tone."
+   }
+  },
+  {
+   "id": "s6",
+   "type": "scene",
+   "position": {
+    "x": 700,
+    "y": 2600
+   },
+   "data": {
+    "title": "Scene 6",
+    "seconds": 3,
+    "role": "hero",
+    "takes": [
+     6206
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "song",
+   "type": "song",
+   "position": {
+    "x": 0,
+    "y": 3120
+   },
+   "data": {
+    "title": "Song",
+    "length": "whole"
+   }
+  },
+  {
+   "id": "bm",
+   "type": "beat_montage",
+   "position": {
+    "x": 1060,
+    "y": 0
+   },
+   "data": {
+    "title": "Beat montage",
+    "preset": "techno"
+   }
+  },
+  {
+   "id": "o",
+   "type": "output",
+   "position": {
+    "x": 1380,
+    "y": 0
+   },
+   "data": {
+    "title": "Video",
+    "output": {
+     "size": "off",
+     "hdr": false,
+     "fps48": false
+    },
+    "phone": true,
+    "cover": true
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "ph1-image-s1-start",
+   "source": "ph1",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p1-text-s1-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s1-clip-bm-clips",
+   "source": "s1",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "ph2-image-s2-start",
+   "source": "ph2",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p2-text-s2-prompt",
+   "source": "p2",
+   "sourceHandle": "text",
+   "target": "s2",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s2-clip-bm-clips",
+   "source": "s2",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "ph3-image-s3-start",
+   "source": "ph3",
+   "sourceHandle": "image",
+   "target": "s3",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p3-text-s3-prompt",
+   "source": "p3",
+   "sourceHandle": "text",
+   "target": "s3",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s3-clip-bm-clips",
+   "source": "s3",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "ph4-image-s4-start",
+   "source": "ph4",
+   "sourceHandle": "image",
+   "target": "s4",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p4-text-s4-prompt",
+   "source": "p4",
+   "sourceHandle": "text",
+   "target": "s4",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s4-clip-bm-clips",
+   "source": "s4",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "ph5-image-s5-start",
+   "source": "ph5",
+   "sourceHandle": "image",
+   "target": "s5",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p5-text-s5-prompt",
+   "source": "p5",
+   "sourceHandle": "text",
+   "target": "s5",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s5-clip-bm-clips",
+   "source": "s5",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "ph6-image-s6-start",
+   "source": "ph6",
+   "sourceHandle": "image",
+   "target": "s6",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p6-text-s6-prompt",
+   "source": "p6",
+   "sourceHandle": "text",
+   "target": "s6",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s6-clip-bm-clips",
+   "source": "s6",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "song-song-bm-track",
+   "source": "song",
+   "sourceHandle": "song",
+   "target": "bm",
+   "targetHandle": "track"
+  },
+  {
+   "id": "bm-video-o-video",
+   "source": "bm",
+   "sourceHandle": "video",
+   "target": "o",
+   "targetHandle": "video"
+  }
+ ]
+}

@@ -6,11 +6,13 @@ settings: {"input": dir, "output": dir, "folders": {"diffusion_models": [dirs], 
 
 The graph is the same API-format graph as before (graphs.py), run by ComfyUI's own PromptExecutor - so the frames and
 the speed are ComfyUI's, and the loaded models stay in memory between scenes (its cache). Our side of the pipe:
-  stdin, one JSON per line:  {"cmd": "run", "id", "graph"} | {"cmd": "free"} | {"cmd": "interrupt"} | {"cmd": "loras"}
-                             | {"cmd": "models", "kind"}
-  protocol fd (stdout), one JSON per line: {"event": "ready"} | {"event": "executing", "node"} | {"event": "progress",
-      "value", "max", "node"} | {"event": "done", "id", "outputs"} | {"event": "error", "id", "message"}
-      | {"event": "interrupted", "id"} | {"event": "freed"} | {"event": "list", "names"}
+  stdin, one JSON per line:  {"cmd": "run", "id", "graph"} | {"cmd": "free", "id"} | {"cmd": "interrupt", "id"}
+                             | {"cmd": "loras", "id"} | {"cmd": "models", "kind", "id"}
+  protocol fd (stdout), one JSON per line: {"event": "ready"} | {"event": "executing", "node", "id"} | {"event": "progress",
+      "value", "max", "node", "id"} | {"event": "done", "id", "outputs"} | {"event": "error", "id", "message"}
+      | {"event": "interrupted", "id"} | {"event": "freed", "id"} | {"event": "list", "names", "id"}
+Every answer carries its request's id: the studio skips answers to older (cancelled) requests. An interrupt stops only
+the graph it names (a graph still queued is not run at all); one without an id stops whatever graph runs.
 Everything else the core prints goes to stderr (our log).
 """
 import json
@@ -94,7 +96,7 @@ class Server:
         if event == "executing":
             self.last_node_id = data.get("node")
             if data.get("node") is not None:
-                emit("executing", node=str(data["node"]))
+                emit("executing", node=str(data["node"]), id=self.last_prompt_id)
         elif event == "execution_error":
             emit("node_error", node_type=data.get("node_type"), message=str(data.get("exception_message", "")).strip())
 
@@ -108,7 +110,7 @@ SERVER = Server()
 def _progress(value, total, preview_image, prompt_id=None, node_id=None):
     """ComfyUI's main.hijack_progress, our pipe instead of the WebSocket (and «Остановить» checked at every step)."""
     mm.throw_exception_if_processing_interrupted()
-    emit("progress", value=int(value), max=int(total), node=str(node_id or SERVER.last_node_id))
+    emit("progress", value=int(value), max=int(total), node=str(node_id or SERVER.last_node_id), id=SERVER.last_prompt_id)
 
 
 comfy.utils.set_progress_bar_global_hook(_progress)
@@ -258,6 +260,9 @@ EXECUTOR = execution.PromptExecutor(SERVER, cache_type=execution.CacheType.RAM_P
                                     cache_args={"lru": 0, "ram": min(10.0, max(2.0, _ram * 0.10)), "ram_inactive": min(128.0, _ram)})
 
 work: "queue.Queue[dict]" = queue.Queue()
+_run_lock = threading.Lock()
+_running: dict = {"id": None}     # the graph being executed now
+_cancelled: set = set()           # graphs interrupted before they started (still queued): not run at all
 
 
 def read_stdin() -> None:
@@ -268,7 +273,14 @@ def read_stdin() -> None:
         except ValueError:
             continue
         if msg.get("cmd") == "interrupt":
-            mm.interrupt_current_processing(True)
+            rid = msg.get("id")
+            with _run_lock:
+                if _running["id"] is not None and rid in (None, _running["id"]):
+                    mm.interrupt_current_processing(True)
+                elif rid is not None:   # not started yet (or already over): it must not start
+                    if len(_cancelled) > 100:
+                        _cancelled.clear()
+                    _cancelled.add(rid)
         else:
             work.put(msg)
     work.put({"cmd": "exit"})
@@ -276,6 +288,21 @@ def read_stdin() -> None:
 
 def run(msg: dict) -> None:
     pid, graph = msg["id"], msg["graph"]
+    with _run_lock:
+        if pid in _cancelled:
+            _cancelled.discard(pid)
+            emit("interrupted", id=pid)
+            return
+        mm.interrupt_current_processing(False)
+        _running["id"] = pid
+    try:
+        _execute(pid, graph)
+    finally:
+        with _run_lock:
+            _running["id"] = None
+
+
+def _execute(pid: str, graph: dict) -> None:
     valid = asyncio.run(execution.validate_prompt(pid, graph, None))
     if not valid[0]:
         errors = [str((valid[1] or {}).get("message", ""))]
@@ -284,7 +311,6 @@ def run(msg: dict) -> None:
                 errors.append(f"{ne.get('class_type', nid)}: {e.get('message')} {e.get('details', '')}".strip())
         emit("error", id=pid, message="ComfyUI не принял граф:\n" + "\n".join(x for x in errors if x))
         return
-    mm.interrupt_current_processing(False)
     SERVER.last_prompt_id = pid
     EXECUTOR.execute(graph, pid, {"client_id": SERVER.client_id}, valid[2])
     kinds = [ev for ev, _ in EXECUTOR.status_messages]
@@ -299,6 +325,75 @@ def run(msg: dict) -> None:
     mm.soft_empty_cache()
 
 
+def _sync() -> None:
+    """Wait for the card: the async offload streams may still copy weights when a graph has just ended."""
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.synchronize()
+    except Exception:  # noqa: BLE001 - a sticky CUDA error shows up at the next graph, not here
+        traceback.print_exc()
+
+
+def _vram_mb() -> int:
+    try:
+        import torch
+        return int(torch.cuda.memory_allocated() // 2 ** 20) if torch.cuda.is_available() else 0
+    except Exception:  # noqa: BLE001
+        return -1
+
+
+def _unpin_all() -> None:
+    """Every loaded model's pinned host memory released (cudaHostUnregister only: nothing is copied)."""
+    for lm in list(mm.current_loaded_models):
+        p = lm.model
+        if p is not None:
+            try:
+                p.unpin_all_weights()
+            except Exception:  # noqa: BLE001 - best effort; unload_all_models in free_models still unpins what is left
+                traceback.print_exc()
+
+
+def free_models() -> None:
+    """Every model out of memory - by dropping it, not by moving it back to the RAM.
+
+    2026-12-11: twice a «free» after H3 / LTX scenes (12+ GB of quantized weights on the card, the rest offloaded)
+    killed the worker with an access violation inside mm.unload_all_models: unpatch_model copies every weight on the
+    card back to the host (comfy_kitchen QuantizedTensor .to(cpu)) and restores the patched-weight backups, into a RAM
+    already charged with the mapped checkpoints, pins and the RAM cache - native code that does not survive a failed
+    host write. A free is followed by another model anyway, so that copy is useless: the pins are released (no host
+    memory stays registered with CUDA after it is freed), the executor's cache and our kept conditionings - the
+    owners of the model patchers - are dropped, and the garbage collector frees the card. Only a model something
+    else still holds goes the core's way (unload_all_models), and the log names it."""
+    before = _vram_mb()
+    _sync()
+    _unpin_all()   # in a function of its own: a local of this frame would keep the last patcher alive
+    EXECUTOR.reset()
+    # the core keeps the RAM cache's release method as a module global (set at each graph's start): the old cache -
+    # and every model in it - would live on through it; the new cache's takes its place
+    import comfy.memory_management
+    comfy.memory_management.set_ram_cache_release_state(
+        EXECUTOR.caches.outputs.ram_release if EXECUTOR.cache_type == execution.CacheType.RAM_PRESSURE else None,
+        comfy.memory_management.RAM_CACHE_HEADROOM)
+    _h3nodes.STORE.clear()   # the conditionings encoded ahead (h3nodes.RemiqoraKeep)
+    gc.collect()
+    mm.cleanup_models()      # the entries whose model died (their finalizers normally did it already)
+    dead = [lm for lm in mm.current_loaded_models if lm.is_dead()]
+    if dead:   # its patcher is gone but the model itself is held somewhere: its weights stay where they are
+        print(f"[remiqora] free: model held without its patcher: {', '.join(type(lm.real_model()).__name__ for lm in dead)}",
+              file=sys.stderr, flush=True)
+    left = [lm for lm in mm.current_loaded_models if lm.model is not None]
+    if left:
+        names = ", ".join(type(lm.model.model).__name__ + " (held by " + ", ".join(sorted({type(r).__name__ for r in gc.get_referrers(lm.model)
+                                                                                         if r is not left})) + ")" for lm in left)
+        print(f"[remiqora] free: still referenced, unloaded the core's way: {names}", file=sys.stderr, flush=True)
+        _sync()
+        mm.unload_all_models()
+        gc.collect()
+    mm.soft_empty_cache(True)
+    print(f"[remiqora] free: {before} MB -> {_vram_mb()} MB allocated on the card", file=sys.stderr, flush=True)
+
+
 def main_loop() -> None:
     threading.Thread(target=read_stdin, daemon=True).start()
     emit("ready", comfy=comfy_root, pid=os.getpid())   # a venv's python.exe is a launcher: this is the real process
@@ -307,20 +402,21 @@ def main_loop() -> None:
         cmd = msg.get("cmd")
         if cmd == "exit":
             return
+        if cmd != "run":   # a «стоп» that came while no graph ran must not hit the unloading or listing
+            mm.interrupt_current_processing(False)
         try:
             if cmd == "run":
                 run(msg)
             elif cmd == "free":
-                mm.unload_all_models()
-                EXECUTOR.reset()
-                _h3nodes.STORE.clear()   # the conditionings encoded ahead (h3nodes.RemiqoraKeep)
-                gc.collect()
-                mm.soft_empty_cache()
-                emit("freed")
+                free_models()
+                emit("freed", id=msg.get("id"))
             elif cmd == "loras":
-                emit("list", names=folder_paths.get_filename_list("loras"))
+                emit("list", id=msg.get("id"), names=folder_paths.get_filename_list("loras"))
             elif cmd == "models":
-                emit("list", names=folder_paths.get_filename_list(msg.get("kind", "diffusion_models")))
+                emit("list", id=msg.get("id"), names=folder_paths.get_filename_list(msg.get("kind", "diffusion_models")))
+        except mm.InterruptProcessingException:   # a BaseException in this core: past the executor it would end the loop
+            mm.interrupt_current_processing(False)
+            emit("interrupted" if cmd == "run" else "error", id=msg.get("id"), message="interrupted")
         except Exception as e:  # noqa: BLE001 - a failed scene must not kill the worker
             traceback.print_exc()
             emit("error", id=msg.get("id"), message=f"{type(e).__name__}: {e}")

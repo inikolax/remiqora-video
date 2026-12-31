@@ -104,7 +104,7 @@ with tempfile.TemporaryDirectory() as d:
         dl._stop = mock.Mock(is_set=lambda: False, wait=lambda t: False)   # the stop event's wait is the backoff
         # the .part is already whole: the server answers 416 and nothing is fetched
         gone = urllib.error.HTTPError("u", 416, "r", {}, None)
-        with mock.patch.object(Path, "replace", rep), mock.patch.object(downloads.urllib.request, "urlopen", side_effect=gone):
+        with mock.patch.object(Path, "replace", rep), mock.patch.object(downloads, "urlopen", side_effect=gone):
             dl.run()
         ok(dl.status == expect, f"status {dl.status}")
         if expect == "done":

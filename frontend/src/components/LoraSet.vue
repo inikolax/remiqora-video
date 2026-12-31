@@ -4,19 +4,18 @@
 // The new video's forms show all of it folded; the board's shooting panel only the pictures' (its own LoRA is above).
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { S, loadKreaLoras, lorasFor } from '../lib/store'
+import { SCALE, catalogLib, clampStrength, fluxBoth, loadCatalog, picFams } from '../lib/loraCatalog'
 
 export type Pick = { id: string; name: string; strength: number }
-export type PicLoras = { krea?: Pick[]; flux2?: Pick[] }
+export type PicLoras = { krea?: Pick[]; moss?: Pick[]; flux2?: Pick[] }
 const { t } = useI18n()
 const props = defineProps<{ video?: string; loras?: Pick[]; pics: PicLoras; picsOnly?: boolean }>()
 const emit = defineEmits<{ 'update:loras': [v: Pick[]]; 'update:pics': [v: PicLoras] }>()
-onMounted(loadKreaLoras)
+onMounted(() => loadCatalog())
 
 const groups = computed(() => [
-  ...(props.picsOnly ? [] : [{ k: 'video', label: t('loraset.video'), list: props.loras || [], lib: lorasFor(props.video || 'h3') }]),
-  { k: 'krea', label: t('loraset.krea'), list: props.pics.krea || [], lib: S.kreaLoras },
-  { k: 'flux2', label: t('loraset.flux2'), list: props.pics.flux2 || [], lib: lorasFor('flux2') },
+  ...(props.picsOnly ? [] : [{ k: 'video', label: t('loraset.video'), list: props.loras || [], lib: catalogLib(props.video || 'h3', t).map((l) => ({ ...l, verdict: 'ok' })) }]),
+  ...picFams().map((k) => ({ k: k as string, label: t(`loraset.${k === 'flux2' && fluxBoth() ? 'flux2All' : k}`), list: props.pics[k] || [], lib: catalogLib(k, t).map((l) => ({ ...l, verdict: 'ok' })) })),
 ])
 const count = computed(() => groups.value.reduce((n, g) => n + g.list.length, 0))
 function put(k: string, list: Pick[]) {
@@ -42,7 +41,8 @@ const rest = (lib: { id: string; name: string; verdict: string }[], cur: Pick[])
       <div v-for="(u, i) in g.list" :key="u.id" class="lora"><span :title="u.name">{{ u.name }}</span>
         <input type="range" min="0" max="1.5" step="0.05" :value="u.strength" :aria-label="t('loraset.strengthOf', { x: u.name })"
           @change="put(g.k, g.list.map((x, j) => (j === i ? { ...x, strength: +($event.target as HTMLInputElement).value } : x)))">
-        <b>{{ (+u.strength).toFixed(2) }}</b><button type="button" :aria-label="t('loraset.remove', { x: u.name })" @click="put(g.k, g.list.filter((_, j) => j !== i))">×</button></div>
+        <input class="ls-num" type="number" :min="SCALE.min" :max="SCALE.max" :step="SCALE.step" :value="+(+u.strength).toFixed(2)" :aria-label="t('loraset.strengthOf', { x: u.name })"
+          @change="put(g.k, g.list.map((x, j) => (j === i ? { ...x, strength: clampStrength(+($event.target as HTMLInputElement).value || 0) } : x)))"><button type="button" :aria-label="t('loraset.remove', { x: u.name })" @click="put(g.k, g.list.filter((_, j) => j !== i))">×</button></div>
     </div>
     <slot :count="count" />
   </div>

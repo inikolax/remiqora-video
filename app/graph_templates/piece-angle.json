@@ -1,0 +1,105 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 210,
+ "name": "Другой ракурс",
+ "about": "«Кадр» берёт момент из сцены, вторая снимает его другим планом.",
+ "nodes": [
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Ваша сцена",
+    "text": "Realistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene: a potter's workshop by daylight; an adult woman, about 45, in a clay-stained apron, sits at the wheel.\n\nCamera: wide shot, static camera.\n\nTimeline:\n[0s-3s] She shapes a bowl on the turning wheel.\n[3s-5s] She stops the wheel and looks at the bowl.\n\nAudio: the hum of the wheel."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Ваша сцена",
+    "takes": [
+     8011
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "fr",
+   "type": "frame",
+   "position": {
+    "x": 720,
+    "y": 0
+   },
+   "data": {
+    "title": "Кадр на 2,5 с",
+    "at": 2.5
+   }
+  },
+  {
+   "id": "p2",
+   "type": "prompt",
+   "position": {
+    "x": 720,
+    "y": 320
+   },
+   "data": {
+    "title": "Крупно",
+    "text": "Continue seamlessly from <Picture 1>.\n\nRealistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene continues in the same place.\n\nCamera: close-up on the face, slow push-in.\n\nTimeline:\n[0s-3s] The eyes follow the work of the hands.\n[3s-5s] A small content smile.\n\nAudio: the quiet sound of the place."
+   }
+  },
+  {
+   "id": "s2",
+   "type": "scene",
+   "position": {
+    "x": 1080,
+    "y": 0
+   },
+   "data": {
+    "title": "Крупно",
+    "takes": [
+     8012
+    ],
+    "take": 0
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "p1-text-s1-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s1-clip-fr-clip",
+   "source": "s1",
+   "sourceHandle": "clip",
+   "target": "fr",
+   "targetHandle": "clip"
+  },
+  {
+   "id": "fr-image-s2-start",
+   "source": "fr",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p2-text-s2-prompt",
+   "source": "p2",
+   "sourceHandle": "text",
+   "target": "s2",
+   "targetHandle": "prompt"
+  }
+ ]
+}

@@ -1,17 +1,32 @@
 {
- "name": "Idea → Writer → video",
- "about": "Where to start: the idea and the heroine are already filled in and connected to the Writer. «Write», «Expand into scenes», «Shoot all».",
- "order": -1,
+ "order": 30,
+ "name": "Story",
+ "about": "An idea and a hero → the writer → a video. The idea and the heroine are filled in: «Write», «Expand into scenes», «Make the video».",
  "nodes": [
   {
-   "id": "note",
-   "type": "note",
+   "id": "g-give",
+   "type": "group",
    "position": {
-    "x": 0,
-    "y": -300
+    "x": -30,
+    "y": -70
    },
    "data": {
-    "text": "How to use it.\n\n1. Idea — a couple of phrases in your language: who, where, what happens, how it ends. Adjust it to your video.\n2. Heroine — the look and outfit in English are already filled in. Your own photo: «Hero's photo» → «Describe from photo». The hero can be removed — the Writer will invent one.\n3. Writer — pick the length, mood, music and press «Write» (about a minute). The scenes appear as a list in your language.\n4. «Expand into scenes» — prompts, scenes, a join and an output appear on the right.\n5. Click the empty canvas → «Draft» → «Shoot all». The video is in the «Output».\n\nChanged the idea or the heroine — the Writer gets marked «Rewrite». What to do with a node — the «Next» line in its panel."
+    "title": "What you give",
+    "w": 320,
+    "h": 640
+   }
+  },
+  {
+   "id": "g-script",
+   "type": "group",
+   "position": {
+    "x": 330,
+    "y": 50
+   },
+   "data": {
+    "title": "Script",
+    "w": 320,
+    "h": 380
    }
   },
   {
@@ -55,6 +70,17 @@
     "mode": "auto",
     "mood": "Кино",
     "music": "quiet piano"
+   }
+  },
+  {
+   "id": "note",
+   "type": "note",
+   "position": {
+    "x": -30,
+    "y": -310
+   },
+   "data": {
+    "text": "First write your idea. Edit the hero, give a photo («Describe from photo») or delete it. Then «Make the video»: it stops when the script is ready to check."
    }
   }
  ],

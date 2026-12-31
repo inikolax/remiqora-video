@@ -1,22 +1,118 @@
 {
- "name": "A dialogue of two",
- "about": "Two scenes in one shot: she speaks, he answers — the lines, in your language, go in the prompt's «Lines».",
+ "order": 40,
+ "name": "Dialogue",
+ "about": "Two people talk, both faces from photos: two scenes as one shot, the lines in the prompt's «Lines».",
  "nodes": [
   {
-   "id": "p1",
-   "type": "prompt",
+   "id": "g-give",
+   "type": "group",
+   "position": {
+    "x": -30,
+    "y": -70
+   },
+   "data": {
+    "title": "What you give",
+    "w": 320,
+    "h": 700
+   }
+  },
+  {
+   "id": "g-script",
+   "type": "group",
+   "position": {
+    "x": 330,
+    "y": -70
+   },
+   "data": {
+    "title": "Script",
+    "w": 320,
+    "h": 700
+   }
+  },
+  {
+   "id": "g-shoot",
+   "type": "group",
+   "position": {
+    "x": 690,
+    "y": -70
+   },
+   "data": {
+    "title": "Shooting",
+    "w": 320,
+    "h": 700
+   }
+  },
+  {
+   "id": "g-build",
+   "type": "group",
+   "position": {
+    "x": 1050,
+    "y": 90
+   },
+   "data": {
+    "title": "Assembly",
+    "w": 680,
+    "h": 380
+   }
+  },
+  {
+   "id": "h1",
+   "type": "hero",
    "position": {
     "x": 0,
     "y": 0
    },
    "data": {
+    "title": "Her",
+    "gender": "female"
+   }
+  },
+  {
+   "id": "h2",
+   "type": "hero",
+   "position": {
+    "x": 0,
+    "y": 320
+   },
+   "data": {
+    "title": "Him",
+    "gender": "male"
+   }
+  },
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
     "title": "She speaks",
-    "text": "Realistic live-action cinematic look, soft natural light, shallow depth of field, film grain.\n\nScene: a quiet street corner at dusk; a woman of about 35 with a dark bob and a red scarf faces a man of about 40 with short grey hair and a dark wool coat.\n\nCamera: medium two-shot, static camera.\n\nTimeline:\n[0s-2s] The woman in the red scarf looks at him.\n[2s-5s] The man in the dark coat nods.\n\nAudio: quiet street ambience, no music.\n\nNo text, subtitles, logos or watermarks.",
+    "text": "Realistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene: a quiet street corner at dusk; the woman from <Picture 1> stands facing the man from <Picture 2>.\n\nCamera: medium two-shot, static camera, both faces clearly visible.\n\nTimeline:\n[0s-2s] The woman looks at him.\n[2s-5s] The man nods.\n\nAudio: quiet street ambience, no music.\n\nNo text, subtitles, logos or watermarks.",
     "lines": [
      {
-      "who": "The woman in the red scarf",
+      "who": "The woman from <Picture 1>",
       "text": "You came after all.",
       "how": "soft"
+     }
+    ]
+   }
+  },
+  {
+   "id": "p2",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 320
+   },
+   "data": {
+    "title": "He answers",
+    "text": "Continue seamlessly from the start frame.\n\nRealistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene continues on the same street corner; the man is the one in <Picture 2>, the woman the one in <Picture 1>.\n\nCamera: medium close-up on the man, static camera.\n\nTimeline:\n[0s-2s] The man smiles slightly.\n[2s-5s] The woman laughs quietly.\n\nAudio: quiet street ambience, no music.\n\nNo text, subtitles, logos or watermarks.",
+    "lines": [
+     {
+      "who": "The man from <Picture 2>",
+      "text": "I promised.",
+      "how": "calm"
      }
     ]
    }
@@ -25,7 +121,7 @@
    "id": "s1",
    "type": "scene",
    "position": {
-    "x": 320,
+    "x": 720,
     "y": 0
    },
    "data": {
@@ -37,30 +133,11 @@
    }
   },
   {
-   "id": "p2",
-   "type": "prompt",
-   "position": {
-    "x": 640,
-    "y": 0
-   },
-   "data": {
-    "title": "He answers",
-    "text": "Continue seamlessly from <Picture 1>.\n\nRealistic live-action cinematic look, soft natural light, shallow depth of field, film grain.\n\nScene continues on the same street corner.\n\nCamera: medium close-up on the man, static camera.\n\nTimeline:\n[0s-2s] The man in the dark coat smiles slightly.\n[2s-5s] The woman in the red scarf laughs quietly.\n\nAudio: quiet street ambience, no music.\n\nNo text, subtitles, logos or watermarks.",
-    "lines": [
-     {
-      "who": "The man in the dark coat",
-      "text": "I promised.",
-      "how": "calm"
-     }
-    ]
-   }
-  },
-  {
    "id": "s2",
    "type": "scene",
    "position": {
-    "x": 960,
-    "y": 0
+    "x": 720,
+    "y": 320
    },
    "data": {
     "title": "He answers",
@@ -74,8 +151,8 @@
    "id": "j",
    "type": "join",
    "position": {
-    "x": 1320,
-    "y": 0
+    "x": 1080,
+    "y": 160
    },
    "data": {
     "order": [
@@ -88,8 +165,8 @@
    "id": "o",
    "type": "output",
    "position": {
-    "x": 1640,
-    "y": 0
+    "x": 1440,
+    "y": 160
    },
    "data": {
     "output": {
@@ -103,11 +180,11 @@
    "id": "note",
    "type": "note",
    "position": {
-    "x": 0,
-    "y": -260
+    "x": -30,
+    "y": -310
    },
    "data": {
-    "text": "A dialogue of two.\n\nWhat they say goes in the prompt's «Lines»: who (by a feature, as in the prompt: «The woman in the red scarf»), how and what, in your language. The line takes its own row in the timeline by itself, the voice goes into the sound. The scene's «Prompt with lines» shows what H3 will get. A 5 s scene fits a phrase of 6–10 words; «Invent» suggests lines at a click."
+    "text": "First give a photo to «Her» and «Him» (a large face, facing the camera), then replace the lines in «Lines» of both prompts."
    }
   }
  ],
@@ -153,7 +230,34 @@
    "sourceHandle": "video",
    "target": "o",
    "targetHandle": "video"
+  },
+  {
+   "id": "h1-image-s1-faces",
+   "source": "h1",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "h2-image-s1-faces",
+   "source": "h2",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "h1-image-s2-faces",
+   "source": "h1",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "h2-image-s2-faces",
+   "source": "h2",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "faces"
   }
- ],
- "order": 6
+ ]
 }

@@ -1,0 +1,104 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 250,
+ "name": "Одно лицо",
+ "about": "Фото героя во вход «лица» двух сцен в разных местах.",
+ "nodes": [
+  {
+   "id": "h",
+   "type": "hero",
+   "position": {
+    "x": 0,
+    "y": 160
+   },
+   "data": {
+    "title": "Лицо"
+   }
+  },
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Парк",
+    "text": "Realistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene: a sunny city park; the person from <Picture 1> sits on a bench.\n\nCamera: medium close-up, static camera, the face clearly visible.\n\nTimeline:\n[0s-3s] They look around.\n[3s-5s] They smile into the camera.\n\nAudio: birds, distant voices."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 720,
+    "y": 0
+   },
+   "data": {
+    "title": "Парк",
+    "takes": [
+     8051
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "p2",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 320
+   },
+   "data": {
+    "title": "Набережная",
+    "text": "Realistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene: an embankment at blue hour; the person from <Picture 1> stands at the railing.\n\nCamera: medium shot, slow push-in, the face clearly visible.\n\nTimeline:\n[0s-3s] They watch the water.\n[3s-5s] They turn toward the camera.\n\nAudio: waves, soft wind."
+   }
+  },
+  {
+   "id": "s2",
+   "type": "scene",
+   "position": {
+    "x": 720,
+    "y": 320
+   },
+   "data": {
+    "title": "Набережная",
+    "takes": [
+     8052
+    ],
+    "take": 0
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "p1-text-s1-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "h-image-s1-faces",
+   "source": "h",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "p2-text-s2-prompt",
+   "source": "p2",
+   "sourceHandle": "text",
+   "target": "s2",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "h-image-s2-faces",
+   "source": "h",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "faces"
+  }
+ ]
+}

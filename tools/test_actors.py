@@ -120,7 +120,7 @@ ok(graph.Ctx({**proj, "series": "s1"}, g2).by["h2"]["data"]["en"] == "series ver
 print("sheet and tries")
 act = actors.get(a["id"])
 plan = actors.sheet_plan(act, 7)
-ok([p["name"] for p in plan] == ["face", "turn"] and plan[0]["w"] == 512 and plan[1]["w"] == 1024, "two panels: face 512x512, turnaround 1024x512")
+ok([p["name"] for p in plan] == ["face", "turn"] and plan[0]["w"] == 512 and plan[1]["w"] == 1536, "two panels: face 512x512, turnaround 1536x768")
 ok(all("black background" in p["prompt"] and "from the image" in p["prompt"] for p in plan) and "cream silk blouse" in plan[1]["prompt"] and "cream silk blouse" not in plan[0]["prompt"] and "head and the top of the shoulders" in plan[0]["prompt"], "prompts: one hero from the image, black background; the outfit on the turnaround only, the face a tight close-up")
 ok("front, side and back" in plan[1]["prompt"] and "close-up" in plan[0]["prompt"], "turnaround and close-up wording")
 ok(looks.unphoto(looks.LOOKS["anime"]["style_en"]).rstrip(".") in actors.sheet_plan({**act, "look": "anime"})[0]["prompt"], "a drawn look is in the prompt (anime)")
@@ -132,6 +132,9 @@ for name, gr in gs.items():
     ok(nodes_ok and all(i[0] in gr for i in links) and gr["fimg0"]["inputs"]["image"] == "ref.png" and gr["fsave"]["inputs"]["filename_prefix"] == f"actor_{name}",
        f"{name}: a valid Klein graph on the reference, every link points to a node")
 ok("the person from the image" in plan[0]["prompt"] and "the animal from the image" in actors.sheet_plan(cat | {"kind": "animal"})[0]["prompt"], "the kind names who is in the picture")
+_an = actors.sheet_plan(cat | {"kind": "animal"})[1]["prompt"]
+ok("not upright like a person" in _an and "shoes" not in _an and "standing, front" in plan[1]["prompt"],
+   "an animal's turnaround keeps its own stance, a person's stands")
 ok("a ginger cat" in actors.source_prompt(cat) and "Only this one animal" in actors.source_prompt(cat), "no photo: Krea's figure prompt from the look text")
 ok(actors.pick_looks(["anime", "cartoon3d", "clay", "live_cinema", "oil", "anime", "zzz"]) == ["anime", "cartoon3d", "clay", "live_cinema"], "tries: up to 4 known looks, no repeats")
 ok(all(k in looks.LOOKS for k in ("anime", "cartoon3d", "clay", "live_cinema")), "the four looks of the brief exist")
@@ -141,12 +144,12 @@ print("stand-in drawing job (no GPU: picture.edit / generate are replaced)")
 calls = []
 
 
-async def fake_edit(job, prompt, refs, seed, w, h, dest, loras=()):
+async def fake_edit(job, prompt, refs, seed, w, h, dest, loras=(), pick=None):
     calls.append(("edit", prompt, [Path(r).name for r in refs], w, h))
     png(dest, (w, h), (seed % 200, 50, 50))
 
 
-async def fake_generate(job, prompt, seed, w, h, dest, loras=()):
+async def fake_generate(job, prompt, seed, w, h, dest, loras=(), pick=None):
     calls.append(("generate", prompt, [], w, h))
     png(dest, (w, h))
 
@@ -162,15 +165,74 @@ calls.clear()
 res = asyncio.run(actors.draw_sheet(job, a["id"], seed=5))
 ok([c[0] for c in calls] == ["edit", "edit"] and calls[0][2] == ["photo.png"], "with a photo: Klein only, from the photo")
 calls.clear()
-res = asyncio.run(actors.tries(job, a["id"], ["anime", "cartoon3d", "clay", "live_cinema", "oil"], 2))
+res = asyncio.run(actors.tries(job, a["id"], ["anime", "cartoon3d", "clay", "live_cinema", "oil"], 2, frame="face"))
 ok(len(calls) == 8 and len(res["tries"]) == 8 and all(c[2] == ["face.png"] for c in calls), "tries: 4 looks x 2 seeds = 8 Klein pictures from the face panel")
 ok(all((actors.folder(a["id"]) / "tries" / t["file"]).exists() for t in res["tries"]), "the try files exist")
+gone = next(x for x in res["tries"] if x["look"] == "anime")["file"]
+actors.remove_try(a["id"], gone)
+left = actors.get(a["id"])["tries"]
+ok(len(left) == 7 and gone not in [x["file"] for x in left] and not (actors.folder(a["id"]) / "tries" / gone).exists(), "remove_try: one try out, entry and file")
+try:
+    actors.remove_try(a["id"], gone)
+    ok(False, "remove_try of a missing try raises")
+except KeyError:
+    ok(True, "remove_try of a missing try raises")
+res = actors.public(actors.get(a["id"]))
 t = next(x for x in res["tries"] if x["look"] == "clay")
 res = actors.pick_try(a["id"], t["file"])
 ok(res["look"] == "clay" and res["tries"] == [] and not (actors.folder(a["id"]) / "tries").exists() and "ref" in res["images"], "pick: the look is the actor's, the try is the reference, the others cleared")
 calls.clear()
 asyncio.run(actors.draw_sheet(job, a["id"], seed=5))
 ok(calls[0][2] == ["ref.png"] and "plasticine" in calls[0][1], "the sheet is redrawn from the picked try, in its look")
+# a try's frame: face / body / both (a pair with one seed and one `pair` id)
+aid = a["id"]
+TD = lambda f: actors.folder(aid) / "tries" / f  # noqa: E731
+calls.clear()
+res = asyncio.run(actors.tries(job, aid, ["anime"], 2, frame="body"))
+ok(len(calls) == 2 and all((c[3], c[4]) == actors.BODY_SIZE and c[2] == ["ref.png"] and "head to toe" in c[1] and "feet and shoes" in c[1] for c in calls), "body tries: 640x960 from the reference, full length")
+ok(all(x["frame"] == "body" and "pair" not in x for x in res["tries"]) and len(res["tries"]) == 2, "body tries: frame body, no pair")
+actors.clear_tries(aid)
+calls.clear()
+res = asyncio.run(actors.tries(job, aid, ["anime", "clay"], 1, frame="both"))
+ok(len(calls) == 4 and [(c[3], c[4]) for c in calls] == [actors.FACE_SIZE, actors.BODY_SIZE] * 2, "both: a face and a body per look x seed")
+tl = res["tries"]
+pairs = {}
+for x in tl:
+    pairs.setdefault(x.get("pair"), []).append(x)
+ok(None not in pairs and len(pairs) == 2 and all(sorted(y["frame"] for y in v) == ["body", "face"] and v[0]["seed"] == v[1]["seed"] for v in pairs.values()), "both: two pairs, each face + body with the same seed")
+ok(job.progress["message"].startswith(("проба 4 из 4", "try 4 of 4")), "progress counts pictures")
+pid = next(iter(pairs))
+body_t = next(y for y in pairs[pid] if y["frame"] == "body")
+face_t = next(y for y in pairs[pid] if y["frame"] == "face")
+actors.remove_try(aid, face_t["file"])
+mate = next(x for x in actors.get(aid)["tries"] if x["file"] == body_t["file"])
+ok("pair" not in mate and TD(body_t["file"]).exists(), "remove_try: the other picture of a pair stays as a single try")
+actors.clear_tries(aid)
+res = asyncio.run(actors.tries(job, aid, ["anime"], 1, frame="both"))
+f_t = next(x for x in res["tries"] if x["frame"] == "face"); b_t = next(x for x in res["tries"] if x["frame"] == "body")
+fb_, bb_ = TD(f_t["file"]).read_bytes(), TD(b_t["file"]).read_bytes()
+res, kept = actors.pick_try_ex(aid, b_t["file"])
+ok(kept is True and actors.image_path(aid, "face").read_bytes() == fb_ and actors.image_path(aid, "ref").read_bytes() == bb_ and res["tries"] == [], "pick of a pair (by its body): face = the pair's face, ref = the pair's body")
+calls.clear()
+asyncio.run(actors.draw_sheet(job, aid, seed=5, skip_face=True))
+ok(len(calls) == 1 and calls[0][2] == ["ref.png"] and "turnaround" in calls[0][1] and actors.image_path(aid, "face").read_bytes() == fb_, "skip_face: only the turnaround, from the body; the face is kept")
+res = asyncio.run(actors.tries(job, aid, ["clay"], 1, frame="body"))
+b2 = res["tries"][0]; b2b = TD(b2["file"]).read_bytes(); face_before = actors.image_path(aid, "face").read_bytes()
+res, kept = actors.pick_try_ex(aid, b2["file"])
+ok(kept is False and actors.image_path(aid, "ref").read_bytes() == b2b and actors.image_path(aid, "face").read_bytes() == face_before, "pick of a single body try: ref only, face.png untouched")
+calls.clear()
+asyncio.run(actors.draw_sheet(job, aid, seed=5))
+ok(len(calls) == 2 and calls[0][2] == ["ref.png"], "the sheet's face and turnaround are drawn from the body reference")
+old = actors.get(aid)
+png(TD("old_1.png") if (TD("old_1.png").parent.mkdir(exist_ok=True) or True) else None)
+old["tries"] = [{"file": "old_1.png", "look": "anime", "seed": 1}]
+actors._write(old, None)
+ob = TD("old_1.png").read_bytes()
+res, kept = actors.pick_try_ex(aid, "old_1.png")
+ok(kept is False and actors.image_path(aid, "face").read_bytes() == ob and actors.image_path(aid, "ref").read_bytes() == ob, "an old try without `frame` counts as a face try")
+res = asyncio.run(actors.tries(job, aid, ["anime"], 1, frame="zzz"))
+ok(len(res["tries"]) == 2, "an unknown frame means both")
+actors.clear_tries(aid)
 actors.put_image(a["id"], "photo", src)
 ok("ref" not in actors.public(actors.get(a["id"]))["images"], "a new photo drops the old look reference")
 

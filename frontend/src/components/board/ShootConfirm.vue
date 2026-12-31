@@ -18,7 +18,7 @@ const { t } = useI18n()
 const router = useRouter()
 const props = defineProps<{ p: Plan; open: boolean; quality?: string }>()
 const emit = defineEmits<{ close: [] }>()
-const { st, q, cur, eta, model, modelWarn, foreignLora, dirty, noFrame, stale, unlike } = useShoot(() => props.p)
+const { st, q, cur, eta, promised, model, modelWarn, foreignLora, dirty, noFrame, stale, unlike } = useShoot(() => props.p)
 const framing = computed(() => S.jobs.some((j) => j.kind === 'frame' && (j.status === 'running' || j.status === 'queued') && j.params?.project === P.proj?.id))
 
 const qid = ref(cur.value.id)
@@ -38,12 +38,12 @@ const what = computed(() => {
 // the way to a fix: a scene on the board, or the video's shooting settings
 function toScene(i: number) {
   emit('close')
-  P.tab = 'scenes'
+  P.tab = 'script'
   P.sel = i
   P.picked = []
   router.push(`/p/${P.proj!.id}`)
 }
-function toSettings() { emit('close'); P.tab = 'video'; router.push(`/p/${P.proj!.id}`) }
+function toSettings() { emit('close'); P.tab = 'shoot'; router.push({ path: `/p/${P.proj!.id}`, query: { step: 'shoot' } }) }
 
 function go() {
   emit('close')
@@ -55,7 +55,7 @@ function go() {
   <HelpModal :open="open" :title="t('board.pre.title')" icon="clapper" narrow @close="emit('close')">
     <div class="pre">
       <dl class="pre-facts">
-        <div><dt>{{ t('board.pre.what') }}</dt><dd><b>{{ what }}</b><small>~{{ mins(eta(qx)) }}</small></dd></div>
+        <div><dt>{{ t('board.pre.what') }}</dt><dd><b>{{ what }}</b><small>{{ promised(qx) }}</small></dd></div>
         <div><dt>{{ t('idea.model') }}</dt><dd>{{ model?.name || 'MiniMax H3' }}</dd></div>
         <div><dt>{{ t('board.shoot.output') }}</dt><dd>{{ outLabel(st) }}</dd></div>
       </dl>

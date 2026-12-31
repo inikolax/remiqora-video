@@ -1,0 +1,127 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 230,
+ "name": "Two endings",
+ "about": "Two different continuations from one scene.",
+ "nodes": [
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Your scene",
+    "text": "Realistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene: a train platform in the evening; an adult woman, about 35, in a grey coat, holds a letter.\n\nCamera: medium shot, slow push-in.\n\nTimeline:\n[0s-3s] She opens the letter.\n[3s-5s] She reads and looks up.\n\nAudio: a distant train, wind."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 360,
+    "y": 160
+   },
+   "data": {
+    "title": "Your scene",
+    "takes": [
+     8031
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "pa",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 480
+   },
+   "data": {
+    "title": "Ending A",
+    "text": "Continue seamlessly from <Picture 1>.\n\nRealistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene continues in the same place.\n\nCamera: medium shot, slow pull back.\n\nTimeline:\n[0s-3s] They smile to themselves.\n[3s-5s] They walk on with a light step, seen from the side.\n\nAudio: a soft breeze."
+   }
+  },
+  {
+   "id": "sa",
+   "type": "scene",
+   "position": {
+    "x": 720,
+    "y": 0
+   },
+   "data": {
+    "title": "Ending A",
+    "takes": [
+     8032
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "pb",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 800
+   },
+   "data": {
+    "title": "Ending B",
+    "text": "Continue seamlessly from <Picture 1>.\n\nRealistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene continues in the same place.\n\nCamera: close-up, static camera.\n\nTimeline:\n[0s-3s] Their face grows serious.\n[3s-5s] They close their eyes and lower their head.\n\nAudio: wind rising."
+   }
+  },
+  {
+   "id": "sb",
+   "type": "scene",
+   "position": {
+    "x": 720,
+    "y": 320
+   },
+   "data": {
+    "title": "Ending B",
+    "takes": [
+     8033
+    ],
+    "take": 0
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "p1-text-s1-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s1-frame-sa-start",
+   "source": "s1",
+   "sourceHandle": "frame",
+   "target": "sa",
+   "targetHandle": "start"
+  },
+  {
+   "id": "pa-text-sa-prompt",
+   "source": "pa",
+   "sourceHandle": "text",
+   "target": "sa",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s1-frame-sb-start",
+   "source": "s1",
+   "sourceHandle": "frame",
+   "target": "sb",
+   "targetHandle": "start"
+  },
+  {
+   "id": "pb-text-sb-prompt",
+   "source": "pb",
+   "sourceHandle": "text",
+   "target": "sb",
+   "targetHandle": "prompt"
+  }
+ ]
+}

@@ -3,7 +3,7 @@
 import { reactive } from 'vue'
 import { api } from './api'
 import { t } from '../i18n'
-import type { Config, Job, LlmList, Lora, Sys } from './types'
+import type { Config, Job, LlmList, Lora, OwnDefaults, Sys } from './types'
 
 const KEY = 'h3studio.studio.v1'
 interface Form { idea: string; seconds: number; aspect: string; mood: string; mode: string; who: string; music: string; photo: any; photoRole: string; manual: boolean; graph: boolean; video: string
@@ -11,10 +11,12 @@ interface Form { idea: string; seconds: number; aspect: string; mood: string; mo
   delivery?: string; lookId?: string; lookOwn?: string   // «Подача» and «Вид» (lib/looks.ts), shared by the idea screen and the clip's starts
   clip: boolean; song: string; songFrom: number; songSecs: number; clipVideo: string   // phase 11: a clip from a song
   clipSinger?: boolean; clipFrames?: boolean; clipPlaces?: boolean   // what the clip's job draws after the script: only when ticked
-  auto?: boolean; autoPhoto?: any; autoIdea?: string; autoAspect?: string; autoLength?: 'whole' | 'best' | 'own' | 's30'; autoJob?: string; autoScript?: 'writer' | 'own'; autoHero?: boolean; autoFrames?: boolean; autoPlaces?: boolean   // «Сделать ролик» (the home's «Что снимаем?»): the photo, the song's length, the job
-  what?: string; ask?: boolean   // «Не так? Изменить» (lib/home.ts What, '' - as understood); «Спрашивать меня»
+  auto?: boolean; autoPhoto?: any; autoIdea?: string; autoAspect?: string; autoLength?: 'whole' | 'best' | 'own' | 's30'; autoJob?: string; autoQuality?: 'draft' | 'final'; autoScript?: 'writer' | 'own'; autoHero?: boolean; autoFrames?: boolean; autoPlaces?: boolean   // «Сделать ролик» (the home's «Что снимаем?»): the photo, the song's length, the job
+  items?: string[]   // the Library items (clothes, props) in the video (ids, at most 4; «Снять ролик с ним» in the library, the home's picker)
+  actors?: string[]   // the Library actors cast in the video (ids, at most 3, the pick order = the cast order; the home's «@» and «Актёр»)
+  what?: string; ask?: boolean; stops?: string   // «Получится» (lib/home.ts What, '' - as understood); «Останавливаться и спрашивать меня» (lib/flow.ts; ask - the older flag)
   clipLook?: 'writer' | 'own' | 'photo'; clipLookRu?: string; clipGender?: string; clipStory?: 'writer' | 'idea'; clipScenes?: 'all' | 'empty' | 'none'   // «Что пишет сценарист»
-  loras?: { id: string; name: string; strength: number }[]; picLoras?: { krea?: { id: string; name: string; strength: number }[]; flux2?: { id: string; name: string; strength: number }[] } }   // the new video's LoRA (LoraSet)
+  loras?: { id: string; name: string; strength: number }[]; picLoras?: { krea?: { id: string; name: string; strength: number }[]; moss?: { id: string; name: string; strength: number }[]; flux2?: { id: string; name: string; strength: number }[] } }   // the new video's LoRA (LoraSet)
 // an error stays until closed (it may be the only word of a lost edit or a failed job); news goes by itself.
 // `to`: the page the error is about, a link in the banner
 // `act`: one action of the news itself («Вернуть» after a scene was rewritten)
@@ -49,6 +51,7 @@ export function banner(text: string, kind: Banner['kind'] = 'error', to?: string
   if (kind === 'info') setTimeout(() => closeBanner(id), 15000)
 }
 export const closeBanner = (id: number) => { S.banners = S.banners.filter((b) => b.id !== id) }
+export const closeBannerText = (text: string) => { S.banners = S.banners.filter((b) => b.text !== text) }
 
 // a job that just ended: the screens that care (a project's writer, the lab's takes) hook in here
 type EndHook = (job: Job) => void
@@ -80,7 +83,7 @@ export async function pollJobs() {
 export const jobKindName = (j: Job) => t(`status.kind.${j.kind === 'autopilot' ? 'autopilot' : ['render', 'take', 'graph', 'scene', 'voice', 'draw', 'frame', 'place', 'lyrics'].includes(stageKind(j)) ? stageKind(j) : stageKind(j) === 'unlike' ? 'frame' : 'writer'}`)
 function jobFailed(j: Job) {
   const pid = j.params?.project as string | undefined, here = location.hash.replace(/^#/, '').split('?')[0]
-  const to = !pid ? (j.kind === 'scene' ? '/lab' : undefined) : j.kind.startsWith('graph') ? `/g/${pid}` : `/p/${pid}${j.kind === 'render' ? '/video' : ''}`
+  const to = !pid ? (j.kind === 'scene' ? '/lab' : undefined) : j.kind.startsWith('graph') ? `/g/${pid}` : j.kind === 'release' ? `/${j.params?.canvas ? 'g' : 'p'}/${pid}/release` : `/p/${pid}${j.kind === 'render' ? '/video' : ''}`
   if ((j.kind === 'render' || j.kind === 'scene') && here === to) return
   const what = jobKindName(j), err = j.error || t('misc.jobFailed')
   banner(pid ? t('misc.jobErrorIn', { name: projectName(pid), what, err }) : t('misc.jobError', { what, err }), 'error', here === to ? undefined : to)
@@ -121,17 +124,41 @@ export const pickVideo = (id?: string | null) => { const m = id ? videoModel(id)
 // «Песня → клип»: the model picked while it is installed, else the server's choice for clips (one that shoots to the track first)
 export const pickClipVideo = (id?: string | null) => { const m = id ? videoModel(id) : undefined; return m && !m.imported && !m.missing.length ? m.id : S.cfg?.clip_video_model || 'ltx23' }
 // the features only MiniMax H3 has (faces from photos - Ref2VA, «H3 · Ref2VA» in «Видео → видео») need its files
-export const h3Ready = () => { const m = videoModel('h3'); return !!m && !m.missing.length }
+export const modelReady = (id: string) => { const m = videoModel(id); return !!m && !m.missing.length }
+export const h3Ready = () => modelReady('h3')
 export const modelName = (id: string) => videoModel(id)?.short || id
 export const modelColor = (id: string) => videoModel(id)?.color || 'var(--rule-3)'
 // the LoRA of a video model's own folders (app/loras.py): H3's, LTX 2.3's, LTX 2.5's; an imported model's are its version's
 // a scene's LoRA of its model; never one that reads a clip («Видео → видео» picks those: v2vLoras)
 export const lorasFor = (model: string) => S.loras.filter((l) => l.model === (model || 'h3').replace(/^rq_/, '').replace(/^wan5b_fast$/, 'wan5b') && !l.v2v)
 export const v2vLoras = () => S.loras.filter((l) => l.v2v)
+// a «Видео → видео» node's `lora_hint` (a piece of a LoRA's id, set by a template): the LoRA it names when exactly one fits (the server does the same)
+export const hintedLora = (hint?: string | null) => {
+  const h = (hint || '').trim().toLowerCase()
+  const hits = h ? v2vLoras().filter((l) => l.id.toLowerCase().includes(h)) : []
+  return hits.length === 1 ? hits[0] : null
+}
 
+// «По умолчанию»: the home's form takes the own defaults - all of them when they were just saved (`all`), at the
+// start only what this browser never chose (a first visit; a form kept from before keeps its own choices)
+export function applyDefaults(d: OwnDefaults | undefined, all = false) {
+  if (!d) return
+  const mine = saved.form || {}
+  const take = (k: string) => all || !(k in mine)
+  if (d.video_model && take('video')) S.form.video = d.video_model
+  if (d.aspect && take('aspect')) S.form.aspect = d.aspect
+  if (d.seconds && take('seconds')) S.form.seconds = d.seconds
+  if (d.quality && take('autoQuality')) S.form.autoQuality = d.quality as 'draft' | 'final'
+  if (all) keep()
+}
+
+let pollsOn = false
 export async function start() {
   S.cfg = await api<Config>('/api/config')
+  applyDefaults(S.cfg.defaults)
   await Promise.all([loadLlms(), loadLoras(), loadProjects(), pollJobs(), pollSystem()])
+  if (pollsOn) return   // a retry after a half-done start must not double the polls
+  pollsOn = true
   setInterval(pollJobs, 1000)
   setInterval(pollSystem, 3000)
 }
@@ -143,6 +170,10 @@ export async function reloadWords() {
 }
 
 export const live = (j: Job) => j.status === 'running' || j.status === 'queued'
+// a queued job's place in the line (1 = next after the running one): the server's (it follows «В начало очереди»);
+// a job just submitted and not yet polled: the queued jobs made before it, plus itself
+export const queuePos = (j: Job) => (j.status !== 'queued' ? 0 : j.queue_pos ? j.queue_pos : 1 + S.jobs.filter((x) => x.status === 'queued' && x.id !== j.id && (x.created || 0) < (j.created || 0)).length)
+export const queueText = (j: Job) => t('status.queuePos', { n: queuePos(j) })
 // a clip's «write» job goes on after the writer (app/clip_api.py): the song's words, the places, the singer, the
 // frames - the stage it is at, as the kind of the job that does that alone (the header and the board name it so)
 const WRITE_STAGES: Record<string, string> = { lyrics: 'lyrics', grouping: 'places', drawing: 'draw', frames: 'frame', unlike: 'unlike' }

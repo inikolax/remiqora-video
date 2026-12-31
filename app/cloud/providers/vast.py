@@ -1,6 +1,6 @@
 """Vast.ai by its REST API (https://docs.vast.ai/api-reference/overview, base https://console.vast.ai/api/v0) - written
 from the docs (2026-11-02) and not yet run against the live API: every place that needs the first live test says so
-with «TODO live». The research notes are kept in the internal cloud plan.
+with «TODO live».
 
 What is different from RunPod and what it means for the studio:
 - a marketplace, not a cloud: the "GPU" the user picks is an OFFER (one machine, one price); it goes away when someone
@@ -201,7 +201,8 @@ class Vast(Provider):
         r = self._req("PUT", "/volumes/", {"id": int(vo["id"]), "size": int(disk_gb)})
         m = re.search(r"(\d+)", str(r.get("volume_name") or r.get("id") or ""))
         if not m:
-            raise ProviderError("other", f"Vast.ai: volume created but no id in the answer: {r}")
+            raise ProviderError("other", i18n.L(f"Vast.ai: диск создан, но в ответе нет его номера: {r}",
+                                                f"Vast.ai: volume created but no id in the answer: {r}"))
         return {"id": int(m.group(1)), "storage_cost": float(vo.get("storage_cost") or 0)}
 
     def _instance(self, name: str, offer: dict, disk_gb: int, image: str, env: dict, vol: Optional[dict]) -> int:
@@ -219,7 +220,8 @@ class Vast(Provider):
             # TODO live: or the CLI way, "-v V.<id>:/workspace" in env - the docs show both
         d = self._req("PUT", f"/asks/{int(offer['id'])}/", body)
         if not d.get("new_contract"):
-            raise ProviderError("capacity", f"Vast.ai: no instance from offer {offer['id']}: {d}")
+            raise ProviderError("capacity", i18n.L(f"Vast.ai: по предложению {offer['id']} сервер не создан: {d}",
+                                                   f"Vast.ai: no instance from offer {offer['id']}: {d}"))
         return int(d["new_contract"])
 
     # ----- state -----

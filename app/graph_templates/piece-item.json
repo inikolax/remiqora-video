@@ -1,0 +1,84 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 320,
+ "name": "Предмет в руках",
+ "about": "Предмет → картинка «в руках» → старт сцены.",
+ "nodes": [
+  {
+   "id": "it",
+   "type": "item",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Предмет"
+   }
+  },
+  {
+   "id": "pic",
+   "type": "picture",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "В руках",
+    "model": "flux2",
+    "seed": 8120,
+    "prompt": "The object from the first image: exactly the same shape, colours, materials and markings. A new photograph: an adult, about 30, in a plain dark sweater holds it in both hands at chest height, waist-up, facing the camera, soft daylight indoors, the object at its real size and in sharp focus."
+   }
+  },
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 320
+   },
+   "data": {
+    "title": "Ваша сцена",
+    "text": "Continue seamlessly from <Picture 1>. Everything stays as in the picture: the same people, objects, place, light, colours and framing.\n\nCamera: static camera.\n\nTimeline:\n[0s-3s] The hands turn the object a little toward the camera.\n[3s-5s] The person holds it still and looks into the camera.\n\nAudio: a quiet room, no music.\n\nNo new people."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 720,
+    "y": 0
+   },
+   "data": {
+    "title": "Ваша сцена",
+    "takes": [
+     8121
+    ],
+    "take": 0
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "it-image-pic-ref",
+   "source": "it",
+   "sourceHandle": "image",
+   "target": "pic",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "pic-image-s1-start",
+   "source": "pic",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p1-text-s1-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  }
+ ]
+}

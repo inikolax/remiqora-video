@@ -1,0 +1,64 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 280,
+ "name": "Прийти к кадру",
+ "about": "Сцена заканчивается на вашей картинке (только LTX).",
+ "nodes": [
+  {
+   "id": "ph",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Конечный кадр"
+   }
+  },
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 0,
+    "y": 320
+   },
+   "data": {
+    "title": "Ваша сцена",
+    "text": "Realistic live-action cinematic look, soft natural light, shallow depth of field.\n\nCamera: one smooth move that ends in the framing of the end frame.\n\nTimeline:\n[0s-3s] The people and objects move naturally.\n[3s-5s] Everything settles into the end frame.\n\nAudio: the quiet sound of the place."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Ваша сцена",
+    "takes": [
+     8081
+    ],
+    "take": 0,
+    "model": "ltx25"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "ph-image-s1-end",
+   "source": "ph",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "end"
+  },
+  {
+   "id": "p1-text-s1-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  }
+ ]
+}

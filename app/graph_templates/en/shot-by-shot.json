@@ -1,0 +1,490 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 70,
+ "name": "Shot by shot",
+ "about": "Photos of a person and a place: a FLUX.2 Klein picture per scene, the scene starts from it; four scenes and a join.",
+ "nodes": [
+  {
+   "id": "g-give",
+   "type": "group",
+   "position": {
+    "x": -30,
+    "y": -70
+   },
+   "data": {
+    "title": "What you give",
+    "w": 320,
+    "h": 700
+   }
+  },
+  {
+   "id": "g-script",
+   "type": "group",
+   "position": {
+    "x": 330,
+    "y": -70
+   },
+   "data": {
+    "title": "Script",
+    "w": 320,
+    "h": 1340
+   }
+  },
+  {
+   "id": "g-frames",
+   "type": "group",
+   "position": {
+    "x": 690,
+    "y": -70
+   },
+   "data": {
+    "title": "Frames",
+    "w": 320,
+    "h": 1340
+   }
+  },
+  {
+   "id": "g-shoot",
+   "type": "group",
+   "position": {
+    "x": 1050,
+    "y": -70
+   },
+   "data": {
+    "title": "Shooting",
+    "w": 320,
+    "h": 1340
+   }
+  },
+  {
+   "id": "g-build",
+   "type": "group",
+   "position": {
+    "x": 1410,
+    "y": 410
+   },
+   "data": {
+    "title": "Assembly",
+    "w": 680,
+    "h": 380
+   }
+  },
+  {
+   "id": "ph1",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Person"
+   }
+  },
+  {
+   "id": "ph2",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 320
+   },
+   "data": {
+    "title": "Place"
+   }
+  },
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Arrival",
+    "text": "Continue seamlessly from the start frame. Everything stays as in the start frame: the same person, clothes, place, light, colours and framing. The person is the one in <Picture 1>: exactly the same face, hair and clothes.\n\nCamera: static camera, a wide full-body shot.\n\nTimeline:\n[0s-3s] They walk toward the camera at an easy pace.\n[3s-5s] They stop and look around.\n\nAudio: footsteps and the quiet sound of the place, no music.\n\nKeep the face, hair and clothes exactly as in the frame. No new people."
+   }
+  },
+  {
+   "id": "k1",
+   "type": "picture",
+   "position": {
+    "x": 720,
+    "y": 0
+   },
+   "data": {
+    "title": "Arrival",
+    "model": "flux2",
+    "seed": 61,
+    "prompt": "The person from the first image: exactly the same face, the same haircut, the same body and the same clothes. A new photograph of them in the place from the second image (the same background, light and time of day): full body, head to toe, the person has just come into the place and faces the camera, a wide view. Natural skin, sharp focus."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 1080,
+    "y": 0
+   },
+   "data": {
+    "title": "Arrival",
+    "seconds": 5,
+    "role": "hero",
+    "takes": [
+     6001
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "p2",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 320
+   },
+   "data": {
+    "title": "Medium shot",
+    "text": "Continue seamlessly from the start frame. Everything stays as in the start frame: the same person, clothes, place, light, colours and framing. The person is the one in <Picture 1>: exactly the same face, hair and clothes.\n\nCamera: slow push in.\n\nTimeline:\n[0s-2s] They turn their head from one side toward the camera.\n[2s-5s] They lower the hand and give a small smile.\n\nAudio: the quiet sound of the place, no music.\n\nKeep the face, hair and clothes exactly as in the frame. No new people."
+   }
+  },
+  {
+   "id": "k2",
+   "type": "picture",
+   "position": {
+    "x": 720,
+    "y": 320
+   },
+   "data": {
+    "title": "Medium shot",
+    "model": "flux2",
+    "seed": 62,
+    "prompt": "The person from the first image: exactly the same face, the same haircut, the same body and the same clothes. A new photograph of them in the place from the second image (the same background, light and time of day): waist-up, a three-quarter turn, one hand raised to the shoulder, looking past the camera. Natural skin, sharp focus."
+   }
+  },
+  {
+   "id": "s2",
+   "type": "scene",
+   "position": {
+    "x": 1080,
+    "y": 320
+   },
+   "data": {
+    "title": "Medium shot",
+    "seconds": 5,
+    "role": "hero",
+    "takes": [
+     6002
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "p3",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 640
+   },
+   "data": {
+    "title": "Close-up",
+    "text": "Continue seamlessly from the start frame. Everything stays as in the start frame: the same person, clothes, place, light, colours and framing. The person is the one in <Picture 1>: exactly the same face, hair and clothes.\n\nCamera: static camera, a slight handheld feel.\n\nTimeline:\n[0s-2s] They blink and breathe in.\n[2s-5s] They lift their eyes and hold a calm gaze.\n\nAudio: a soft breeze, no music.\n\nKeep the face, hair and clothes exactly as in the frame. No new people."
+   }
+  },
+  {
+   "id": "k3",
+   "type": "picture",
+   "position": {
+    "x": 720,
+    "y": 640
+   },
+   "data": {
+    "title": "Close-up",
+    "model": "flux2",
+    "seed": 63,
+    "prompt": "The person from the first image: exactly the same face, the same haircut, the same body and the same clothes. A new photograph of them in the place from the second image (the same background, light and time of day): a close-up of the face, looking straight into the camera, soft background. Natural skin, sharp focus."
+   }
+  },
+  {
+   "id": "s3",
+   "type": "scene",
+   "position": {
+    "x": 1080,
+    "y": 640
+   },
+   "data": {
+    "title": "Close-up",
+    "seconds": 5,
+    "role": "close",
+    "takes": [
+     6003
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "p4",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 960
+   },
+   "data": {
+    "title": "Leaving",
+    "text": "Continue seamlessly from the start frame. Everything stays as in the start frame: the same person, clothes, place, light, colours and framing. The person is the one in <Picture 1>: exactly the same face, hair and clothes.\n\nCamera: static camera, a wide shot.\n\nTimeline:\n[0s-3s] They walk away from the camera with a steady step.\n[3s-5s] They look back over one shoulder and go on.\n\nAudio: footsteps fading, no music.\n\nKeep the face, hair and clothes exactly as in the frame. No new people."
+   }
+  },
+  {
+   "id": "k4",
+   "type": "picture",
+   "position": {
+    "x": 720,
+    "y": 960
+   },
+   "data": {
+    "title": "Leaving",
+    "model": "flux2",
+    "seed": 64,
+    "prompt": "The person from the first image: exactly the same face, the same haircut, the same body and the same clothes. A new photograph of them in the place from the second image (the same background, light and time of day): full body seen from behind and slightly from the side, mid-stride away from the camera, a wide view. Natural skin, sharp focus."
+   }
+  },
+  {
+   "id": "s4",
+   "type": "scene",
+   "position": {
+    "x": 1080,
+    "y": 960
+   },
+   "data": {
+    "title": "Leaving",
+    "seconds": 5,
+    "role": "hero",
+    "takes": [
+     6004
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "j",
+   "type": "join",
+   "position": {
+    "x": 1440,
+    "y": 480
+   },
+   "data": {
+    "order": [
+     "s1",
+     "s2",
+     "s3",
+     "s4"
+    ]
+   }
+  },
+  {
+   "id": "o1",
+   "type": "output",
+   "position": {
+    "x": 1800,
+    "y": 480
+   },
+   "data": {
+    "title": "Video",
+    "output": {
+     "size": "1080p",
+     "hdr": false,
+     "fps48": false
+    },
+    "phone": true,
+    "cover": true
+   }
+  },
+  {
+   "id": "note",
+   "type": "note",
+   "position": {
+    "x": -30,
+    "y": -310
+   },
+   "data": {
+    "text": "First upload the «Person» and «Place» photos, make the pictures and look at the frames. Scene prompts hold only motion, camera and sound."
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "ph1-image-k1-ref",
+   "source": "ph1",
+   "sourceHandle": "image",
+   "target": "k1",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "ph2-image-k1-ref",
+   "source": "ph2",
+   "sourceHandle": "image",
+   "target": "k1",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "k1-image-s1-start",
+   "source": "k1",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p1-text-s1-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "ph1-image-s1-faces",
+   "source": "ph1",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "s1-clip-j-clips",
+   "source": "s1",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "ph1-image-k2-ref",
+   "source": "ph1",
+   "sourceHandle": "image",
+   "target": "k2",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "ph2-image-k2-ref",
+   "source": "ph2",
+   "sourceHandle": "image",
+   "target": "k2",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "k2-image-s2-start",
+   "source": "k2",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p2-text-s2-prompt",
+   "source": "p2",
+   "sourceHandle": "text",
+   "target": "s2",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "ph1-image-s2-faces",
+   "source": "ph1",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "s2-clip-j-clips",
+   "source": "s2",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "ph1-image-k3-ref",
+   "source": "ph1",
+   "sourceHandle": "image",
+   "target": "k3",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "ph2-image-k3-ref",
+   "source": "ph2",
+   "sourceHandle": "image",
+   "target": "k3",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "k3-image-s3-start",
+   "source": "k3",
+   "sourceHandle": "image",
+   "target": "s3",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p3-text-s3-prompt",
+   "source": "p3",
+   "sourceHandle": "text",
+   "target": "s3",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "ph1-image-s3-faces",
+   "source": "ph1",
+   "sourceHandle": "image",
+   "target": "s3",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "s3-clip-j-clips",
+   "source": "s3",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "ph1-image-k4-ref",
+   "source": "ph1",
+   "sourceHandle": "image",
+   "target": "k4",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "ph2-image-k4-ref",
+   "source": "ph2",
+   "sourceHandle": "image",
+   "target": "k4",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "k4-image-s4-start",
+   "source": "k4",
+   "sourceHandle": "image",
+   "target": "s4",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p4-text-s4-prompt",
+   "source": "p4",
+   "sourceHandle": "text",
+   "target": "s4",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "ph1-image-s4-faces",
+   "source": "ph1",
+   "sourceHandle": "image",
+   "target": "s4",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "s4-clip-j-clips",
+   "source": "s4",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "j-video-o1-video",
+   "source": "j",
+   "sourceHandle": "video",
+   "target": "o1",
+   "targetHandle": "video"
+  }
+ ]
+}

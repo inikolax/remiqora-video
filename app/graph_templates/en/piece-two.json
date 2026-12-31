@@ -1,0 +1,116 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 310,
+ "name": "Two in one frame",
+ "about": "Two photos → one FLUX.2 Klein frame → a scene with two faces.",
+ "nodes": [
+  {
+   "id": "pha",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Person 1"
+   }
+  },
+  {
+   "id": "phb",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 320
+   },
+   "data": {
+    "title": "Person 2"
+   }
+  },
+  {
+   "id": "pic",
+   "type": "picture",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "The two",
+    "model": "flux2",
+    "seed": 8110,
+    "prompt": "Two people in one new photograph: on the left the person from the first image, on the right the person from the second image, each with exactly the same face, hair, body and clothes. They stand side by side in a sunny city park, knee-up, both look into the camera. Natural skin, sharp focus."
+   }
+  },
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 320
+   },
+   "data": {
+    "title": "Your scene",
+    "text": "Continue seamlessly from the start frame. Everything stays as in it: the same two people, clothes, place, light and framing. On the left is the person in <Picture 1>, on the right the person in <Picture 2>.\n\nCamera: static camera.\n\nTimeline:\n[0s-2s] Both look into the camera.\n[2s-5s] They turn to each other and smile.\n\nAudio: the quiet sound of the place, no music."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 720,
+    "y": 0
+   },
+   "data": {
+    "title": "Your scene",
+    "takes": [
+     8111
+    ],
+    "take": 0
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "pha-image-pic-ref",
+   "source": "pha",
+   "sourceHandle": "image",
+   "target": "pic",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "phb-image-pic-ref",
+   "source": "phb",
+   "sourceHandle": "image",
+   "target": "pic",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "pic-image-s1-start",
+   "source": "pic",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "start"
+  },
+  {
+   "id": "pha-image-s1-faces",
+   "source": "pha",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "phb-image-s1-faces",
+   "source": "phb",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "p1-text-s1-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  }
+ ]
+}

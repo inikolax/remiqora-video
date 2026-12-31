@@ -6,7 +6,7 @@ export default scenario('hero', 'Your own hero: photo, look, voice',
   meta('5–10 minutes. The face from a photo (Ref2VA) works only for H3 scenes, the voice from a sample for LTX 2.3 scenes. You need a ready storyboard and a writer that «sees photos».')
   + steps(
     step('Open the hero card',
-      'Open the video from the list on the home screen. The hero card is above the timeline: the look and outfit that go into every scene word for word. «EN» shows what goes to the model; «Edit» opens the fields.'),
+      'Open the video from the Library («Videos»). The hero card is on the «Cast» step: the look and outfit that go into every scene word for word. «EN» shows what goes to the model; «Edit» opens the fields.'),
     step('Add a photo',
       'In «Edit», in the hero\'s field, click «Photo» («Another photo» if there already is one) and choose a png, jpg or webp. Then «Describe from photo»: the writer describes the face, hair, gender and age; the outfit stays yours. The photo itself doesn\'t change the description until you click the button.',
       'Describing takes about 10 s on the graphics card.'),
@@ -24,7 +24,7 @@ export default scenario('hero', 'Your own hero: photo, look, voice',
       + '<p>LTX 2.3 scenes (not on a track) where only this hero speaks are shot with ID-LoRA in this voice; under the sample: «Scenes with this voice: N».</p>',
       '«From a scene…» separates the voice with Demucs — about a minute on the graphics card. Changing the sample reshoots these scenes.'),
     step('Several heroes',
-      'A video in «Several» mode on the home screen: in «Edit», «Add hero» (up to three) and «Remove», each with their own photo and voice. In the scene inspector, the «Who\'s in the scene» checkboxes choose whose looks go into the prompt, and under each are their «Lines».'),
+      'A video with several heroes: on the «Cast» step, in «Edit», «Add hero» (up to three) and «Remove», each with their own photo and voice. In the scene inspector, the «Who\'s in the scene» checkboxes choose whose looks go into the prompt, and under each are their «Lines».'),
   )
   + tip('For Ref2VA take a frontal portrait, the face large, even light, a neutral background: the model pulls the surroundings from the picture too — a lavender field from the photo will end up in every scene.')
   + tip('The more distinctive features in the look, the less the face changes between scenes: «27 years old, dark chin-length bob, olive skin, a mole on the left cheek», not «a woman with brown hair».')

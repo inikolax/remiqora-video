@@ -13,7 +13,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from . import config
+from . import children, config, fsio
 from .engine.comfy import EngineError
 from . import i18n
 
@@ -74,7 +74,9 @@ def mix(video: Path, track_file: Path, track: dict, dest: Path) -> None:
     if t["offset"]:
         args += ["-ss", f"{t['offset']:.3f}"]
     args += ["-i", str(track_file), "-filter_complex", graph, "-map", "0:v", "-map", "[a]", "-c:v", "copy",
-             "-c:a", "aac", "-b:a", "256k", "-t", f"{dur:.3f}", "-movflags", "+faststart", str(dest)]
-    r = subprocess.run(args, capture_output=True, text=True, creationflags=NO_WINDOW)
-    if r.returncode:
-        raise EngineError(i18n.L("ffmpeg (музыка): ", "ffmpeg (music): ") + (r.stderr or "").strip()[-600:])
+             "-c:a", "aac", "-b:a", "256k", "-t", f"{dur:.3f}", "-movflags", "+faststart"]
+    # a temp name beside dest: a failed or killed ffmpeg never leaves a broken file under the name «ready» looks for
+    with fsio.output(dest) as tmp:
+        r = children.run(args + [str(tmp)], capture_output=True, text=True, creationflags=NO_WINDOW)
+        if r.returncode:
+            raise EngineError(i18n.L("ffmpeg (музыка): ", "ffmpeg (music): ") + (r.stderr or "").strip()[-600:])

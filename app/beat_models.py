@@ -2,7 +2,7 @@
 the scene's length, the pre-roll (the first frames of an i2v scene stand still: the montage skips them, the checks do not
 measure them) and the model's prompt hold. The still lines per model are checks.BEAT_STILL_BY_MODEL.
 
-H3's values are measured (clips 54-56 of 2026-11-06). LTX 2.5's are GUESSES copied from H3 until the live test of the beat clip on
+H3's values are measured (on trial beat clips). LTX 2.5's are GUESSES copied from H3 until the live test of the beat clip on
 LTX 2.5 values were measured on the live test of 2026-11-07."""
 from __future__ import annotations
 

@@ -20,6 +20,7 @@ import { S, banner, keep, live } from '../lib/store'
 import { B, BEAT_VIDEOS, GENRES, HERO_PRESETS, type BeatInfo, beatInfo, keepBeat, nameOf, checkBeatJob } from '../lib/beat'
 import { BEAT_ICON, BEAT_STEPS, type Step } from '../lib/home'
 import { mins, mmss } from '../lib/format'
+import { textName } from '../lib/drawers'
 import type { Song } from '../lib/types'
 
 const router = useRouter()
@@ -109,12 +110,13 @@ async function make() {
   } catch (e) { err.value = (e as Error).message } finally { busy.value = false }
 }
 
+let alive = true   // false once the page is left: a late answer does not move the user
 onMounted(async () => {
   load(f.song)
   const j = await checkBeatJob()   // a job that ended while the page was away: forget it (a finished one opens its graph)
-  if (j?.status === 'done' && j.params?.project) router.push(`/g/${j.params.project}`)
+  if (alive && j?.status === 'done' && j.params?.project) router.push(`/g/${j.params.project}`)
 })
-onUnmounted(() => { audio.value?.pause(); clearTimeout(estTimer) })
+onUnmounted(() => { alive = false; audio.value?.pause(); clearTimeout(estTimer) })
 </script>
 
 <template>
@@ -175,7 +177,7 @@ onUnmounted(() => { audio.value?.pause(); clearTimeout(estTimer) })
         {{ g === 'auto' ? t('beat.genre.auto') : genreName(g) }}</button></div>
       <p v-if="B.genre === 'auto' && byBpm" class="muted clip-hint">{{ t('beat.genre.byBpm', { g: byBpm, bpm: Math.round(info?.bpm || 0) }) }}</p></div>
     <div class="stack"><span class="lbl">{{ t('beat.picModel') }} <BeatHelp k="picture" /></span>
-      <select class="field-in" :value="B.picture" @change="setB('picture', ($event.target as HTMLSelectElement).value)"><option value="krea2">Krea 2</option></select></div>
+      <select class="field-in" :value="B.picture" @change="setB('picture', ($event.target as HTMLSelectElement).value)"><option value="krea2">{{ textName() }}</option></select></div>
     <div class="stack"><span class="lbl">{{ t('beat.videoModel') }} <BeatHelp k="video" /></span>
       <div class="chips" role="radiogroup" :aria-label="t('beat.videoModel')"><button v-for="m in BEAT_VIDEOS" :key="m" type="button" role="radio" :aria-checked="B.video === m" class="chip" :class="{ on: B.video === m }" @click="setB('video', m)">{{ t(`beat.video.${m}`) }}</button></div></div>
     <div class="stack"><span class="lbl">{{ t('beat.quality') }} <BeatHelp k="quality" /></span>

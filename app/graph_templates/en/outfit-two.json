@@ -1,0 +1,370 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 5.3,
+ "name": "Two people, each in their own outfit",
+ "about": "Five photos - two people, each one's outfit and a place: FLUX.2 Klein first dresses each in their own outfit, then puts both in that place; two 5 s scenes joined into a video.",
+ "nodes": [
+  {
+   "id": "note",
+   "type": "note",
+   "position": {
+    "x": 0,
+    "y": -480
+   },
+   "data": {
+    "text": "Two people, each in their own outfit: five photos in - a video of both in their own clothes in that place.\n\nWhat to put in the photos:\n- «Person 1» and «Person 2»: face and figure visible, even light. Instead of a photo you can wire a «Hero» with an actor from the Library.\n- «Outfit 1» and «Outfit 2»: the clothes on a hanger, a mannequin or a person; the cut, colour and details visible.\n- «Place»: the place with nobody in it, in the light you need.\n\nTwo steps. «Dressed 1» and «Dressed 2» dress each person on their own (the person, their outfit). «Shot 1» and «Shot 2» put the two dressed people in the place: the first on the left, the second on the right. The dressed pictures also go into the scenes' «faces» so Ref2VA keeps both the faces and the clothes.\n\nDon't describe the clothes or the place in the scene prompts - the picture carries them."
+   }
+  },
+  {
+   "id": "ph1",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Person 1"
+   }
+  },
+  {
+   "id": "ph2",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 320
+   },
+   "data": {
+    "title": "Outfit 1"
+   }
+  },
+  {
+   "id": "ph3",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 640
+   },
+   "data": {
+    "title": "Person 2"
+   }
+  },
+  {
+   "id": "ph4",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 960
+   },
+   "data": {
+    "title": "Outfit 2"
+   }
+  },
+  {
+   "id": "ph5",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 1280
+   },
+   "data": {
+    "title": "Place"
+   }
+  },
+  {
+   "id": "d1",
+   "type": "picture",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Dressed 1",
+    "model": "flux2",
+    "seed": 41,
+    "prompt": "The person from the first image: exactly the same face, haircut and body. A new photograph of them wearing the clothes from the second image instead of their own (the same cut, colour, fabric and details; nothing of their old clothes left). Full body, standing straight, facing the camera, a plain light grey studio background, even soft light. Natural skin, sharp focus. No text, no logos."
+   }
+  },
+  {
+   "id": "d2",
+   "type": "picture",
+   "position": {
+    "x": 360,
+    "y": 640
+   },
+   "data": {
+    "title": "Dressed 2",
+    "model": "flux2",
+    "seed": 42,
+    "prompt": "The person from the first image: exactly the same face, haircut and body. A new photograph of them wearing the clothes from the second image instead of their own (the same cut, colour, fabric and details; nothing of their old clothes left). Full body, standing straight, facing the camera, a plain light grey studio background, even soft light. Natural skin, sharp focus. No text, no logos."
+   }
+  },
+  {
+   "id": "k1",
+   "type": "picture",
+   "position": {
+    "x": 720,
+    "y": 160
+   },
+   "data": {
+    "title": "Shot 1",
+    "model": "flux2",
+    "seed": 31,
+    "prompt": "Two people in one new photograph: on the left the person from the first image, on the right the person from the second image, each exactly as in their image - the same face, hair and body and the same clothes, nothing changed or swapped. They stand side by side in the place from the third image (the same background, light and time of day), full body or knee-up, both look into the camera. Natural skin, sharp focus. No text, no logos."
+   }
+  },
+  {
+   "id": "k2",
+   "type": "picture",
+   "position": {
+    "x": 720,
+    "y": 800
+   },
+   "data": {
+    "title": "Shot 2",
+    "model": "flux2",
+    "seed": 32,
+    "prompt": "Two people in one new photograph: on the left the person from the first image, on the right the person from the second image, each exactly as in their image - the same face, hair and body and the same clothes, nothing changed or swapped. In the place from the third image (the same light and time of day), seen from a different side: they walk side by side mid-stride, a three-quarter view, chest-up to knee-up, the two of them glance at each other. Natural skin, sharp focus. No text, no logos."
+   }
+  },
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 1080,
+    "y": 160
+   },
+   "data": {
+    "title": "Shot 1",
+    "text": "Continue seamlessly from the start frame. Everything stays as in it: the same two people, their clothes, the place, light, colours and framing. On the left is the person in <Picture 1>, on the right the person in <Picture 2>: exactly the same faces, hair and clothes.\n\nCamera: static camera, a slight handheld feel.\n\nTimeline:\n[0s-2s] Both stand still and look into the camera; a light breeze moves the hair and the fabric.\n[2s-5s] They turn to each other and share a short, warm smile.\n\nAudio: the quiet sound of the place, no music.\n\nKeep each person's face, hair and outfit exactly as in the frame; nobody changes clothes. No new people. No text, subtitles, logos or watermarks."
+   }
+  },
+  {
+   "id": "p2",
+   "type": "prompt",
+   "position": {
+    "x": 1080,
+    "y": 800
+   },
+   "data": {
+    "title": "Shot 2",
+    "text": "Continue seamlessly from the start frame. Everything stays as in it: the same two people, their clothes, the place, light, colours and framing. On the left is the person in <Picture 1>, on the right the person in <Picture 2>: exactly the same faces, hair and clothes.\n\nCamera: slow tracking shot alongside them.\n\nTimeline:\n[0s-2s] They walk side by side, the clothes move with each stride.\n[2s-5s] They slow down and look at each other, calm and at ease.\n\nAudio: footsteps and the quiet sound of the place, no music.\n\nKeep each person's face, hair and outfit exactly as in the frame; nobody changes clothes. No new people. No text, subtitles, logos or watermarks."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 1440,
+    "y": 160
+   },
+   "data": {
+    "title": "Shot 1",
+    "seconds": 5,
+    "role": "hero",
+    "takes": [
+     3001
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "s2",
+   "type": "scene",
+   "position": {
+    "x": 1440,
+    "y": 800
+   },
+   "data": {
+    "title": "Shot 2",
+    "seconds": 5,
+    "role": "hero",
+    "takes": [
+     3002
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "j",
+   "type": "join",
+   "position": {
+    "x": 1800,
+    "y": 480
+   },
+   "data": {
+    "order": [
+     "s1",
+     "s2"
+    ]
+   }
+  },
+  {
+   "id": "o1",
+   "type": "output",
+   "position": {
+    "x": 2160,
+    "y": 480
+   },
+   "data": {
+    "title": "Video",
+    "output": {
+     "size": "1080p",
+     "hdr": false,
+     "fps48": false
+    },
+    "phone": true,
+    "cover": true
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "source": "ph1",
+   "sourceHandle": "image",
+   "target": "d1",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e2",
+   "source": "ph2",
+   "sourceHandle": "image",
+   "target": "d1",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e3",
+   "source": "ph3",
+   "sourceHandle": "image",
+   "target": "d2",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e4",
+   "source": "ph4",
+   "sourceHandle": "image",
+   "target": "d2",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e5",
+   "source": "d1",
+   "sourceHandle": "image",
+   "target": "k1",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e6",
+   "source": "d2",
+   "sourceHandle": "image",
+   "target": "k1",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e7",
+   "source": "ph5",
+   "sourceHandle": "image",
+   "target": "k1",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e8",
+   "source": "d1",
+   "sourceHandle": "image",
+   "target": "k2",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e9",
+   "source": "d2",
+   "sourceHandle": "image",
+   "target": "k2",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e10",
+   "source": "ph5",
+   "sourceHandle": "image",
+   "target": "k2",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e11",
+   "source": "k1",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "start"
+  },
+  {
+   "id": "e12",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "e13",
+   "source": "d1",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "e14",
+   "source": "d2",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "e15",
+   "source": "s1",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "e16",
+   "source": "k2",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "start"
+  },
+  {
+   "id": "e17",
+   "source": "p2",
+   "sourceHandle": "text",
+   "target": "s2",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "e18",
+   "source": "d1",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "e19",
+   "source": "d2",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "e20",
+   "source": "s2",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "e21",
+   "source": "j",
+   "sourceHandle": "video",
+   "target": "o1",
+   "targetHandle": "video"
+  }
+ ]
+}

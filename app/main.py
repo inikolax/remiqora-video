@@ -9,20 +9,21 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
 from . import config, settings  # settings first: data/settings.json goes on top of .env before anything reads config
-from . import actors_api, autopilot, beat_clip, clip_api, story, console, looks, downloads, edit, graph, graph_api, h3_licence, i18n, jobs, lora_prefs, models_page, music, picture, post, projects, render, sysinfo, timings, v2v, videomodels
+from . import actors, actors_api, angles, items_api, autopilot, beat_clip, captions, cast_lib, clip_api, comfy_inputs, flow, story, console, ideas, looks, lora_catalog, downloads, edit, footage, graph, graph_api, h3_licence, i18n, jobs, lora_prefs, models_page, music, picture, post, projects, publish, render, shelf, shelf_api, sysinfo, timings, v2v, videomodels, journal, sheet, review, shotcheck, storyboard
 from .engine import graphs
 from .engine.comfy import COMFY, EngineError
 from .cloud import api as cloud_api, manager as cloud_manager
@@ -41,11 +42,50 @@ IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 console.quiet_log()   # at import: uvicorn has set its logging up by now, and its start chatter is still to come
 
 
+SCRATCH_DAYS = 14   # the studio's files in ComfyUI's input folder (h3s_*) older than this go at start
+
+
+def sweep_scratch(days: float = SCRATCH_DAYS) -> int:
+    """ComfyUI's input folder is shared scratch: the home's uploads, frames from videos, the copies of projects' tracks,
+    voices and start frames (h3s_*) were never removed - the folder only grew (2.5 GB on one machine). At start, before
+    any job runs, those older than `days` go (each project keeps its own copies). -> how many went."""
+    d, n = config.COMFY_INPUT, 0
+    cut = time.time() - days * 86400
+    try:
+        files = list(d.glob("h3s_*")) if d.exists() else []
+    except OSError:
+        return 0
+    for f in files:
+        try:
+            if f.is_file() and f.stat().st_mtime < cut:
+                f.unlink()
+                n += 1
+        except OSError:   # held by ComfyUI or an antivirus: next start
+            continue
+    return n
+
+
+def sweep_v2v() -> int:
+    """«Видео → видео» clips (v2v_*) a crashed or killed studio left in ComfyUI's input folder: a job removes its own,
+    these are older than comfy_inputs.SWEEP_AGE (h3s_* keep sweep_scratch's longer age). -> how many went."""
+    return comfy_inputs.sweep(prefixes=("v2v_",))
+
+
+def startup_warnings() -> list[str]:
+    """What the console says at start besides the splash: an ffmpeg older than 7 (the montage and the mix need it;
+    «Настройки» shows the same line by the ffmpeg path)."""
+    return [p for p in (edit.ffmpeg_problem(),) if p]
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    await asyncio.to_thread(sweep_scratch)   # before the worker: no job is using them
+    await asyncio.to_thread(sweep_v2v)
     cloud_manager.install()   # the mode from data/cloud.json: this machine, the rented server or the user's own
     console.setup()           # the console window: the splash, its title, one line per event instead of the polls
     await asyncio.to_thread(console.splash, cloud_manager.app_version(), VERSION.split(" ")[0])
+    for w in await asyncio.to_thread(startup_warnings):
+        console.event("!", "amber", w)
     task = asyncio.create_task(jobs.worker())
     watch = asyncio.create_task(cloud_manager.watch())   # an idle rented server is stopped
     told = asyncio.create_task(console.watch())
@@ -59,15 +99,33 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Remiqora Video", lifespan=lifespan)
+
+
+@app.exception_handler(graph.Unreadable)
+async def _graph_unreadable(_req, e: Exception):
+    """A broken graph.json: the page gets the reason in words (the usual `detail`), not a bare 500."""
+    return JSONResponse(status_code=500, content={"detail": str(e)})
 # text over 1 KB goes compressed (the page's 1.4 MB script is ~0.4 MB): it matters through a tunnel, from another device;
 # pictures and videos are compressed already
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.include_router(graph_api.router)   # phase 9: graph projects
 app.include_router(actors_api.router)   # the actor library (data/actors/)
+app.include_router(items_api.router)   # the item library (data/items/)
 app.include_router(clip_api.router)    # phase 11: a clip from a song
 app.include_router(beat_clip.router)   # «Бит-клип»: the one button, the montage panel, the publication panel
 app.include_router(autopilot.router)   # «Песня → клип»: the clip's stages in one job
+app.include_router(flow.router)        # the video's screen: the six steps' states, «Останавливаться», what an edit costs
+app.include_router(cast_lib.router)    # «Состав»: a hero from, into and updated from the actor library
+app.include_router(lora_catalog.router)   # the LoRA catalogue: a LoRA with a purpose, the video's LoRA with their origins
 app.include_router(cloud_api.router)   # where the models run: here, a rented server, the user's own
+app.include_router(angles.router)      # «6 ракурсов»: a frame drawn again from other camera positions
+app.include_router(shelf_api.router)   # the library's shelf: favourites, categories, tags, playlists, trash
+app.include_router(publish.router)     # «Выпуск»: a finished video's cover, words, phone copy and loudness
+app.include_router(review.router)      # «Просмотр»: the owner's marks and notes, what a reshoot takes
+app.include_router(storyboard.router)  # «Раскадровка перед съёмкой»: marks and other frames, the time, the animatic
+app.include_router(journal.router)     # the journal of ended jobs and «Пока вас не было»
+app.include_router(sheet.router)       # the storyboard sheet, PNG / PDF
+app.include_router(captions.router)    # «Слова на экране»: the preview's pictures, the song's words, .srt
 
 
 @app.middleware("http")
@@ -183,7 +241,17 @@ def get_config():
             "clip_video_model": videomodels.clip_default(),   # ... a new clip from a song: one that shoots to the track first
             "no_video_model": not videomodels.installed(),   # not one is installed: the page says so and links to «Модели»
             "problems": COMFY.problems(), "max_prompt": MAX_PROMPT, "fps": graphs.FPS,
-            "lora_dirs": [str(d) for d in config.LORA_DIRS], "output_dir": str(config.OUTPUT_DIR), "version": VERSION}
+            "lora_dirs": [str(d) for d in config.LORA_DIRS], "output_dir": str(config.OUTPUT_DIR), "version": VERSION,
+            "drawers": {"text": picture.text_model(), "ref": picture.edit_model()},   # who draws pictures by «Настройки»
+            "defaults": settings.defaults(), "gpu": _gpu_name()}   # «По умолчанию»; the card the models' times are of
+
+
+def _gpu_name() -> str:
+    """The card the scenes run on, short: «RTX 4080», a rented one's name, or "" when unknown."""
+    key = timings.engine_key()
+    if key != "local":
+        return "" if key in ("server", "cloud") else key
+    return ((sysinfo.vram() or {}).get("name") or "").replace("NVIDIA ", "").replace("GeForce ", "")
 
 
 @app.get("/api/system")
@@ -210,7 +278,16 @@ def system_state():
 async def engine_free():
     if jobs.busy():
         raise HTTPException(409, i18n.L("Сейчас идёт съёмка", "A shoot is running"))
-    await COMFY.free()
+    try:
+        await COMFY.free()
+    except Exception as e:  # noqa: BLE001 - «Освободить» never answers 500: whatever went wrong, the worker goes
+        console.trace("POST /api/engine/free")
+        console.event("!", "amber", i18n.L("«Освободить»: ", "«Free»: ") + (str(e).splitlines() or [type(e).__name__])[0][:200])
+        try:
+            await COMFY.stop()   # a stopped worker holds no memory; the next shot starts it again
+        except Exception:  # noqa: BLE001
+            console.trace("POST /api/engine/free: stop")
+        return {"ok": True, "restarted": True}
     return {"ok": True}
 
 
@@ -246,7 +323,7 @@ def lora_strength(req: LoraStrength):
 def lora_preview(id: str):
     info = lora_lib.get(id)
     if not info or not info.preview:
-        raise HTTPException(404)
+        raise HTTPException(404, i18n.L("Картинки нет", "No picture"))
     return FileResponse(info.preview)
 
 
@@ -263,7 +340,7 @@ def krea_lora_preview(id: str):
     from . import krea_loras
     info = krea_loras.LIBRARY.get(id)
     if not info or not info.preview:
-        raise HTTPException(404)
+        raise HTTPException(404, i18n.L("Картинки нет", "No picture"))
     return FileResponse(info.preview)
 
 
@@ -323,6 +400,20 @@ async def upload_video_frame(file: UploadFile):
     return {"name": name, "url": f"/frames/{name}", "from_video": Path(file.filename or "").name}
 
 
+@app.post("/api/frames/footage")
+async def upload_footage(file: UploadFile):
+    """A video for a template's «Своё видео» input (#/make «Из шаблона»): kept whole until the graph takes its copy."""
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in footage.EXT:
+        raise HTTPException(400, i18n.L("Нужно видео: mp4, mov, webm или mkv", "A video is needed: mp4, mov, webm or mkv"))
+    name = f"h3s_{uuid.uuid4().hex[:12]}{ext}"
+    try:
+        await asyncio.to_thread(footage.receive, file.file, config.COMFY_INPUT / name)
+    except footage.Refused as e:
+        raise HTTPException(e.status, str(e)) from e
+    return {"name": name, "url": f"/frames/{name}", "from_video": Path(file.filename or "").name}
+
+
 @app.post("/api/frames/from-video/{name}")
 def frame_from_video(name: str):
     """The last frame of a finished scene as the start frame of the next one (a manual chain)."""
@@ -376,7 +467,7 @@ class TranslateRequest(BaseModel):
     model: Optional[str] = None
     video_model: str = ""                                    # the lab's model: the prompt takes its form ("": the default one)
     frame: bool = False                                      # the shot starts from a picture
-    target: str = Field("video", pattern="^(video|picture|frame)$")   # "picture": a graph's Krea node, a still; "frame": one drawn by reference (FLUX.2 Klein)
+    target: str = Field("video", pattern="^(video|picture|frame|literal)$")   # "literal": a short instruction translated as it is (a «Собрать одежду» picture's text); "picture": a graph's Krea node, a still; "frame": one drawn by reference (FLUX.2 Klein)
 
 
 @app.post("/api/llm/translate")
@@ -478,7 +569,7 @@ def _project(pid: str) -> dict:
 
 @app.get("/api/projects")
 def list_projects():
-    return {"projects": projects.all_projects(), "moods": list(MOODS)}
+    return {"projects": shelf.decorate(projects.all_projects()), "moods": list(MOODS)}
 
 
 # ---------- «Подача» and «Вид» (looks.py) ----------
@@ -494,14 +585,37 @@ def look_preview(lid: str):
     """A look's tile: the studio's own (data/looks/<id>.jpg) or the shipped one (app/looks_tiles); else 404 - the page draws its placeholder."""
     p = looks.preview_path(lid)
     if not p:
-        raise HTTPException(404)
+        raise HTTPException(404, i18n.L("Картинки нет", "No picture"))
     return FileResponse(p, media_type="image/webp" if p.suffix == ".webp" else "image/jpeg")   # the OS mime table may not know webp
+
+
+@app.get("/api/ideas")
+def get_ideas():
+    """The home page's ideas: text, kind, frame, look, and the poster / loop URLs (null when the file is missing)."""
+    return {"ideas": ideas.public()}
+
+
+@app.get("/api/ideas/{iid}/poster")
+def idea_poster(iid: str):
+    p = ideas.poster_path(iid)
+    if not p:
+        raise HTTPException(404, i18n.L("Картинки нет", "No picture"))
+    return FileResponse(p, media_type="image/webp" if p.suffix == ".webp" else "image/jpeg")
+
+
+@app.get("/api/ideas/{iid}/video")
+def idea_video(iid: str):
+    p = ideas.video_path(iid)
+    if not p:
+        raise HTTPException(404, i18n.L("Видео нет", "No video"))
+    return FileResponse(p, media_type="video/mp4")
 
 
 class MyLook(BaseModel):
     name: str = Field("", max_length=60)
     base: str = Field("live_cinema", max_length=40)
     own: str = Field("", max_length=600)
+    loras: Optional[list[dict]] = None   # its style LoRA [{model, id, strength}] (lora_catalog); None - as it was
 
 
 @app.get("/api/looks/mine")
@@ -513,7 +627,8 @@ def my_looks_list():
 def my_looks_add(body: MyLook):
     """«Сохранить как свой вид»: a name, the look it is based on, the own words."""
     try:
-        return looks.add_mine(body.name, body.base, body.own)
+        x = looks.add_mine(body.name, body.base, body.own)
+        return looks.set_mine_loras(x["id"], body.loras) if body.loras is not None else x
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
 
@@ -521,7 +636,8 @@ def my_looks_add(body: MyLook):
 @app.put("/api/looks/mine/{lid}")
 def my_looks_edit(lid: str, body: MyLook):
     try:
-        return looks.edit_mine(lid, body.name, body.base, body.own)
+        x = looks.edit_mine(lid, body.name, body.base, body.own)
+        return looks.set_mine_loras(lid, body.loras) if body.loras is not None else x
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
     except KeyError as e:
@@ -594,10 +710,23 @@ def _manual_project(req: NewProject) -> dict:
     req.video_model = videomodels.pick(req.video_model)
     settings = {**req.model_dump(exclude={"photo", "model", "manual"}), "model": None, "quality": "draft", "loras": picture.pick_loras(req.loras), "rtx": True,
                 "pic_loras": picture.pick_pic_loras(req.pic_loras)}
+    if req.photo and (Path(req.photo).name != req.photo or not (config.COMFY_INPUT / req.photo).exists()):
+        raise HTTPException(400, i18n.L("Фото не найдено, загрузите его снова", "Photo not found, upload it again"))
     proj = projects.create(settings)
-    plan = writer.new_plan(req.idea or "", req.seconds, req.mode, seed=random.randrange(100000),
+    # the music in words stays the plan's, as a written story keeps it (the home's «Пишу сам» dropped it, 2026-12-10)
+    plan = writer.new_plan(req.idea or "", req.seconds, req.mode, music=req.music, seed=random.randrange(100000),
                            scene_seconds=videomodels.card(req.video_model).grid_seconds)
     plan["manual"] = True
+    if req.photo:   # the home's «Первый кадр» with «Пишу сам»: the photo kept, scene 1 starts from it (as story.plan_for does)
+        proj["settings"]["photo"] = projects.put_photo(proj["id"], config.COMFY_INPUT / req.photo)
+        if req.photo_start:
+            plan["scenes"][0]["start_photo"] = proj["settings"]["photo"]
+    if req.actors and req.mode != "none":   # the heroes from the actor library: the heroes tab shows them
+        plan["cast"] = actors.cast_for(req.actors, projects.folder(proj["id"]))
+    if req.items:   # the Library items: the frames drawn later take them (frames.frame_items)
+        from . import items
+        plan["items"] = items.items_for(req.items, projects.folder(proj["id"]))
+        items.dress(plan)
     looks.choose_request(plan, req.delivery, req.look, req.look_own, req.mood)
     for s in plan["scenes"]:
         s.update(raw="", locked=True, source="user")
@@ -629,7 +758,7 @@ def get_project(pid: str):
 def project_photo(pid: str):
     path = projects.photo_path(_project(pid))
     if not path or not path.exists():
-        raise HTTPException(404)
+        raise HTTPException(404, i18n.L("У ролика нет фото", "The video has no photo"))
     return FileResponse(path)
 
 
@@ -664,13 +793,15 @@ def put_project(pid: str, body: ProjectEdit):
             raise HTTPException(400, i18n.L("Это не раскадровка", "This is not a storyboard"))
         proj["plan"] = check.plan(body.plan)
     if body.settings is not None:
-        keep = {k: body.settings[k] for k in ("quality", "loras", "rtx", "aspect", "output", "video_model", "track_sync", "size") if k in body.settings}
+        keep = {k: body.settings[k] for k in ("quality", "loras", "lora_off", "rtx", "aspect", "output", "video_model", "track_sync", "size") if k in body.settings}
         if "pic_loras" in body.settings:
             keep["pic_loras"] = picture.pick_pic_loras(body.settings["pic_loras"])
         if keep.get("quality", "draft") not in graphs.QUALITY_MP or keep.get("aspect", "16:9") not in graphs.ASPECTS:
             raise HTTPException(400, i18n.L("Неизвестное качество или формат кадра", "Unknown quality or frame format"))
         if not videomodels.offered(keep.get("video_model") or videomodels.stored(proj["settings"])):
             raise HTTPException(400, i18n.L("Неизвестная модель", "Unknown model"))
+        if "retake_budget" in body.settings:   # «Запас на дубли»: 0, 1 or 2
+            keep["retake_budget"] = shotcheck.retake_budget(body.settings)
         if "track_sync" in keep:
             keep["track_sync"] = bool(keep["track_sync"])
         if "size" in keep:   # an own frame {w, h} snapped to the model's step, or None - back to the format's size
@@ -689,7 +820,8 @@ def put_project(pid: str, body: ProjectEdit):
     if body.settings is not None and any(k in body.settings for k in ("delivery", "look", "look_own")):
         _change_look(proj, body.settings)
     if body.name is not None:
-        proj["name"] = body.name.strip() or proj.get("name")
+        if body.name.strip():
+            proj["name"], proj["named"] = body.name.strip(), True   # the user named it: the writer's title no longer replaces it
     _stale(pid, body.rev)   # a job saved while the plan was checked (the window of check.plan): not over it
     return _with_looks(projects.save(proj))
 
@@ -700,11 +832,20 @@ def _change_look(proj: dict, st: dict) -> None:
 
 @app.delete("/api/projects/{pid}")
 def delete_project(pid: str):
-    if any(j.status in ("queued", "running") and j.params.get("project") == pid for j in jobs.JOBS.values()):
-        raise HTTPException(409, i18n.L("Ролик сейчас в работе — удалить его можно, когда работа закончится", "The video is being worked on: it can be deleted when the work is done"))
+    if shelf.busy(pid):
+        raise HTTPException(409, shelf.busy_message())
     _project(pid)
-    projects.remove(pid)
-    return {"ok": True}
+    try:
+        deps = projects.remove(pid)
+    except OSError as e:
+        raise HTTPException(409, i18n.L(f"Не удалось убрать ролик в Корзину: {e}. Закройте программы, которые держат его файлы, и повторите",
+                                        f"Could not move the video to the Recycle Bin: {e}. Close the programs holding its files and try again")) from e
+    try:
+        shelf.forget(pid)
+    except (shelf.Error, OSError):   # the video is gone; a stale entry in library.json is left out of every answer
+        pass
+    # the canvases that shot from its cache got its shots (hard links) - said, so the page can tell
+    return {"ok": True, "shots_to": [{"id": p["id"], "name": p.get("name") or ""} for p in deps]}
 
 
 class RewriteRequest(BaseModel):
@@ -712,6 +853,48 @@ class RewriteRequest(BaseModel):
     how: str = "variant"             # improve | variant | unlocked | fill | translate
     note: str = Field("", max_length=1000)
     seed: Optional[int] = None
+
+
+def _merge3(base: Any, mine: Any, theirs: Any) -> Any:
+    """A three-way merge: `base` read when a job started, `mine` the job's result, `theirs` saved meanwhile. A key only
+    the job changed takes the job's value; a key changed meanwhile (by the page, another job) keeps that; both - the
+    later save wins, since it is what the user did last. Dicts are merged key by key."""
+    if mine == base:
+        return theirs
+    if theirs == base:
+        return mine
+    if isinstance(base, dict) and isinstance(mine, dict) and isinstance(theirs, dict):
+        out = {}
+        for k in list(theirs) + [k for k in mine if k not in theirs]:
+            if k in theirs and k not in mine and k in base:
+                if theirs[k] == base[k]:
+                    continue   # the job dropped it, nobody touched it meanwhile
+                out[k] = theirs[k]
+            elif k not in theirs and k in base:
+                continue   # removed meanwhile
+            else:
+                out[k] = _merge3(base.get(k), mine.get(k), theirs.get(k))
+        return out
+    return theirs
+
+
+def merge_plan(base: dict, mine: dict, theirs: dict) -> dict:
+    """A rewrite job's plan over the newest saved one: scenes matched by `id` (by place when a scene has none). The
+    scenes the job added or removed follow the job when the saved order did not change meanwhile."""
+    def sid(s: dict, i: int) -> str:
+        return str(s.get("id") or f"#{i}")
+    b = {sid(s, i): s for i, s in enumerate(base.get("scenes") or [])}
+    t = {sid(s, i): s for i, s in enumerate(theirs.get("scenes") or [])}
+    m = [(sid(s, i), s) for i, s in enumerate(mine.get("scenes") or [])]
+    out = _merge3({k: v for k, v in base.items() if k != "scenes"}, {k: v for k, v in mine.items() if k != "scenes"},
+                  {k: v for k, v in theirs.items() if k != "scenes"})
+    if list(t) == list(b):   # the saved scenes are the ones the job read: its order, its added scenes
+        scenes = [_merge3(b[k], s, t[k]) if k in t and k in b else s for k, s in m]
+    else:   # scenes added, removed or moved meanwhile: that order stays, the job's changes go into the scenes both have
+        mm = dict(m)
+        scenes = [_merge3(b[k], mm[k], s) if k in mm and k in b else s for k, s in t.items()]
+    out["scenes"] = scenes
+    return out
 
 
 @app.post("/api/projects/{pid}/rewrite")
@@ -739,7 +922,11 @@ def project_rewrite(pid: str, req: RewriteRequest):
             raise HTTPException(400, i18n.L(f"Переводить нечего: все сцены уже на языке текстов ({i18n.LANGS[i18n.text()][0]})", f"Nothing to translate: every scene is in the texts' language already ({i18n.LANGS[i18n.text()][0]})"))
 
     async def run(job):
-        cur = projects.load(pid)
+        with projects.lock(pid):   # stable scene ids first: the result is merged back by them
+            cur = projects.load(pid)
+            if edit.ensure_ids(cur["plan"]):
+                projects.save(cur)
+        base = json.loads(json.dumps(cur["plan"]))   # the plan as the job read it: what it changed is told from this
         cur["plan"]["video"] = videomodels.stored(cur["settings"])   # the model may have changed since it was written
         if req.how == "looks":   # the edited Russian look of the characters (scenes = their indices) or the world
             p = await writer.rewrite_looks(cur["plan"], req.scenes or None, req.seed)
@@ -764,9 +951,10 @@ def project_rewrite(pid: str, req: RewriteRequest):
             return {"project": pid}
         else:
             p = await writer.rewrite_scenes(cur["plan"], req.scenes, req.how, req.seed, req.note, projects.folder(pid))
-        cur = projects.load(pid)   # settings may have changed meanwhile; the plan is ours
-        cur["plan"] = check.plan(p)
-        projects.save(cur)
+
+        def put(fresh: dict) -> None:   # only what the job changed goes over the newest plan (a start frame, a take, an edit saved meanwhile stay)
+            fresh["plan"] = check.plan(merge_plan(base, p, fresh.get("plan") or {}))
+        projects.update(pid, put)
         return {"project": pid}
 
     return jobs.submit_task("rewrite", {"project": pid, "how": req.how, "scenes": req.scenes}, run,
@@ -791,6 +979,11 @@ class RenderRequest(BaseModel):
 @app.post("/api/projects/{pid}/render")
 def project_render(pid: str, req: RenderRequest):
     """«Снять ролик»: the whole storyboard as a chain (cached scenes are taken as they are), assembled, upscaled."""
+    with jobs.submitting(pid):
+        return _project_render(pid, req)
+
+
+def _project_render(pid: str, req: RenderRequest) -> dict:
     proj = _project(pid)
     if not proj.get("plan"):
         raise HTTPException(400, i18n.L("Раскадровка ещё не написана", "The storyboard is not written yet"))
@@ -806,7 +999,15 @@ def project_render(pid: str, req: RenderRequest):
     n = len(proj["plan"]["scenes"])
     return jobs.submit_task("render", {"project": pid, "quality": proj["settings"]["quality"], "scenes": n,
                                        "model": videomodels.of(proj["settings"]).short},
-                            lambda job: render.run(job, pid), estimate=render.estimate(proj["settings"], proj["plan"]["scenes"]) + 30).public()
+                            lambda job: render.run(job, pid), estimate=render.estimate(proj["settings"], proj["plan"]["scenes"]) + 30
+                            + _cam_seconds(proj)).public()
+
+
+def _cam_seconds(proj: dict) -> float:
+    """The first frames «Снять ролик» draws by the scenes' camera settings first (render.cam_frames), in seconds."""
+    from . import frames
+    n = len(frames.cam_todo(proj.get("plan") or {}))
+    return frames.estimate(n) if n else 0
 
 
 # ---------- the montage (phase 8): how the shots are cut and joined; nothing is shot again ----------
@@ -815,7 +1016,7 @@ def _edit_view(proj: dict, quality: Optional[str] = None) -> dict:
     ed = edit.resolve(proj, pre["keys"], [r == "cached" for r in pre["scenes"]], pre["takes"])
     saved = (proj.get("renders") or {}).get(pre["quality"]) or {}
     return {**ed, "quality": pre["quality"], "width": pre["width"], "height": pre["height"], "fps": edit.FPS,
-            "sig": edit.signature(ed), "built_sig": saved.get("edit_sig"), "built": bool(saved.get("complete")),
+            "sig": edit.signature(ed), "built_sig": saved.get("edit_sig"), "built": bool(saved.get("complete") or saved.get("failed") and saved.get("video")),
             "to_shoot": pre["to_shoot"], "track": proj["settings"].get("track"), "kind": "board",
             "resolve_dir": proj.get("resolve_dir") or str(projects.folder(proj["id"]))}
 
@@ -845,6 +1046,7 @@ class EditBody(BaseModel):
     lut_mix: float = 1               # how much of the LUT (edit.look_of)
     vignette: float = 0
     grain: float = 0
+    captions: Optional[dict] = None  # the words on screen (captions.py)
 
 
 @app.put("/api/projects/{pid}/edit")
@@ -1100,7 +1302,7 @@ def new_take(pid: str, req: TakeRequest):
 
 def _shooting(pid: str) -> bool:
     """A shot of this video is queued or running: it reads the track (a scene shot to it) and the frames."""
-    return any(j.status in ("queued", "running") and j.kind in ("render", "take") and j.params.get("project") == pid
+    return any(j.status in ("queued", "running") and j.kind in ("render", "take", "autopilot") and j.params.get("project") == pid
                for j in jobs.JOBS.values())
 
 
@@ -1127,10 +1329,12 @@ async def upload_track(pid: str, file: UploadFile):
         old.unlink()
     dst = folder / f"track{ext}"
     new.replace(dst)
-    prev = proj["settings"].get("track") or {}
-    proj["settings"]["track"] = {**music.DEFAULTS, **{k: prev[k] for k in music.DEFAULTS if k in prev},
-                                 "file": dst.name, "name": Path(file.filename).name, "duration": round(dur, 2)}
-    return projects.save(proj)
+
+    def put(cur: dict) -> None:   # the newest project: a job may have saved while the track was read
+        prev = cur["settings"].get("track") or {}
+        cur["settings"]["track"] = {**music.DEFAULTS, **{k: prev[k] for k in music.DEFAULTS if k in prev},
+                                    "file": dst.name, "name": Path(file.filename).name, "duration": round(dur, 2)}
+    return projects.update(pid, put)
 
 
 class TrackEdit(BaseModel):
@@ -1194,7 +1398,10 @@ async def cast_photo(pid: str, i: int, file: UploadFile):
 def cast_photo_delete(pid: str, i: int):
     proj = _project(pid)
     c = _cast_member(proj, i)
+    if c.get("photo"):   # the frames drawn with it are old now
+        flow.mark_frames(proj["plan"], i)
     projects.drop_unused(proj, c.pop("photo", None))
+    projects.drop_unused(proj, c.pop("face", None))   # a library actor's face panel goes with their photo
     c.pop("drawn", None)
     proj["plan"] = check.plan(proj["plan"])
     return projects.save(proj)
@@ -1475,6 +1682,8 @@ def _set_start(proj: dict, s: dict, name: Optional[str]) -> dict:
     the previous last frame); what the writer read from the old picture no longer holds."""
     old = s.get("start_photo")
     s.pop("start_en", None)
+    s.pop("start_photo_src", None)   # an extended photo's source (photo_extend) and its «not again» go with it
+    s.pop("start_ext", None)
     if name:
         s.update(start_photo=name, kind="new")
     else:
@@ -1497,6 +1706,20 @@ async def scene_start_upload(pid: str, i: int, file: UploadFile):
     with open(projects.folder(pid) / name, "wb") as f:
         shutil.copyfileobj(file.file, f)
     return _set_start(proj, s, name)
+
+
+@app.post("/api/projects/{pid}/scenes/{i}/start/original")
+def scene_start_original(pid: str, i: int):
+    """«Вернуть исходное фото»: a start photo the studio extended to the video's shape (photo_extend) back to the user's
+    own photo - cropped to the frame when shot, as before; the autopilot does not extend it again."""
+    from . import photo_extend
+    proj = _project(pid)
+    old = photo_extend.restore(_scene(proj, i))
+    if not old:
+        raise HTTPException(400, i18n.L("У сцены нет достроенного фото", "The scene has no extended photo"))
+    projects.drop_unused(proj, old)
+    proj["plan"] = check.plan(proj["plan"])
+    return projects.save(proj)
 
 
 @app.post("/api/projects/{pid}/scenes/{i}/start/hero")
@@ -1539,7 +1762,9 @@ def project_frames(pid: str, req: FrameReq = FrameReq()):
     plan = proj.get("plan") or {}
     if why := picture.edit_problem():
         raise HTTPException(400, why)
-    todo = [s["index"] for s in plan.get("scenes") or [] if frames.can_draw(plan, s) and (req.scenes is None or s["index"] in req.scenes)]
+    # every scene: never over the user's own first picture (frames.auto_draw); the scenes picked: as can_draw says
+    todo = [s["index"] for s in plan.get("scenes") or [] if (frames.auto_draw(plan, s) if req.scenes is None else frames.can_draw(plan, s))
+            and (req.scenes is None or s["index"] in req.scenes)]
     if req.unlike:
         todo = [i for i in todo if i in frames.unlike(plan)]
         if not todo:
@@ -1662,6 +1887,7 @@ def places_draw(pid: str, req: PlaceDrawReq = PlaceDrawReq()):
 
 class ScenePlaceReq(BaseModel):
     place: Optional[str] = None
+    words: bool = False   # the scene's «Где» token: the place's words go into the scene's place line
 
 
 @app.put("/api/projects/{pid}/scenes/{i}/place")
@@ -1669,7 +1895,7 @@ def scene_place(pid: str, i: int, req: ScenePlaceReq):
     """The scene put in a place by hand (None: none); its frame is drawn in it from now on."""
     from . import places
     proj = _project(pid)
-    places.assign(proj["plan"], _scene(proj, i), req.place)
+    places.assign(proj["plan"], _scene(proj, i), req.place, req.words)
     proj["plan"] = check.plan(proj["plan"])
     return projects.save(proj)
 
@@ -1801,14 +2027,14 @@ def project_file(pid: str, path: str):
     base = projects.folder(pid).resolve()
     f = (base / path).resolve()
     if base not in f.parents or f.suffix.lower() not in (".mp4", ".webm", ".mov", *IMAGE_EXT, *music.AUDIO_EXT):
-        raise HTTPException(404)
+        raise HTTPException(404, i18n.L("Файл не найден", "File not found"))
     if f.suffix.lower() == ".mov" and f.name.startswith("v2v_") and not f.exists() and f.with_suffix(".webm").exists():
         try:
             v2v.prores(f.with_suffix(".webm"), f)
         except EngineError as e:
             raise HTTPException(500, str(e))
     if not f.exists():
-        raise HTTPException(404)
+        raise HTTPException(404, i18n.L("Файл не найден", "File not found"))
     return FileResponse(f)
 
 
@@ -1819,11 +2045,35 @@ def project_open(pid: str):
     return {"ok": True}
 
 
+@app.get("/api/jobs/history")
+def jobs_history(n: int = jobs.HISTORY):
+    """The queue panel: the running job, the waiting ones in their order, the finished and failed ones newest first
+    (light rows: no result, a few progress words). Declared before /api/jobs/{job_id}, which would take «history»."""
+    return jobs.history(min(max(n, 1), 200))
+
+
+@app.post("/api/jobs/{job_id}/front")
+def job_to_front(job_id: str):
+    """«В начало очереди»: a waiting job goes next."""
+    if not jobs.to_front(job_id):
+        raise HTTPException(404, i18n.L("Задача уже не ждёт в очереди", "The job is no longer waiting in the queue"))
+    return {"ok": True}
+
+
+@app.post("/api/jobs/{job_id}/retry")
+def job_retry(job_id: str):
+    """«Повторить»: a failed or cancelled job again with the same params, a new job at the end of the queue."""
+    try:
+        return jobs.retry(job_id).public()
+    except jobs.RetryError as e:
+        raise HTTPException(e.status, str(e)) from e
+
+
 @app.get("/api/jobs/{job_id}")
 def get_job(job_id: str):
     job = jobs.JOBS.get(job_id)
     if not job:
-        raise HTTPException(404)
+        raise HTTPException(404, i18n.L("Задача не найдена", "Job not found"))
     return job.public()
 
 
@@ -1877,7 +2127,7 @@ def make_scenes(req: SceneRequest):
     if wrong := [x["name"] for x in loras if lora_lib.model_of(x["id"]) != card.id]:
         raise HTTPException(400, i18n.L(f"LoRA не для {card.name}: " + ", ".join(wrong) + " — у каждой модели свои LoRA", f"LoRA not for {card.name}: " + ", ".join(wrong) + " (each model has its own LoRA)"))
     if missing := videomodels.weights_missing(card):
-        raise HTTPException(400, i18n.L(f"{card.name}: нет файлов " + ", ".join(missing) + " («Модели и настройки»)", f"{card.name}: missing files " + ", ".join(missing) + " («Models and settings»)"))
+        raise HTTPException(400, i18n.L(f"{card.name}: нет файлов " + ", ".join(missing) + f" («Настройки» → {card.name})", f"{card.name}: missing files " + ", ".join(missing) + f" («Settings» → {card.name})"))
     width, height = videomodels.size(card, ratio, req.quality)
     base = req.seed if req.seed >= 0 else random.randrange(2**31 - req.count)
     out = []
@@ -1885,16 +2135,19 @@ def make_scenes(req: SceneRequest):
         p = req.model_dump(exclude={"count", "video_model"})
         p.update(seed=base + i, width=width, height=height, length=videomodels.frames(card, req.seconds), loras=loras, model=card.id,
                  model_name=card.short)
+        p["prompt"] = lora_catalog.with_triggers(p["prompt"], loras, card.id)   # a catalogued LoRA's trigger, when it asks for it
         out.append(jobs.submit(p).public())
     return out
 
 
 @app.get("/api/jobs")
 def get_jobs():
+    # the running job first, then the waiting ones in the line's order («В начало очереди» changes it)
     live = [j for j in jobs.JOBS.values() if j.status in ("queued", "running")]
+    live.sort(key=lambda j: (j.status != "running", jobs.queue_pos(j.id), j.created))
     recent = sorted((j for j in jobs.JOBS.values() if j.status not in ("queued", "running")),
                     key=lambda j: j.finished or 0, reverse=True)[:12]
-    return [j.public() for j in sorted(live, key=lambda j: j.created)] + [j.public() for j in recent]
+    return [j.public() for j in live] + [j.public() for j in recent]
 
 
 @app.post("/api/jobs/{job_id}/cancel")
@@ -1932,7 +2185,7 @@ def get_videos():
 def delete_video(name: str):
     mp4 = (config.OUTPUT_DIR / Path(name).name).with_suffix(".mp4")
     if not mp4.exists():
-        raise HTTPException(404)
+        raise HTTPException(404, i18n.L("Видео не найдено", "Video not found"))
     # to the Recycle Bin, as everything else the app removes: a take deleted by mistake comes back from there
     try:
         for ext in (".mp4", ".png", ".json"):
@@ -1943,7 +2196,7 @@ def delete_video(name: str):
     return {"ok": True}
 
 
-# ---------- «Модели и настройки» (phase 6) ----------
+# ---------- «Настройки» (phase 6) ----------
 
 @app.get("/api/models")
 def models_snapshot():
@@ -1982,6 +2235,21 @@ async def app_settings_post(body: SettingsPatch):
     """The same keys and the same saving as /api/models/settings; the answer is this page's view."""
     await _save_settings(body.values)
     return models_page.app_settings()
+
+
+class DefaultsPatch(BaseModel):
+    values: dict
+
+
+@app.post("/api/app-settings/defaults")
+def app_defaults_post(body: DefaultsPatch):
+    """«По умолчанию» (Settings -> «Общие»): the video and picture model, the format, the length and the quality a new
+    video and a new canvas start from; "" / 0 - the studio decides. The answer: the whole set and the default video model."""
+    try:
+        d = settings.set_defaults(body.values)
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e)) from e
+    return {"defaults": d, "default_video_model": videomodels.default()}
 
 
 class PickRequest(BaseModel):
@@ -2097,7 +2365,7 @@ def models_open(req: PathRequest):
 def open_folder(which: str):
     path = {"outputs": config.OUTPUT_DIR, "loras": next((d for d in config.LORA_DIRS if d.exists()), None)}.get(which)
     if not path:
-        raise HTTPException(404)
+        raise HTTPException(404, i18n.L("Нет такой папки", "No such folder"))
     os.startfile(path)  # Windows: the Explorer window on the machine the server runs on (= this one)
     return {"ok": True}
 

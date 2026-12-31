@@ -254,9 +254,9 @@ def _hint(err: str) -> str:
     if "lora" in e:
         return i18n.L("проверьте LoRA сцены во вкладке «Съёмка»", "check the scene's LoRA in «Shooting»")
     if "облак" in e or "cloud" in e:
-        return i18n.L("«Модели» → «Облако»", "Models → Cloud")
-    if "нет модели" in e or "missing files" in e or "no ref2va" in e or "gguf" in e or "llm" in e:
-        return i18n.L("«Модели и настройки»", "«Models and settings»")
+        return i18n.L("«Настройки» → «Где работают модели»", "«Settings» → «Where the models run»")
+    if "нет модели" in e or "нет файлов" in e or "missing files" in e or "no ref2va" in e or "gguf" in e or "llm" in e:
+        return i18n.L("«Настройки»", "«Settings»")
     return i18n.L("подробности в data\\studio.log и data\\h3worker.log", "details in data\\studio.log and data\\h3worker.log")
 
 
@@ -279,6 +279,7 @@ def _kinds() -> dict[str, tuple[str, str]]:
         "cast_tries": (L("пробы героя", "the hero's tries"), L("рисует пробы", "drawing tries")),
         "actor_sheet": (L("лист актёра", "the actor's sheet"), L("рисует лист", "drawing the sheet")),
         "actor_tries": (L("пробы актёра", "the actor's tries"), L("рисует пробы", "drawing tries")),
+        "actor_photo": (L("фото актёра", "the actor's photo"), L("рисует фото", "drawing the photo")),
         "frame": (L("стартовые кадры", "start frames"), L("рисует кадры", "drawing frames")),
         "places": (L("места сцен", "the scenes' places"), L("ищет места", "grouping places")),
         "place": (L("кадры мест", "the places' pictures"), L("рисует места", "drawing places")),
@@ -426,7 +427,7 @@ class _Watch:
                 event("☁", "grey", i18n.L("облачный сервер остановлен", "the cloud server stopped"))
             elif st == "error":
                 event("✗", "red", i18n.L("облачный сервер не отвечает", "the cloud server does not answer"),
-                      i18n.L("«Модели» → «Облако»", "Models → Cloud"))
+                      i18n.L("«Настройки» → «Где работают модели»", "«Settings» → «Where the models run»"))
         self.cloud["status"] = st
         step = dep.get("step") if dep.get("running") else None
         if step and step != self.cloud["step"]:
@@ -435,7 +436,7 @@ class _Watch:
         err = dep.get("error")
         if err and err != self.cloud["error"]:
             event("✗", "red", i18n.L("облако: ", "cloud: ") + str(err).splitlines()[0][:160],
-                  i18n.L("«Модели» → «Облако»", "Models → Cloud"))
+                  i18n.L("«Настройки» → «Где работают модели»", "«Settings» → «Where the models run»"))
         self.cloud["error"] = err
 
 

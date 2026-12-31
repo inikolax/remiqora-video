@@ -80,7 +80,7 @@ async def put_mode(req: ModeReq):
     if any(j.status == "queued" for j in jobs.JOBS.values()):   # a queued shoot would start on the other side
         raise HTTPException(409, i18n.L("В очереди есть задачи: дождитесь их или уберите из очереди", "There are queued jobs: wait for them or take them out of the queue"))
     if req.mode not in state.MODES:
-        raise HTTPException(400, req.mode)
+        raise HTTPException(400, i18n.L(f"Нет такого режима: {req.mode}", f"No such mode: {req.mode}"))
     server = {"url": req.url or "", "token": req.token} if req.mode == "server" else None
     if server and server["url"] and not _safe_url(server["url"]):
         raise HTTPException(400, i18n.L("Адрес сервера должен начинаться с https:// (http:// — только для этого компьютера и локальной сети): "
@@ -130,6 +130,11 @@ async def put_key(req: KeyReq):
 @router.delete("/key")
 async def delete_key():
     d = state.load()
+    if d.get("pod") or d.get("creating"):   # without the key the studio can neither stop nor delete the rented server
+        raise HTTPException(409, i18n.L("Сначала удалите облачный сервер: без ключа студия не сможет его ни остановить, ни удалить, "
+                                        "и автоостановка перестанет работать",
+                                        "Delete the cloud server first: without the key the studio can neither stop nor delete it, "
+                                        "and the auto-stop stops working"))
     keys.forget(d["provider"])
     return {"ok": True}
 

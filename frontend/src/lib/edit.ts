@@ -54,11 +54,17 @@ export interface Overlay {
   file: string | null; png: string | null; length: number; in: number; out: number; start: number; dur: number; frames: number
   take_list: { seed: number; key: string; cached: boolean; png: string | null }[]
 }
+// «Слова на экране» (app/captions.py): burnt over everything when `on`; times in the video's seconds. `t`: a time per
+// word (karaoke), `low`: the words the recognition was unsure of. Edited in lib/captions.ts
+export interface Cue { id: string; start: number; end: number; text: string; t?: [number, number][]; low?: number[] }
+export interface Captions { on: boolean; style: string; pos: 'top' | 'middle' | 'bottom'; size: number; color: string; accent: string; karaoke: boolean; items: Cue[] }
+export const noCaptions = (): Captions => ({ on: false, style: 'clean', pos: 'bottom', size: 1, color: '', accent: '', karaoke: true, items: [] })
 export interface Look { grade: string; lut: string; lutMix: number; match: boolean; color?: ClipColor; vignette: number; grain: number }
 export interface EditView {
   clips: Clip[]; off: string[]; sounds: Sound[]; overlays?: Overlay[]; duck: number; duration: number; complete: boolean; changed: boolean
   grade?: string; lut?: string; lut_mix?: number; match?: boolean; color?: ClipColor; scene_colors?: Record<string, ClipColor>
   vignette?: number; grain?: number
+  captions?: Captions
   quality: string; width: number; height: number; fps: number; sig: string; built_sig: string | null; built: boolean; to_shoot: number
   track: Record<string, any> | null
   kind?: 'board' | 'graph'; node?: string; title?: string; state?: string; error?: string | null
@@ -77,6 +83,7 @@ export const FLASH_S = 4 / 24   // a flash: the cut with a white flash fading ou
 export const SND = 's:'   // ED.sel of a sound: 's:<id>'
 export const OVL = 'o:'   // ED.sel of an overlay: 'o:<id>'
 export const SEAM = 'j:'  // ED.sel of a seam - the join before a clip: 'j:<clip id>'
+export const CUE = 'w:'   // ED.sel of a caption: 'w:<id>'
 
 export const ED = reactive({
   id: '',
@@ -87,6 +94,7 @@ export const ED = reactive({
   sounds: [] as Sound[],
   overlays: [] as Overlay[],
   off: [] as string[],
+  captions: noCaptions(),
   sceneColors: {} as Record<string, ClipColor>,
   colorScope: 'video' as 'clip' | 'scene' | 'video',
   colorSceneId: null as string | null,
@@ -146,12 +154,17 @@ export function layout(clips: Clip[]) {
 }
 
 export async function loadEdit(id: string, node = '') {
+  const same = ED.id === id && ED.node === node && !!ED.view
+  if (same) await flushEdit()   // the last edit (400 ms of waiting) goes out before the server's copy is read
   ED.id = id
   ED.node = node
   ED.base = node ? `/api/projects/${id}/nodes/${node}/edit` : `/api/projects/${id}/edit`
-  undos.length = 0
-  redos.length = 0
-  take(await api<EditView>(ED.base))
+  if (!same) { undos.length = 0; redos.length = 0; ED.captions = noCaptions() }   // the same montage after a job: Ctrl+Z history stays
+  const rev0 = revision
+  const v = await api<EditView>(ED.base)
+  if (ED.id !== id || ED.node !== node) return   // another montage was opened meanwhile
+  if (same && (timer || savePromise || revision !== rev0)) return   // an edit made meanwhile: it is newer than this copy
+  take(v)
   last = snap()
   counts()
 }
@@ -165,17 +178,19 @@ function take(v: EditView) {
   ED.sounds = (v.sounds || []).map((x) => ({ ...x }))
   ED.overlays = (v.overlays || []).map((x) => ({ ...x }))
   ED.off = [...(v.off || [])]
+  ED.captions = v.captions ? JSON.parse(JSON.stringify(v.captions)) : { ...noCaptions(), ...keptLook() }
   ED.sceneColors = Object.fromEntries(Object.entries(v.scene_colors || {}).map(([id, color]) => [id, { ...color }]))
   ED.duck = v.duck || 0
   ED.look = { grade: v.grade || '', lut: v.lut || '', lutMix: v.lut_mix ?? 1, match: !!v.match, color: v.color ? { ...v.color } : undefined, vignette: v.vignette || 0, grain: v.grain || 0 }
   ED.duration = v.duration
   keepSel()
 }
+const keptLook = () => { const { style, pos, size, color, accent, karaoke } = ED.captions; return ED.view?.captions ? {} : { style, pos, size, color, accent, karaoke } }
 // the selection is gone (undone, removed, a seam that is now the first clip's start): nothing selected
 function keepSel() {
   const s = ED.sel
   if (!s || s === 'music') return
-  const ok = s.startsWith(SND) ? ED.sounds.some((x) => SND + x.id === s) : s.startsWith(OVL) ? ED.overlays.some((x) => OVL + x.id === s) : s.startsWith(SEAM) ? ED.clips.findIndex((c) => SEAM + c.id === s) > 0 : ED.clips.some((c) => c.id === s)
+  const ok = s.startsWith(CUE) ? ED.captions.items.some((x) => CUE + x.id === s) : s.startsWith(SND) ? ED.sounds.some((x) => SND + x.id === s) : s.startsWith(OVL) ? ED.overlays.some((x) => OVL + x.id === s) : s.startsWith(SEAM) ? ED.clips.findIndex((c) => SEAM + c.id === s) > 0 : ED.clips.some((c) => c.id === s)
   if (!ok) ED.sel = null
 }
 
@@ -191,6 +206,7 @@ const body = () => ({
   lut_mix: ED.look.lutMix, vignette: ED.look.vignette, grain: ED.look.grain,
   ...(ED.look.color ? { color: ED.look.color } : {}),
   scene_colors: ED.sceneColors,
+  ...(ED.captions.on || ED.captions.items.length ? { captions: ED.captions } : {}),
 })
 const snap = (): Snap => JSON.stringify({ ...body(), clips: ED.clips, overlays: ED.overlays })
 function counts() { ED.undo = undos.length; ED.redo = redos.length }
@@ -207,6 +223,7 @@ function step() {
 function restore(s: Snap) {
   const d = JSON.parse(s)
   ED.clips = d.clips; ED.off = d.off; ED.sounds = d.sounds; ED.overlays = d.overlays || []; ED.duck = d.duck; ED.sceneColors = d.scene_colors || {}
+  ED.captions = d.captions || noCaptions()
   ED.look = { grade: d.grade || '', lut: d.lut || '', lutMix: d.lut_mix ?? 1, match: !!d.match, color: d.color ? { ...d.color } : undefined, vignette: d.vignette || 0, grain: d.grain || 0 }
   layout(ED.clips)
   last = s
@@ -446,6 +463,7 @@ export function remove(): boolean {
   }
   const x = soundOf(ED.sel)
   if (x) { ED.sounds.splice(ED.sounds.indexOf(x), 1); ED.sel = null; touch(100); return true }
+  if (ED.sel?.startsWith(CUE)) { ED.captions.items = ED.captions.items.filter((x) => CUE + x.id !== ED.sel); ED.sel = null; touch(100); return true }
   const o = overlayOf(ED.sel)
   if (o) { ED.overlays.splice(ED.overlays.indexOf(o), 1); ED.sel = null; touch(100); return true }
   const j = seamOf(ED.sel)   // a seam: its dissolve goes, a plain cut stays

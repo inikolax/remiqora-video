@@ -120,7 +120,7 @@ LIVE_RULE = ("A woman's look reads clearly feminine and attractive, a man's clea
              "name real features (the age, the shape of the face, the nose, the brows, a mole or freckles, skin with "
              "texture), never porcelain, doll-like, flawless skin, huge or large eyes, long lashes. The look starts with "
              "the build or the face: never with a name, a role or a label (\"Singer - ...\").")
-# A plan written since rules_v 2 (2026-11-03, the owner: «без указания женственная и красивая», «пусть будет гибко»): no
+# A plan written since rules_v 2 (by design flexible): no
 # words about how feminine or attractive anyone looks - the idea's words decide; the real-person anchors stay
 LIVE_RULE_V2 = ("Always a real person: name real features (the age, the shape of the face, the nose, the brows, a mole or "
                 "freckles, skin with texture), never porcelain, doll-like, flawless skin, huge or large eyes, long lashes. "
@@ -130,7 +130,7 @@ LIVE_RULE_V2 = ("Always a real person: name real features (the age, the shape of
 # camera (None: the caller's default), tint (the tile's placeholder: two colours)
 _L = [
     ("live_cinema", "live", "Живое кино", "Live cinema", "Настоящие люди, мягкий свет кино", "Real people, soft film light",
-     "live-action cinematic film, natural light, shallow depth of field, subtle film grain", True, "photo", "waist-up", None, ("#3a2f4a", "#d9a35b")),
+     "live-action cinematic film, natural light, shallow depth of field", True, "photo", "waist-up", None, ("#3a2f4a", "#d9a35b")),
     ("docu_photo", "live", "Документальное фото", "Documentary photo", "Живой свет, как в репортаже", "Available light, like a reportage",
      "documentary photography look, available light, natural colours, candid framing, 35mm lens", True, "photo", "waist-up", None, ("#3d4a3a", "#9aa58a")),
     ("glossy", "live", "Глянец", "Glossy", "Журнальный студийный свет", "Magazine studio light",
@@ -165,8 +165,8 @@ _L = [
      "pencil sketch illustration, graphite lines, cross-hatching, off-white paper", False, "pencil drawing", "medium close-up", "push_in", ("#e8e4dc", "#7a7670")),
     ("pastel", "drawn", "Пастель", "Pastel", "Мелок, мягкие цвета", "Chalk, soft colours",
      "soft pastel illustration, chalky texture, gentle muted colours, dreamy light", False, "pastel illustration", "medium close-up", "push_in", ("#f0c8d8", "#b8d0f0")),
-    ("retro_film", "retro", "Ретро-плёнка", "Retro film", "Тёплые выцветшие цвета, зерно", "Warm faded colours, grain",
-     "1970s film look, warm faded colours, heavy film grain, soft halation", True, "photo", "waist-up", None, ("#8a5a3a", "#e8b070")),
+    ("retro_film", "retro", "Ретро-плёнка", "Retro film", "Тёплые выцветшие цвета, мягкое свечение", "Warm faded colours, soft glow",
+     "1970s retro look, warm faded colours, slightly lifted blacks, soft glow around the highlights", True, "photo", "waist-up", None, ("#8a5a3a", "#e8b070")),
     ("vhs90", "retro", "VHS 90-х", "90s VHS", "Домашняя кассета: шум, полосы", "A home tape: noise, scan lines",
      "1990s VHS home video look, soft focus, colour bleeding, scan lines, tape noise", True, "photo", "waist-up", None, ("#2a2a4a", "#e05ab0")),
     ("synthwave", "retro", "Синтвейв", "Synthwave", "Неон 80-х, пурпурная дымка", "80s neon, purple haze",
@@ -192,7 +192,7 @@ _L = [
     ("pixel", "art", "Пиксель-арт", "Pixel art", "Крупные пиксели, мало цветов", "Big pixels, few colours",
      "pixel art illustration, limited palette, crisp square pixels, retro game look", False, "pixel art illustration", "medium close-up", "push_in", ("#3aa0e0", "#50c050")),
     ("lofi", "art", "Лоу-фай", "Lo-fi", "Уютно, приглушённо, вечер", "Cosy, muted, evening",
-     "lo-fi illustration, cosy muted colours, soft grain, calm evening light", False, "lo-fi illustration", "medium close-up", "push_in", ("#3a3058", "#d0a070")),
+     "lo-fi illustration, cosy muted colours, calm evening light", False, "lo-fi illustration", "medium close-up", "push_in", ("#3a3058", "#d0a070")),
     ("stained_glass", "art", "Витраж", "Stained glass", "Свет сквозь цветное стекло", "Light through coloured glass",
      "stained glass illustration, bold lead lines, glowing jewel colours, light shining through", False, "stained glass illustration", "medium close-up", "push_in", ("#c02a4a", "#2a6ac0")),
     ("neon_lines", "art", "Неоновые линии", "Neon lines", "Светящиеся контуры на тёмном", "Glowing outlines on dark",
@@ -267,6 +267,55 @@ def hint(x: dict) -> str:
 
 
 # ---------------------------------------------------------------------------------------------------------------
+# A look's weather stays outdoors (rules_v 13). Night trial 2026-12-31: «rain streaks and reflections» in front of a
+# café scene made H3 rain inside the café. An indoor scene keeps the look's light and colour, the weather behind the
+# windows. The fragments themselves are not changed: a plan already shot says them word for word (its cache keys).
+# ---------------------------------------------------------------------------------------------------------------
+OUT_OF_WINDOWS = {   # the words of a look fragment -> the same seen from inside
+    "rain streaks and reflections": "rain only outside the windows, soft reflections",        # rainy_city
+    "rain-soaked futuristic city": "futuristic city with rain only outside the windows",      # cyberpunk
+    "reflecting on wet streets": "coming in from the wet streets beyond the windows",         # night_neon
+    "cold dim light, fog,": "cold dim light, fog only outside the windows,",                  # horror_mood
+    "through mist": "through the windows from the mist outside",                              # fairy_forest
+}
+_INSIDE = re.compile(r"\b(?:interior|indoors|inside)\b")
+# else the first of the two named decides: the place's own noun leads its sentence («a kitchen, the city beyond»)
+_ROOM = re.compile(r"\b(?:room|bedroom|bathroom|kitchen|caf[eé]|coffee shop|diner|bar|pub|restaurant|bakery|shop|store|bookstore|"
+                   r"office|studio|library|apartment|loft|attic|basement|cellar|hall|hallway|corridor|lobby|classroom|gym|garage|"
+                   r"workshop|laboratory|cabin|cottage|church|cathedral|museum|gallery|theatre|theater|nightclub|elevator|compartment)\b")
+_OPEN = re.compile(r"\b(?:street|road|sidewalk|pavement|alley|square|plaza|park|garden|courtyard|bridge|pier|beach|shore|sea|"
+                   r"field|forest|woods|mountain|hill|valley|river|lake|meadow|city|skyline|sky|market|harbou?r|dock|platform|"
+                   r"desert|village|yard|bus stop|tram stop|outside)\b")
+_THRESHOLD = re.compile(r"\b(?:terrace|rooftop|balcony|porch|doorway|outdoors|open[- ]air)\b")
+
+
+def is_indoor(place: str) -> bool:
+    """Whether a place (or a hand-written prompt) is clearly a room; unsure is False - the words stay as they were."""
+    t = (place or "").lower()
+    if _INSIDE.search(t):
+        return True
+    room, out = _ROOM.search(t), _OPEN.search(t)
+    return bool(room) and not _THRESHOLD.search(t) and (out is None or room.start() < out.start())
+
+
+def indoors(text: str) -> str:
+    """`text` (a look's fragment or a prompt with it) with the look's weather outside the windows."""
+    for words, inside in OUT_OF_WINDOWS.items():
+        text = re.sub(re.escape(words), lambda m: inside, text or "", flags=re.I)
+    return text
+
+
+def indoor_fragments(text: str) -> str:
+    """A prompt written by hand (or a series') in an indoor scene: only a look's whole fragment is reworded - the
+    same words in the user's own sentence stay."""
+    for lk in LOOKS.values():
+        frag = lk["style_en"]
+        if frag and indoors(frag) != frag:
+            text = re.sub(re.escape(frag), lambda m: m.group(0)[0] + indoors(frag)[1:], text or "", flags=re.I)
+    return text
+
+
+# ---------------------------------------------------------------------------------------------------------------
 # «Мои виды»: data/my_looks.json - [{id, name, base, own}]
 # ---------------------------------------------------------------------------------------------------------------
 MY_FILE = config.DATA_DIR / "my_looks.json"
@@ -314,6 +363,23 @@ def edit_mine(lid: str, name_: str, base: str, own: str) -> dict:
             raise KeyError(lid)
         x.update(_check_mine(name_, base, own))
         _save_mine(items)
+        return x
+
+
+def set_mine_loras(lid: str, items: list) -> dict:
+    """A saved look's style LoRA ([{model, id, strength}], one per model family - lora_catalog.clean_attached): it comes
+    into a video shot in this look when the video's model is that family."""
+    from . import lora_catalog
+    with _lock:
+        items_ = my_looks()
+        x = next((i for i in items_ if i["id"] == lid), None)
+        if x is None:
+            raise KeyError(lid)
+        if loras := lora_catalog.clean_attached(items):
+            x["loras"] = loras
+        else:
+            x.pop("loras", None)
+        _save_mine(items_)
         return x
 
 
@@ -376,8 +442,8 @@ def choose(plan: dict, delivery: Optional[str] = None, look: Optional[str] = Non
         # a saved look deleted since: the snapshot the plan keeps stands for it
         m = (mine_of(look) or (plan.get("look_mine") if plan.get("look") == look else None)) if look.startswith("my_") else None
         plan["look"] = look if look in LOOKS or m else AUTO
-        if m:
-            plan["look_mine"] = {"name": m["name"], "base": m["base"], "own": m["own"]}
+        if m:   # its style LoRA travels with the snapshot (lora_catalog: the video takes it when the model matches)
+            plan["look_mine"] = {"name": m["name"], "base": m["base"], "own": m["own"], **({"loras": m["loras"]} if m.get("loras") else {})}
         else:
             plan.pop("look_mine", None)
     if own is not None:
@@ -513,6 +579,42 @@ def unphoto(text: str, v5: bool = False) -> str:
     return re.sub(r"\s{2,}", " ", out).strip(" ,;")
 
 
+# rules_v 6: the film-grain look is never asked of an image or a video model. FLUX.2 / Krea draw the grain for real into the
+# start frame and an image-to-video model freezes it as a texture stuck to the picture (a dotted skin and sky; measured
+# 2026-11-26: the sky's ripple 4.47 with «soft film grain» + «shot on 35mm film», 2.07 without both). The words about
+# the lens («35 mm lens», «anamorphic lens»), the light, the palette and «natural skin texture» stay.
+_GRAIN_ADJ6 = (r"(?:gentle|soft|slight|faint|natural|light|fine|subtle|heavy|visible|coarse|rich|warm|organic|delicate|gritty|"
+               r"authentic|noticeable|strong|pronounced|dense|thick|vintage|analog(?:ue)?|film|\d+\s?mm|16\s?mm|super\s?8|"
+               r"a touch of|a little|some)")
+# The picture's grain only: «grain» with one of these adjectives in front of it, «grainy», or «grain» as an item of its own
+# between commas. The world's grain stays («dark wood grain», «a field of golden grain», «grains of sand»).
+_GRAIN_WORDS = re.compile(r"(?:\s*[,;])?(?:\s+(?:with|and|plus))?\s*\b(?:(?:" + _GRAIN_ADJ6 + r"\s+)+grain(?:\s+texture)?|grainy(?:\s+film)?)\b"
+                          r"|(?:^|[,;])\s*(?:(?:with|and|plus)\s+)?grain(?:\s+texture)?(?=\s*(?:[,;.]|$))", re.I)
+# a film stock by its maker: everything up to the next comma goes («Kodak Vision3 500T»)
+_FILM_NAME = (r"(?:\d+\s?mm\s+)?(?:film(?:\s+stock)?|(?:kodak|fuji(?:film)?|cinestill|ilford|agfa)\b[^,.;\n]*|"
+              r"kodachrome|ektachrome|portra)")
+# «shot on 35mm film with anamorphic lenses» -> «shot with anamorphic lenses»
+_SHOT_ON_FILM_WITH = re.compile(r"\b(shot|filmed)\s+on\s+" + _FILM_NAME + r"(?=\s+(?:with|using)\b)", re.I)
+# «shot on 35mm film», «shot on 35mm» (not «35mm lens»), «35mm film stock», «Kodak Vision3 500T», «on film stock»
+_SHOT_ON_FILM = re.compile(r"(?:\s*[,;])?\s*\b(?:(?:shot|filmed)\s+on\s+(?:" + _FILM_NAME + r"|\d+\s?mm(?!\s*(?:lens|lenses|prime|anamorphic)))\b"
+                           r"|\d+\s?mm\s+film(?:\s+stock)?\b|film\s+stock\b|kodak\s+[\w-]+(?:\s+\d+\w*)?|kodachrome|ektachrome|"
+                           r"cinestill(?:\s*\d+\w*)?|analog(?:ue)?\s+film\b)", re.I)
+
+
+def ungrain(text: str) -> str:
+    """Film grain (with the adjectives in front of it) and «shot on 35mm film / film stock / Kodak ...» out of a style or
+    a prompt (rules_v 6); «35mm lens», «anamorphic», «natural skin texture» stay. Line by line: paragraphs stay apart."""
+    def clean(ln: str) -> str:
+        out = _SHOT_ON_FILM_WITH.sub(lambda m: m.group(1), ln)
+        out = _GRAIN_WORDS.sub("", out)
+        out = _SHOT_ON_FILM.sub("", out)
+        out = re.sub(r"\s+([,.;])", r"\1", out)
+        out = re.sub(r"([,;])\s*([,.;])", r"\2", out)
+        out = re.sub(r"^[\s,;]+", "", out)
+        return re.sub(r"[ \t]{2,}", " ", out).rstrip(" ,;")
+    return "\n".join(clean(ln) for ln in (text or "").split("\n"))
+
+
 # Clearly photographic wording in a hand-written prompt (a drawn look cannot hold it): the text itself says «photo»
 _PHOTO_CLAIMS = re.compile(r"(?:\s*[,;])?\s*\b(?:(?:extremely |highly |ultra[- ])?photo-?realistic(?: quality)?|photographic(?: quality)?|real photo(?:graph)?|"
                            r"(?:shallow |deep )?depth of field|bokeh(?: background)?|dslr)\b", re.I)
@@ -631,7 +733,7 @@ def has_banned(text: str) -> bool:
     return bool(_BANNED.search(text or ""))
 
 
-# The owner's rule (2026-11-06): no drug hints in a clip's titles, HUD text, hashtags and publication text («кислота»,
+# By design: no drug hints in a clip's titles, HUD text, hashtags and publication text («кислота»,
 # acid, trip...). A separate list from BANNED (that one keeps a hero from looking like a doll). It is for the words the
 # STUDIO writes - a title, a HUD line, the post; the words of the song are sung as they are and never go through it, and
 # a picture's colour («acid-green» in a style line) is not a title.
@@ -664,13 +766,13 @@ def clean_text(text: str) -> str:
 
 def apply(plan: dict) -> None:
     """After the writer (or a change of look): style_en starts from the look; the heroes' looks by its rules (a photo's
-    hero is the photo - its words stay)."""
+    hero is the photo - its words stay, a library actor's too)."""
     if not active(plan):
         return
     plan["style_en"] = style_for(plan, plan.get("style_en", ""))
     lk = look_of(plan)
     for c in plan.get("cast") or []:
-        if not c.get("from_photo") and c.get("en") and c.get("kind") not in ("animal", "robot", "creature"):   # «a real person» is for people
+        if not c.get("from_photo") and not c.get("from_actor") and c.get("en") and c.get("kind") not in ("animal", "robot", "creature"):   # «a real person» is for people
             c["en"] = clean_look(c["en"], lk)
 
 

@@ -53,6 +53,8 @@ def http_error(code: int, headers: dict | None = None):
 
 m = json.loads((ROOT / "install" / "manifest.json").read_text(encoding="utf-8"))
 files = [f for s in m["sets"].values() for f in s["files"]]
+for f in m["optional"]:   # by hand from the Settings page: pinned like the rest, in no set
+    ok(downloads.pin(f["repo"], f["path"]) == f and f not in files, f"{f['repo']}: pinned, not installed")
 
 print("manifest: revisions")
 pinned = [f for f in files if "rev" in f]
@@ -81,7 +83,7 @@ with tempfile.TemporaryDirectory() as d:
                 raise r
             return r
         err = None
-        with mock.patch.object(im.urllib.request, "urlopen", fake), mock.patch.object(im.time, "sleep"), redirect_stdout(io.StringIO()):
+        with mock.patch.object(im.OPENER, "open", fake), mock.patch.object(im.time, "sleep"), redirect_stdout(io.StringIO()):
             try:
                 im.download(fd, dest, None, lambda n: None)
             except OSError as e:
@@ -133,7 +135,7 @@ with tempfile.TemporaryDirectory() as d:
         return Resp(206, {"Content-Range": "bytes 10-1005/1006"}, b"z" * 996)
     folder.mkdir()
     (folder / "m.gguf.part").write_bytes(b"y" * 10)
-    with mock.patch.object(downloads.urllib.request, "urlopen", fake_open):
+    with mock.patch.object(downloads, "urlopen", fake_open):
         dl.run()
     ok(dl.status == "failed" and "изменил" in (dl.error or "") or "changed" in (dl.error or ""), "failed with the «changed» text")
     ok(not (folder / "m.gguf.part").exists(), ".part removed")
@@ -146,7 +148,7 @@ with tempfile.TemporaryDirectory() as d:
 
     def raise416(req, timeout=0):
         raise http_error(416)
-    with mock.patch.object(downloads.urllib.request, "urlopen", raise416):
+    with mock.patch.object(downloads, "urlopen", raise416):
         dl2.run()
     ok(dl2.status == "failed" and not (folder / "m.gguf.part").exists(), "416: failed, .part removed")
 

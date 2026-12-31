@@ -2,21 +2,22 @@
 // «Сделать ролик» (app/autopilot.py) as one bar for every way, a song's clip or a story from text: the seven steps
 // Слова → Сценарий → Герой → Места → Кадры → Съёмка → Монтаж (lib/home.ts maps the server's stages on them), the
 // share of the whole done (the stages' estimates, the frames and the scenes counted where they are), the time left,
-// «Остановить» and «Открыть и поправить». A stop of «Спрашивать меня» shows under it (AutoAsk.vue). Not running:
-// where it failed or was stopped (project.autopilot) and «Продолжить» from there. On the home (the job before its
+// «Остановить» and «Открыть и поправить». Not running: where it failed or was stopped (project.autopilot) and
+// «Продолжить» from there; where it waits for the user - the way to it. On the home (the job before its
 // project exists, and `compact` on a gallery card), on the board and on the video screen.
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Icon from './Icon.vue'
-import AutoAsk from './AutoAsk.vue'
 import RouteSteps, { type RouteItem } from './RouteSteps.vue'
 import WriterThinking from './WriterThinking.vue'
 import { post } from '../lib/api'
-import { S, banner, live, pollJobs } from '../lib/store'
+import { S, banner, live, pollJobs, queueText } from '../lib/store'
 import { P, liveAuto } from '../lib/project'
 import { type AutoState, type BeatProgress, type Step, BEAT_ICON, BEAT_STEPS, STEP_ICON, beatCount, isBeatState, stageIdsOf, stepOf, stepSecs, stepsDone, stepsRun } from '../lib/home'
 import { mins } from '../lib/format'
+import { resumeAuto } from '../lib/resume'
+import { flowOfStage } from '../lib/flow'
 import type { Job } from '../lib/types'
 
 const props = defineProps<{ jobId?: string; pid?: string; state?: AutoState | null; compact?: boolean }>()
@@ -29,7 +30,6 @@ const j = computed<Job | undefined>(() => (props.jobId ? S.jobs.find((x) => x.id
 const running = computed(() => !!j.value && live(j.value))
 const auto = computed(() => (j.value as any)?.progress?.auto as { stages: { id: string; est: number; done: boolean }[]; stage: string | null; t?: number; what?: string } | undefined)
 const stages = computed(() => auto.value?.stages || [])
-const ask = computed(() => (running.value ? ((j.value as any)?.progress?.ask || null) : null) as Record<string, any> | null)
 const project = computed(() => props.pid || (j.value?.params?.project as string | undefined) || '')
 
 // «Бит-клип»: its own seven steps (lib/home.ts BEAT_STEPS), the server's stages one to one; the counters from progress.beat
@@ -112,16 +112,20 @@ async function fix() {
   if (!here) { router.push(`/p/${pid}`); return }
   if (running.value && !(await stop(t('home.fixAsk')))) return
   if (route.name !== 'board') router.push(`/p/${pid}`)
-  P.tab = cur.value === 'hero' ? 'cast' : cur.value === 'places' ? 'places' : 'scenes'
+  P.tab = cur.value === 'hero' ? 'cast' : cur.value === 'places' ? 'places' : cur.value === 'frames' ? 'frames' : 'script'
 }
 
 // not running: the project's word on it (a failure, a stop), or the home's job that ended before its project
 // a stage set with no job running and not finished: the studio was restarted mid-way - stopped there too
 const stopped = computed(() => (!running.value && props.state && !props.state.finished && (props.state.error || props.state.stopped || props.state.stage) ? props.state : null))
+// «на каждом шаге»: a step done, the project waits for «Дальше» (the same resume)
+const paused = computed(() => !!stopped.value?.paused && !stopped.value?.error)
 const homeEnd = computed(() => (!running.value && props.jobId && j.value && !j.value.params?.project ? j.value : null))
 const resuming = computed(() => !!project.value && !!liveAuto(project.value))
+const starting = ref(false)
 async function resume() {
-  try { const r = await post(`/api/projects/${project.value}/autopilot`); S.jobs = [...S.jobs, r] } catch (e) { banner((e as Error).message) }
+  starting.value = true
+  try { await resumeAuto(project.value) } finally { starting.value = false }
 }
 const stageName = (s?: string | null) => name((beat.value ? s || 'words' : stepOf(s || 'words') || 'words') as Step)
 </script>
@@ -132,18 +136,19 @@ const stageName = (s?: string | null) => name((beat.value ? s || 'words' : stepO
     <template v-if="running">
       <span class="bar big" role="progressbar" :aria-valuenow="pct || 0" aria-valuemin="0" aria-valuemax="100"><i :style="{ width: `${pct || 0}%` }" /></span>
       <div class="sb-row">
-        <span class="muted">{{ j!.status === 'queued' ? t('home.queued') : ask ? t('home.waiting') : cur ? `${name(cur)}${count ? ' ' + count : ''}` : '' }}</span>
-        <span class="grow" /><span class="muted sb-num"><b v-if="pct != null">{{ pct }}%</b> {{ ask ? '' : left }}</span>
+        <span class="muted">{{ j!.status === 'queued' ? queueText(j!) : cur ? `${name(cur)}${count ? ' ' + count : ''}` : '' }}</span>
+        <span class="grow" /><span class="muted sb-num"><b v-if="pct != null">{{ pct }}%</b> {{ left }}</span>
         <router-link v-if="compact && project" class="link-btn" :to="`/p/${project}`">{{ t('home.open') }}</router-link>
-        <button v-else-if="project && !ask" type="button" class="btn" @click="fix"><Icon name="pen" :size="13" />{{ t('home.openFix') }}</button>
-        <button v-if="compact || !ask" type="button" class="btn sb-stop" @click="stop()"><Icon name="stop" :size="13" />{{ t('home.stop') }}</button>
+        <button v-else-if="project" type="button" class="btn" @click="fix"><Icon name="pen" :size="13" />{{ t('home.openFix') }}</button>
+        <button type="button" class="btn sb-stop" @click="stop()"><Icon name="stop" :size="13" />{{ t('home.stop') }}</button>
       </div>
-      <WriterThinking v-if="!compact && !ask" :job="j" />
-      <AutoAsk v-if="ask && !compact && project" :pid="project" :ask="ask" @stop="stop()" @fix="fix" />
+      <WriterThinking v-if="!compact" :job="j" />
     </template>
-    <div v-else-if="stopped" class="sb-row warn-line">
-      <Icon name="warn" :size="14" /><span class="sb-why">{{ stopped.error ? t('home.failedAt', { stage: stageName(stopped.stage), err: stopped.error }) : t('home.stoppedAt', { stage: stageName(stopped.stage) }) }}</span>
-      <button type="button" class="primary" :disabled="resuming" @click="resume"><Icon name="play" :size="13" />{{ t('home.resume') }}</button>
+    <div v-else-if="stopped" class="sb-row" :class="{ 'warn-line': !paused }">
+      <Icon :name="paused ? 'check' : 'warn'" :size="14" /><span class="sb-why">{{ stopped.error ? t('home.failedAt', { stage: stageName(stopped.stage), err: stopped.error })
+        : paused ? t(stopped.stage === 'storyboard' ? 'flow.v.status.storyboard' : 'flow.pausedAt', { stage: t(`flow.step.${flowOfStage(stopped.stage) || 'script'}`) }) : t('home.stoppedAt', { stage: stageName(stopped.stage) }) }}</span>
+      <router-link v-if="paused" class="primary" :to="`/p/${project}`"><Icon name="forward" :size="13" />{{ t('resume.openWait') }}</router-link>
+      <button v-else type="button" class="primary" :disabled="resuming || starting" @click="resume"><Icon name="play" :size="13" />{{ t('home.resume') }}</button>
     </div>
   </div>
   <div v-else-if="homeEnd && homeEnd.status === 'error'" class="sb sb-row warn-line">

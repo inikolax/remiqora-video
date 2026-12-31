@@ -1,0 +1,64 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 260,
+ "name": "Your style (LoRA)",
+ "about": "A LoRA node into the scene: choose the style in it.",
+ "nodes": [
+  {
+   "id": "lo",
+   "type": "lora",
+   "position": {
+    "x": 0,
+    "y": 320
+   },
+   "data": {
+    "title": "Style",
+    "items": []
+   }
+  },
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Your scene",
+    "text": "Realistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene: a bicycle repair shop; an adult man, about 30, in a work apron.\n\nCamera: medium shot, static camera.\n\nTimeline:\n[0s-3s] He spins a wheel and checks it.\n[3s-5s] He wipes his hands and nods.\n\nAudio: a ticking wheel, tools."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Your scene",
+    "takes": [
+     8061
+    ],
+    "take": 0
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "p1-text-s1-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "lo-lora-s1-lora",
+   "source": "lo",
+   "sourceHandle": "lora",
+   "target": "s1",
+   "targetHandle": "lora"
+  }
+ ]
+}

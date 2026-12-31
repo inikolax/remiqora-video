@@ -67,7 +67,7 @@ TECHNO: dict = dict(
     grade=1.0, vignette=1.0, grain=7.0,
     captions=True, hud=True, sharpen=True,
 )
-# TODO(stage 4): tune the other genres on the owner's clips 55 (DnB, 174 BPM) and 56 (hardstyle, 150 BPM); until then
+# TODO(stage 4): tune the other genres on trial clips (DnB at 174 BPM, hardstyle at 150 BPM); until then
 # they are copies of "techno"
 PRESETS: dict[str, dict] = {
     "techno": TECHNO,
@@ -277,6 +277,13 @@ def band_envelopes(mono: np.ndarray, bands=((30, 180, 0.80), (1800, 8000, 0.75))
 
 
 # ---------------------------------------------------------------- the captions
+# the words that lead into the next one on a caption: articles, pronouns, prepositions, auxiliaries (English and Russian)
+LEADS = {"A", "AN", "THE", "MY", "YOUR", "HIS", "HER", "OUR", "THEIR", "ITS", "TO", "IN", "ON", "AT", "OF", "FOR", "WITH",
+         "BY", "FROM", "INTO", "BE", "IS", "AM", "ARE", "WAS", "WERE", "I", "I'M", "YOU", "WE", "THEY", "AND", "BUT", "OR",
+         "SO", "NO", "NOT", "DON'T", "CAN", "WILL", "JUST", "LET'S", "В", "НА", "И", "А", "НО", "НЕ", "С", "ПО", "ЗА", "ДО",
+         "ИЗ", "К", "О", "ОТ", "У", "Я", "ТЫ", "МЫ", "ВЫ", "МОЙ", "МОЯ", "ТВОЙ", "ТВОЯ"}
+
+
 def caption_groups(words: list[dict], g: Grid) -> list[list]:
     """[start, end, TEXT] in piece time: the sung words of the piece (not the last two beats), short ones joined."""
     ws = []
@@ -287,12 +294,25 @@ def caption_groups(words: list[dict], g: Grid) -> list[list]:
             if txt:
                 ws.append([s - g.t0, float(w["end"]) - g.t0, txt])
     groups: list[list] = []
-    for s, e, w in ws:
-        if groups and (s - groups[-1][1] < 0.10) and len(groups[-1][2]) + len(w) <= 9 and len(w) <= 3:
+    lead = False   # the last group ends with a word that leads into the next one («WATCH THE» + «CITY»)
+    for k, (s, e, w) in enumerate(ws):
+        close = groups and s - groups[-1][1] < (0.25 if lead else 0.10)
+        if close and (lead or (len(w) <= 3 and w not in LEADS)) and len(groups[-1][2]) + len(w) <= (10 if lead else 9):
             groups[-1][1] = e
             groups[-1][2] += " " + w
+        elif lead and close and len(words_ := groups[-1][2].split()) > 1:
+            # too long for the caption: the leading words go with the word they lead into («BE ON» + «MY WAY»)
+            k0 = len(words_)
+            while k0 > 1 and words_[k0 - 1] in LEADS:
+                k0 -= 1
+            groups[-1][2] = " ".join(words_[:k0])
+            groups.append([groups[-1][1], e, " ".join(words_[k0:] + [w])])
         else:
             groups.append([s, e, w])
+        # night trial 2026-12-12: a short word was glued to the word before it - «GOODBYE BE», «RIDE BE ON», «RELAX MY»
+        # on screen; a function word leads into the next word instead when that one follows at once
+        nxt = ws[k + 1] if k + 1 < len(ws) else None
+        lead = w in LEADS and nxt is not None and nxt[0] - e < 0.25
     for i, grp in enumerate(groups):
         nxt = groups[i + 1][0] if i + 1 < len(groups) else grp[1] + 0.4
         grp[1] = max(grp[0] + 0.18, min(nxt, grp[1] + 0.35, grp[0] + 1.2))
@@ -518,25 +538,32 @@ class Shots:
         titles = sorted({s["title"] for s in pl.edl})
         for k, title in enumerate(titles):
             progress("shots", k, len(titles))
+            # counted first, then only the frames the edit shows are decoded into memory: a «Своё видео» clip is minutes long
             cap = cv2.VideoCapture(str(pl.clips[title]))
             fps = cap.get(cv2.CAP_PROP_FPS) or 24
-            frames = []
-            while True:
-                ok, f = cap.read()
-                if not ok:
-                    break
-                frames.append(f)
+            n = 0
+            while cap.grab():
+                n += 1
             cap.release()
-            if not frames:
+            if not n:
                 raise ValueError(f"no frames in {pl.clips[title]}")
-            self.meta[title] = (len(frames), fps)
+            self.meta[title] = (n, fps)
             need = set()
             for i, si in enumerate(seg_of):
                 s = pl.edl[si]
                 if s["title"] == title:
-                    need.add(src_index(src_time(pl, s, i / pl.fps), len(frames), fps, pl.pre.get(title, PRE_DEFAULT)))
-            for idx in need:
-                self.keep[(title, idx)] = frames[idx]
+                    need.add(src_index(src_time(pl, s, i / pl.fps), n, fps, pl.pre.get(title, PRE_DEFAULT)))
+            cap = cv2.VideoCapture(str(pl.clips[title]))
+            for idx in range(max(need, default=-1) + 1):
+                if not cap.grab():
+                    break
+                if idx in need:
+                    ok, f = cap.retrieve()
+                    if ok:
+                        self.keep[(title, idx)] = f
+            cap.release()
+            if any((title, idx) not in self.keep for idx in need):
+                raise ValueError(f"a frame of {pl.clips[title]} can't be read")
         progress("shots", len(titles), len(titles))
 
     def frame(self, title: str, x: float) -> np.ndarray:
@@ -875,7 +902,7 @@ def decode_piece(path: str, start: float, seconds: float) -> np.ndarray:
     r = subprocess.run([FFMPEG, "-v", "error", "-ss", f"{max(0.0, start):.4f}", "-t", f"{seconds + 0.1:.3f}", "-i", str(path),
                         "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"], capture_output=True, creationflags=NO_WINDOW)
     if r.returncode != 0:
-        raise RuntimeError("ffmpeg could not read the song: " + r.stderr.decode(errors="replace")[-300:])
+        raise RuntimeError("ffmpeg не прочитал песню / ffmpeg could not read the song: " + r.stderr.decode("utf-8", "replace")[-300:])
     a = np.frombuffer(r.stdout, np.float32).reshape(-1, 2).T
     a = np.pad(a, ((0, 0), (pre, 0)))
     a = a[:, :n] if a.shape[1] >= n else np.pad(a, ((0, 0), (0, n - a.shape[1])))
@@ -951,7 +978,7 @@ def _to_wav(raw: bytes, af: str, out_wav: Path) -> None:
     r = subprocess.run([FFMPEG, "-hide_banner", "-nostats", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-af", af, "-ar", str(SR),
                         "-c:a", "pcm_s24le", "-y", str(out_wav)], input=raw, capture_output=True, creationflags=NO_WINDOW)
     if r.returncode != 0:
-        raise RuntimeError("ffmpeg loudnorm failed: " + r.stderr.decode(errors="replace")[-300:])
+        raise RuntimeError("ffmpeg не выровнял громкость / ffmpeg loudnorm failed: " + r.stderr.decode("utf-8", "replace")[-300:])
 
 
 def master(a: np.ndarray, lufs: float, out_wav: Path) -> dict:
@@ -1050,8 +1077,8 @@ def render(cfg: dict, progress: Callable = _noop) -> dict:
                 proc.wait()
         if code != 0:
             log.seek(0)
-            msg = log.read().decode(errors="replace")[-400:].strip()
-            raise RuntimeError("ffmpeg could not encode: " + (msg or str(broken or f"exit code {code}")))
+            msg = log.read().decode("utf-8", "replace")[-400:].strip()
+            raise RuntimeError("ffmpeg не собрал видео / ffmpeg could not encode: " + (msg or str(broken or f"exit code {code}")))
         progress("frames", n, n)
         cuts = pl.cuts()
         meta = {"cuts": cuts, "fps": pl.fps, "bpm": round(60 / g.beat, 3), "drop": round(g.drop, 4), "t0": round(g.t0, 4), "dur": round(g.dur, 4),

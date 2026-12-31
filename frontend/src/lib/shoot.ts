@@ -8,6 +8,7 @@ import { P, dirtyScenes, flushSave, outLabel } from './project'
 import { post } from './api'
 import { staleShot } from './board'
 import { mins } from './format'
+import { promise } from './resume'
 import { t } from '../i18n'
 import type { Plan } from './types'
 
@@ -17,6 +18,8 @@ export function useShoot(p: () => Plan) {
   const cur = computed(() => q.value.find((x) => x.id === st.value.quality) || q.value[0])
   const eta = (x: { id: string; per_scene: number }) => (P.est && P.est[x.id] ? P.est[x.id].seconds : x.per_scene * p().scenes.length + 40)
   const est = computed(() => P.est && P.est[cur.value.id])
+  // the same time in words, with the spare for retakes and the hour it is ready by (lib/resume.ts)
+  const promised = (x: { id: string; per_scene: number }) => { const e = P.est && P.est[x.id]; return e && e.to_shoot ? promise(e.seconds, e.spare || 0, !!e.rough) : `≈ ${mins(eta(x))}` }
   const saved = computed(() => (P.proj!.renders || {})[cur.value.id])
   // nothing left to do: the button opens the video
   const done = computed(() => (est.value && est.value.to_shoot === 0 && !est.value.remix && !est.value.refinish && saved.value && saved.value.complete && saved.value.video ? saved.value : null))
@@ -63,7 +66,7 @@ export function useShoot(p: () => Plan) {
   const unlike = computed(() => unlikeOf(p()))
   // only the assembly is left and no text waits for its prompt: no question before it
   const quick = computed(() => !!est.value && est.value.to_shoot === 0 && !dirty.value.length)
-  return { st, q, cur, eta, est, done, mainLabel, mainIcon, note, model, modelWarn, foreign, foreignLora, dirty, noFrame, stale, unlike, quick }
+  return { st, q, cur, eta, promised, est, done, mainLabel, mainIcon, note, model, modelWarn, foreign, foreignLora, dirty, noFrame, stale, unlike, quick }
 }
 // how much of the video is shot - one count for the header's rail and the board's bar: the scenes whose shot the
 // estimate at the video's quality does not ask for again (null while the estimate is not there yet)

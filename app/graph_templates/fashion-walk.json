@@ -1,19 +1,73 @@
 {
  "format": "h3studio-graph-template",
  "version": 1,
- "order": 5,
- "name": "Модный выход",
- "about": "Одно фото → вертикальный модный клип: FLUX.2 Klein одевает того же человека в пять образов, каждый — сцена 4 с; склейка в ролик и, если есть песня, нарезка в бит.",
+ "order": 80,
+ "name": "Показ образов",
+ "about": "Одно фото → вертикальный клип: FLUX.2 Klein одевает того же человека в пять образов, каждый — сцена 4 с; склейка и, если есть песня, нарезка в бит.",
  "nodes": [
   {
-   "id": "note",
-   "type": "note",
+   "id": "g-give",
+   "type": "group",
    "position": {
-    "x": 0,
-    "y": -600
+    "x": -30,
+    "y": -70
    },
    "data": {
-    "text": "Модный выход: из одного фото — вертикальный модный клип в духе переходов «дома → на выходе».\n\n1. Создайте граф в формате 9:16 и загрузите фото в узел «Фото»: анфас, лицо крупно, ровный свет.\n2. Пять «Картинок» FLUX.2 Klein берут фото на «образцы» и рисуют того же человека дома, на ночной улице, в лобби, на подиуме и на обложке. Каждая — первый кадр своей «Сцены» (4 с); фото идёт и во вход «лица», чтобы Ref2VA держал лицо.\n3. «Снять всё»: «Склейка» → «Выход» даёт ролик около 20 с и копию для телефона. Положите песню в «Песня» — «Бит-монтаж» нарежет те же сцены в бит её дропа во второй «Выход»; без песни эта ветка просто ждёт.\n4. Образы меняются в промтах «Картинок». В промтах сцен место и одежду не описывайте — их берёт картинка."
+    "title": "Что даю",
+    "w": 320,
+    "h": 700
+   }
+  },
+  {
+   "id": "g-script",
+   "type": "group",
+   "position": {
+    "x": 330,
+    "y": -70
+   },
+   "data": {
+    "title": "Сценарий",
+    "w": 320,
+    "h": 1660
+   }
+  },
+  {
+   "id": "g-frames",
+   "type": "group",
+   "position": {
+    "x": 690,
+    "y": -70
+   },
+   "data": {
+    "title": "Кадры",
+    "w": 320,
+    "h": 1660
+   }
+  },
+  {
+   "id": "g-shoot",
+   "type": "group",
+   "position": {
+    "x": 1050,
+    "y": -70
+   },
+   "data": {
+    "title": "Съёмка",
+    "w": 320,
+    "h": 1660
+   }
+  },
+  {
+   "id": "g-build",
+   "type": "group",
+   "position": {
+    "x": 1410,
+    "y": 250
+   },
+   "data": {
+    "title": "Сборка",
+    "w": 680,
+    "h": 1020
    }
   },
   {
@@ -21,7 +75,7 @@
    "type": "photo",
    "position": {
     "x": 0,
-    "y": 600
+    "y": 0
    },
    "data": {
     "title": "Фото"
@@ -31,7 +85,7 @@
    "id": "k1",
    "type": "picture",
    "position": {
-    "x": 360,
+    "x": 720,
     "y": 0
    },
    "data": {
@@ -45,7 +99,7 @@
    "id": "k2",
    "type": "picture",
    "position": {
-    "x": 360,
+    "x": 720,
     "y": 320
    },
    "data": {
@@ -59,7 +113,7 @@
    "id": "k3",
    "type": "picture",
    "position": {
-    "x": 360,
+    "x": 720,
     "y": 640
    },
    "data": {
@@ -73,7 +127,7 @@
    "id": "k4",
    "type": "picture",
    "position": {
-    "x": 360,
+    "x": 720,
     "y": 960
    },
    "data": {
@@ -87,7 +141,7 @@
    "id": "k5",
    "type": "picture",
    "position": {
-    "x": 360,
+    "x": 720,
     "y": 1280
    },
    "data": {
@@ -101,7 +155,7 @@
    "id": "p1",
    "type": "prompt",
    "position": {
-    "x": 720,
+    "x": 360,
     "y": 0
    },
    "data": {
@@ -113,7 +167,7 @@
    "id": "p2",
    "type": "prompt",
    "position": {
-    "x": 720,
+    "x": 360,
     "y": 320
    },
    "data": {
@@ -125,7 +179,7 @@
    "id": "p3",
    "type": "prompt",
    "position": {
-    "x": 720,
+    "x": 360,
     "y": 640
    },
    "data": {
@@ -137,7 +191,7 @@
    "id": "p4",
    "type": "prompt",
    "position": {
-    "x": 720,
+    "x": 360,
     "y": 960
    },
    "data": {
@@ -149,7 +203,7 @@
    "id": "p5",
    "type": "prompt",
    "position": {
-    "x": 720,
+    "x": 360,
     "y": 1280
    },
    "data": {
@@ -281,8 +335,8 @@
    "id": "song",
    "type": "song",
    "position": {
-    "x": 1080,
-    "y": 1700
+    "x": 0,
+    "y": 320
    },
    "data": {
     "title": "Песня (по желанию)",
@@ -294,7 +348,7 @@
    "type": "beat_montage",
    "position": {
     "x": 1440,
-    "y": 1100
+    "y": 960
    },
    "data": {
     "title": "Бит-монтаж",
@@ -306,7 +360,7 @@
    "type": "output",
    "position": {
     "x": 1800,
-    "y": 1100
+    "y": 960
    },
    "data": {
     "title": "В бит",
@@ -318,41 +372,250 @@
     "phone": true,
     "cover": true
    }
+  },
+  {
+   "id": "note",
+   "type": "note",
+   "position": {
+    "x": -30,
+    "y": -310
+   },
+   "data": {
+    "text": "Сначала выберите формат 9:16 и загрузите фото в «Фото» (лицо крупно). Песня — по желанию: без неё ветка «В бит» не снимается."
+   }
   }
  ],
  "edges": [
-  {"id": "ph-k1", "source": "ph", "sourceHandle": "image", "target": "k1", "targetHandle": "ref"},
-  {"id": "ph-k2", "source": "ph", "sourceHandle": "image", "target": "k2", "targetHandle": "ref"},
-  {"id": "ph-k3", "source": "ph", "sourceHandle": "image", "target": "k3", "targetHandle": "ref"},
-  {"id": "ph-k4", "source": "ph", "sourceHandle": "image", "target": "k4", "targetHandle": "ref"},
-  {"id": "ph-k5", "source": "ph", "sourceHandle": "image", "target": "k5", "targetHandle": "ref"},
-  {"id": "k1-s1", "source": "k1", "sourceHandle": "image", "target": "s1", "targetHandle": "start"},
-  {"id": "k2-s2", "source": "k2", "sourceHandle": "image", "target": "s2", "targetHandle": "start"},
-  {"id": "k3-s3", "source": "k3", "sourceHandle": "image", "target": "s3", "targetHandle": "start"},
-  {"id": "k4-s4", "source": "k4", "sourceHandle": "image", "target": "s4", "targetHandle": "start"},
-  {"id": "k5-s5", "source": "k5", "sourceHandle": "image", "target": "s5", "targetHandle": "start"},
-  {"id": "p1-s1", "source": "p1", "sourceHandle": "text", "target": "s1", "targetHandle": "prompt"},
-  {"id": "p2-s2", "source": "p2", "sourceHandle": "text", "target": "s2", "targetHandle": "prompt"},
-  {"id": "p3-s3", "source": "p3", "sourceHandle": "text", "target": "s3", "targetHandle": "prompt"},
-  {"id": "p4-s4", "source": "p4", "sourceHandle": "text", "target": "s4", "targetHandle": "prompt"},
-  {"id": "p5-s5", "source": "p5", "sourceHandle": "text", "target": "s5", "targetHandle": "prompt"},
-  {"id": "ph-s1", "source": "ph", "sourceHandle": "image", "target": "s1", "targetHandle": "faces"},
-  {"id": "ph-s2", "source": "ph", "sourceHandle": "image", "target": "s2", "targetHandle": "faces"},
-  {"id": "ph-s3", "source": "ph", "sourceHandle": "image", "target": "s3", "targetHandle": "faces"},
-  {"id": "ph-s4", "source": "ph", "sourceHandle": "image", "target": "s4", "targetHandle": "faces"},
-  {"id": "ph-s5", "source": "ph", "sourceHandle": "image", "target": "s5", "targetHandle": "faces"},
-  {"id": "s1-j", "source": "s1", "sourceHandle": "clip", "target": "j", "targetHandle": "clips"},
-  {"id": "s2-j", "source": "s2", "sourceHandle": "clip", "target": "j", "targetHandle": "clips"},
-  {"id": "s3-j", "source": "s3", "sourceHandle": "clip", "target": "j", "targetHandle": "clips"},
-  {"id": "s4-j", "source": "s4", "sourceHandle": "clip", "target": "j", "targetHandle": "clips"},
-  {"id": "s5-j", "source": "s5", "sourceHandle": "clip", "target": "j", "targetHandle": "clips"},
-  {"id": "j-o1", "source": "j", "sourceHandle": "video", "target": "o1", "targetHandle": "video"},
-  {"id": "s1-bm", "source": "s1", "sourceHandle": "clip", "target": "bm", "targetHandle": "clips"},
-  {"id": "s2-bm", "source": "s2", "sourceHandle": "clip", "target": "bm", "targetHandle": "clips"},
-  {"id": "s3-bm", "source": "s3", "sourceHandle": "clip", "target": "bm", "targetHandle": "clips"},
-  {"id": "s4-bm", "source": "s4", "sourceHandle": "clip", "target": "bm", "targetHandle": "clips"},
-  {"id": "s5-bm", "source": "s5", "sourceHandle": "clip", "target": "bm", "targetHandle": "clips"},
-  {"id": "song-bm", "source": "song", "sourceHandle": "song", "target": "bm", "targetHandle": "track"},
-  {"id": "bm-o2", "source": "bm", "sourceHandle": "video", "target": "o2", "targetHandle": "video"}
+  {
+   "id": "ph-k1",
+   "source": "ph",
+   "sourceHandle": "image",
+   "target": "k1",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "ph-k2",
+   "source": "ph",
+   "sourceHandle": "image",
+   "target": "k2",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "ph-k3",
+   "source": "ph",
+   "sourceHandle": "image",
+   "target": "k3",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "ph-k4",
+   "source": "ph",
+   "sourceHandle": "image",
+   "target": "k4",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "ph-k5",
+   "source": "ph",
+   "sourceHandle": "image",
+   "target": "k5",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "k1-s1",
+   "source": "k1",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "start"
+  },
+  {
+   "id": "k2-s2",
+   "source": "k2",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "start"
+  },
+  {
+   "id": "k3-s3",
+   "source": "k3",
+   "sourceHandle": "image",
+   "target": "s3",
+   "targetHandle": "start"
+  },
+  {
+   "id": "k4-s4",
+   "source": "k4",
+   "sourceHandle": "image",
+   "target": "s4",
+   "targetHandle": "start"
+  },
+  {
+   "id": "k5-s5",
+   "source": "k5",
+   "sourceHandle": "image",
+   "target": "s5",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p1-s1",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "p2-s2",
+   "source": "p2",
+   "sourceHandle": "text",
+   "target": "s2",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "p3-s3",
+   "source": "p3",
+   "sourceHandle": "text",
+   "target": "s3",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "p4-s4",
+   "source": "p4",
+   "sourceHandle": "text",
+   "target": "s4",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "p5-s5",
+   "source": "p5",
+   "sourceHandle": "text",
+   "target": "s5",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "ph-s1",
+   "source": "ph",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "ph-s2",
+   "source": "ph",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "ph-s3",
+   "source": "ph",
+   "sourceHandle": "image",
+   "target": "s3",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "ph-s4",
+   "source": "ph",
+   "sourceHandle": "image",
+   "target": "s4",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "ph-s5",
+   "source": "ph",
+   "sourceHandle": "image",
+   "target": "s5",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "s1-j",
+   "source": "s1",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "s2-j",
+   "source": "s2",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "s3-j",
+   "source": "s3",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "s4-j",
+   "source": "s4",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "s5-j",
+   "source": "s5",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "j-o1",
+   "source": "j",
+   "sourceHandle": "video",
+   "target": "o1",
+   "targetHandle": "video"
+  },
+  {
+   "id": "s1-bm",
+   "source": "s1",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "s2-bm",
+   "source": "s2",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "s3-bm",
+   "source": "s3",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "s4-bm",
+   "source": "s4",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "s5-bm",
+   "source": "s5",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "song-bm",
+   "source": "song",
+   "sourceHandle": "song",
+   "target": "bm",
+   "targetHandle": "track"
+  },
+  {
+   "id": "bm-o2",
+   "source": "bm",
+   "sourceHandle": "video",
+   "target": "o2",
+   "targetHandle": "video"
+  }
  ]
 }

@@ -8,39 +8,47 @@ import { api, post } from './api'
 import { S, banner } from './store'
 import { t as tr } from '../i18n'
 import nodesText from '../locales/nodes'
+import { picKind, planAttach, portsFit, type Attach, type AttachPlan } from './tplAttach'
 
 export interface PortSpec { type: string; multi: boolean }
 export interface TypeSpec { title: string; who: string; in: Record<string, PortSpec>; out: Record<string, string> }
 export interface NodeState { state: string; key: string | null; file: string | null; png: string | null; error: string | null
   refs: boolean; seconds: number; takes: { seed: number; key: string; cached: boolean }[]; start_of: string | null
-  text?: string; warn?: string; alpha?: string; frame_look?: string; actor?: { name: string; look_ru: string; look_en: string; image?: string | null; v?: number }   // a hero from the library: its name and look (app/graph.state); a scene whose look is drawn by every frame and has no «старт»: the look (app/graph.frame_look_of)
+  text?: string; warn?: string; alpha?: string; frame_look?: string; actor?: { name: string; look_ru: string; look_en: string; image?: string | null; v?: number; pic?: string; pic_auto?: boolean }; outfit_auto?: boolean; item?: { id: string; name: string; kind: string; kind_ru: string; desc_ru: string; desc_en: string; image: string | null }   // a hero from the library: its name and look (app/graph.state); a scene whose look is drawn by every frame and has no «старт»: the look (app/graph.frame_look_of)
   lips?: { voiced: number | null; silent: number | null; ratio?: number; mute: boolean }   // a scene drawn under a given sound: the lips' motion in voiced / silent frames
+  cam_frame?: { file: string | null; drawn: boolean; model: string }   // a scene: its first frame drawn by its camera settings (app/graph.cam_frame_of)
   model?: string; ref_mode?: string; voice?: { sim: number | null; verdict: 'alike' | 'partly' | 'unlike' | null }
   checks?: { code: string; name: string; at: number; length: number; severe: boolean }[]   // a scene: its prompt with the spoken lines woven in; the face-drift warning
+  checked?: Record<string, any>; judged?: 'face' | 'portrait'; variants?: number   // a scene: its checks' run (app/shotcheck.record); a picture: its variants (app/graph._draw_variants)
   note?: { frames: number; faces: number; runs: number; anchors: number; fixed: number; seconds: Record<string, number> }   // «Лица»: what it found (app/facefix.py)
   piece?: [number, number] }   // «Песня»: the piece of the song the clip takes (song time)
 export interface GraphState { quality: string; width: number; height: number; auto_size: [number, number]; own_size: boolean
   rev: number; nodes: Record<string, NodeState>
-  to_shoot: number; pictures: number; per_scene: number; seconds: number }
+  to_shoot: number; pictures: number; per_scene: number; seconds: number; make?: MakeState }
+// «Сделать ролик» (app/graph_make.status): the step the next press starts with, the stops, where the last press ended
+export interface MakeState { next: 'script' | 'frames' | 'shoot' | 'done' | 'none' | 'ask'; stops: { script: boolean; frames: boolean }
+  stopped: 'script' | 'frames' | 'hand' | 'cancel' | 'error' | null; ask: { id: string; title: string; why: 'stale' | 'newer' | 'apart' }[]
+  seconds: number | null; write: number; expand: number; frames: number }
 
 interface GEState {
   id: string
   proj: Record<string, any> | null
   types: Record<string, TypeSpec>
-  picture: string                      // krea2-ui's model, or why a picture can't be made
+  drawers: Record<string, string | null>   // every picture model -> why it can't draw now, or null (app/picture.drawers)
   nodes: Node[]
   edges: Edge[]
   rev: number
   state: GraphState | null
   sel: string | null
   saving: boolean
+  sending: boolean                     // a job of this graph is on its way to the server: a second press waits
   lines: Lines                         // the links' look, kept in the graph's document ('' - never chosen: smooth)
 }
 // how the links are drawn: «плавные» (Vue Flow's bezier), «ступеньки» (right angles, rounded), «прямые» (straight)
 export type Lines = '' | 'smooth' | 'step' | 'straight'
 export const LINES = ['smooth', 'step', 'straight'] as const
 // typed by hand: Vue's unwrapping of Vue Flow's node type is too deep for TypeScript
-export const GE = reactive({ id: '', proj: null, types: {}, picture: '', nodes: [], edges: [], rev: 0, state: null, sel: null, saving: false, lines: '' }) as unknown as GEState
+export const GE = reactive({ id: '', proj: null, types: {}, drawers: {}, nodes: [], edges: [], rev: 0, state: null, sel: null, saving: false, sending: false, lines: '' }) as unknown as GEState
 
 // the colour of a node's header: who does the work (the status strip's colours)
 export const WHO_COLOR: Record<string, string> = { h3: 'var(--accent)', writer: 'var(--ok)', ffmpeg: '#378ADD', user: 'var(--faint)', krea: '#f59e0b', v2v: '#14b8a6', facefix: '#2dd4bf', none: 'var(--rule-3)' }
@@ -52,42 +60,71 @@ export function labels<K extends string>(area: string, keys: readonly K[]): Reco
   return o
 }
 export const WHO_NAME: Record<string, string> = labels('nodes.who', ['h3', 'writer', 'ffmpeg', 'user', 'krea', 'v2v', 'facefix'])
-export const PORT_COLOR: Record<string, string> = { text: 'var(--soft)', look: 'var(--ok)', image: '#e879f9', clip: '#378ADD', video: '#378ADD', audio: '#eab308', lora: 'var(--accent-hi)', song: '#f97316' }
+// one colour per data type: the port's dot, its icon, its links, the legend (styles/graph.css .ge-<type> the same).
+// All of them 4.5:1 or more on the card (--panel) and the board (--bg)
+export const PORT_COLOR: Record<string, string> = { text: '#a5b4fc', look: '#4ade80', image: '#f472b6', clip: '#38bdf8', video: '#60a5fa', audio: '#facc15', lora: '#c084fc', song: '#fb923c' }
 export const PORT_NAME: Record<string, string> = labels('nodes.portType', ['text', 'look', 'image', 'clip', 'video', 'audio', 'lora', 'song'])
 // a node's icon: one look each (lib/nodeHelp.ts says what each is for)
-export const ICON: Record<string, string> = { idea: 'bulb', hero: 'user', writer: 'quill', prompt: 'text', photo: 'image', picture: 'brush', scene: 'clapper', v2v: 'film', facefix: 'face',
+export const ICON: Record<string, string> = { idea: 'bulb', hero: 'user', item: 'layers', writer: 'quill', prompt: 'text', photo: 'image', footage: 'camera', picture: 'brush', scene: 'clapper', v2v: 'film', facefix: 'face',
   frame: 'crop', sound: 'volume', lora: 'sliders', join: 'merge', montage: 'cut', beat_montage: 'cut', track: 'music', music: 'mix', output: 'export', note: 'note', group: 'box', song: 'music', clip_writer: 'pen', pool_writer: 'spark', series: 'layers', screenplay: 'quill' }
 // a node's ports in their rows (EditNode draws them so: an input on the left, an output on the right, row k at
-// PORT_Y(k) from the node's top - the handle's middle). A «Картинка» by Krea 2 has no «образцы» port (FLUX.2 Klein has it)
-export const PORT_Y = (k: number) => 50 + k * 24
+// PORT_Y(k) from the node's top - the handle's middle: the header (41 px with its rule), 6 px, rows of 22 px; the same
+// in «Превью» and «Компактно»). A «Картинка» by Krea 2 has no «образцы» port (FLUX.2 Klein has it)
+export const PORT_HEAD = 41, PORT_PAD = 6, PORT_ROW = 22
+export const PORT_Y = (k: number) => PORT_HEAD + PORT_PAD + k * PORT_ROW + PORT_ROW / 2
 export function portsOf(t: string, data: Record<string, any>) {
   const spec = GE.types[t]
-  return { ins: Object.entries(spec?.in || {}).filter(([p]) => !(p === 'ref' && t === 'picture' && data.model !== 'flux2')), outs: Object.entries(spec?.out || {}) }
+  return { ins: Object.entries(spec?.in || {}).filter(([p]) => !(p === 'ref' && t === 'picture' && picKind(data) !== 'flux2')), outs: Object.entries(spec?.out || {}) }
+}
+// folded inputs: a node shows its linked inputs and the ones it needs (REQUIRED_IN), the rest fold into one row
+// «+ ещё N входов» that opens them (PORTS_OPEN, per node, not saved); while a link is dragged the inputs it may drop on
+// show too (`reveal`). A node folds only when two or more inputs would go - one folded input saves no room
+export const REQUIRED_IN: Record<string, string[]> = {
+  scene: ['prompt'], v2v: ['clip'], facefix: ['clip'], frame: ['clip'], sound: ['clip'], join: ['clips'], montage: ['clips'],
+  beat_montage: ['clips', 'track'], music: ['video', 'audio'], output: ['video'], writer: ['idea'], screenplay: ['idea'],
+  clip_writer: ['song'], pool_writer: ['song'],
+}
+export const PORTS_OPEN = reactive(new Set<string>())
+export interface PortRows { ins: [string, PortSpec][]; outs: [string, string][]; hidden: number; foldable: boolean; open: boolean }
+export function portRows(id: string, t: string, data: Record<string, any>, reveal?: (port: string) => boolean): PortRows {
+  const { ins, outs } = portsOf(t, data)
+  const linked = new Set(GE.edges.filter((e) => e.target === id).map((e) => e.targetHandle || ''))
+  const need = REQUIRED_IN[t] || []
+  const keep = (p: string) => linked.has(p) || need.includes(p)
+  const foldable = ins.filter(([p]) => !keep(p)).length >= 2, open = foldable && PORTS_OPEN.has(id)
+  if (!foldable || open) return { ins, outs, hidden: 0, foldable, open }
+  const shown = ins.filter(([p]) => keep(p) || !!reveal?.(p))
+  return { ins: shown, outs, hidden: ins.length - shown.length, foldable, open }
+}
+// the row of an input / output as drawn (the «ещё» row comes after the inputs, so it moves no port above it)
+export function portRow(id: string, t: string, data: Record<string, any>, handle: string, side: 'source' | 'target') {
+  const r = portRows(id, t, data)
+  return Math.max(0, (side === 'source' ? r.outs : r.ins).findIndex(([p]) => p === handle))
 }
 export const PORT_LABEL: Record<string, string> = labels('nodes.port', ['text', 'look', 'image', 'idea', 'cast', 'prompt', 'start', 'end', 'faces', 'lora',
-  'frame', 'clip', 'clips', 'video', 'audio', 'voice', 'sound', 'ref', 'song', 'track', 'title', 'series'])
+  'frame', 'clip', 'clips', 'video', 'audio', 'voice', 'sound', 'ref', 'song', 'track', 'title', 'series', 'photo', 'face'])
 // a node type's title in the interface's language (the server's /api/graph/types title - Russian - for a type the page
 // doesn't know); ruTitle - always the Russian one: the help finds a node's card by it (HelpQ term)
 export const typeTitle = (type: string): string => (type in nodesText.ru.title ? tr(`nodes.title.${type}`) : GE.types[type]?.title || type)
 export const ruTitle = (type: string): string => (nodesText.ru.title as Record<string, string>)[type] || GE.types[type]?.title || type
-export const MAKES = ['picture', 'scene', 'v2v', 'facefix', 'sound', 'frame', 'join', 'montage', 'beat_montage', 'music', 'output']
+export const MAKES = ['footage', 'picture', 'scene', 'v2v', 'facefix', 'sound', 'frame', 'join', 'montage', 'beat_montage', 'music', 'output']
 // the add menu, in the order of the work: a group's key (its name: t('graph.addGroup.<key>')) and its types
 export const ADD_MENU: [string, string[]][] = [
   ['writer', ['idea', 'hero', 'writer', 'series', 'screenplay', 'song', 'clip_writer', 'pool_writer']],
-  ['scenes', ['prompt', 'photo', 'picture', 'scene', 'v2v', 'facefix', 'frame', 'sound', 'lora']],
+  ['scenes', ['prompt', 'photo', 'footage', 'item', 'picture', 'scene', 'v2v', 'facefix', 'frame', 'sound', 'lora']],
   ['video', ['join', 'montage', 'beat_montage', 'track', 'music', 'output']],
   ['canvas', ['note', 'group']],
 ]
 // the usual next / previous steps of a node type, curated in the work's order: the add menu's «after it» / «before it» rows
 export const ADD_NEXT: Record<string, string[]> = {
   scene: ['frame', 'scene', 'join', 'facefix', 'v2v'], song: ['clip_writer', 'pool_writer', 'beat_montage', 'montage'], idea: ['writer', 'screenplay', 'clip_writer', 'picture'], series: ['screenplay'],
-  prompt: ['scene', 'picture'], hero: ['writer', 'screenplay', 'scene', 'picture'], photo: ['scene', 'picture', 'v2v'], picture: ['scene'], frame: ['scene', 'picture'],
+  prompt: ['scene', 'picture'], hero: ['writer', 'screenplay', 'scene', 'picture'], photo: ['scene', 'picture', 'v2v'], footage: ['v2v', 'join', 'beat_montage', 'montage', 'facefix'], item: ['picture', 'scene'], picture: ['scene'], frame: ['scene', 'picture'],
   sound: ['scene', 'montage'], lora: ['scene', 'v2v'], v2v: ['join', 'frame', 'facefix'], facefix: ['join', 'frame'], join: ['music', 'output'],
   montage: ['output', 'music'], beat_montage: ['output'], track: ['music', 'montage'], music: ['output'],
 }
 export const ADD_PREV: Record<string, string[]> = {
-  scene: ['prompt', 'photo', 'picture', 'lora', 'sound'], picture: ['prompt', 'photo'], v2v: ['scene', 'prompt', 'lora'], facefix: ['scene'], frame: ['scene'],
-  sound: ['scene'], join: ['scene', 'v2v', 'facefix'], montage: ['scene', 'track'], beat_montage: ['song'], music: ['join', 'track'],
+  scene: ['prompt', 'photo', 'picture', 'lora', 'sound'], picture: ['prompt', 'photo', 'item'], v2v: ['scene', 'footage', 'prompt', 'lora'], facefix: ['scene', 'footage'], frame: ['scene', 'footage'],
+  sound: ['scene', 'footage'], join: ['scene', 'v2v', 'facefix', 'footage'], montage: ['scene', 'footage', 'track'], beat_montage: ['song', 'footage'], music: ['join', 'track'],
   output: ['join', 'montage', 'music', 'beat_montage'], writer: ['idea', 'hero'], screenplay: ['idea', 'hero', 'series'], clip_writer: ['song', 'idea', 'hero'], pool_writer: ['song', 'idea', 'hero'],
 }
 // the port types a node type takes / gives (unique)
@@ -130,8 +167,8 @@ export function graphPics(): { src: string; label: string }[] {
   const nodes = [...GE.nodes].sort((a, b) => a.position.x - b.position.x || a.position.y - b.position.y)
   for (const n of nodes) {
     const t = tOf(n), d = n.data as any, s = GE.state?.nodes[n.id] as any
-    const f = t === 'photo' ? d.file : t === 'hero' ? d.photo : s?.state !== 'ready' ? null
-      : t === 'picture' || t === 'frame' ? s.file : ['scene', 'v2v', 'facefix'].includes(t) ? s.png : null
+    const f = t === 'photo' ? d.file : t === 'hero' ? d.photo : t === 'item' ? s?.item?.image : s?.state !== 'ready' ? null
+      : t === 'picture' || t === 'frame' ? s.file : ['footage', 'scene', 'v2v', 'facefix'].includes(t) ? s.png : null
     const src = fileUrl(f)
     if (src && !out.some((x) => x.src === src)) out.push({ src, label: d.title || typeTitle(t) })
   }
@@ -146,7 +183,7 @@ function toFlow(doc: { nodes: any[]; edges: any[]; rev: number; view?: any }) {
   GE.nodes = doc.nodes.map((n) => ({ id: n.id, type: n.type === 'group' ? 'ggroup' : 'gnode', position: n.position, data: { ...n.data, t: n.type },
     zIndex: n.type === 'group' ? -1 : undefined, draggable: true }))
   // a Krea 2 «Картинка» has no «образцы» (an older graph may still link a picture there: the server never read it)
-  const krea = new Set(doc.nodes.filter((n) => n.type === 'picture' && n.data?.model !== 'flux2').map((n) => n.id))
+  const krea = new Set(doc.nodes.filter((n) => n.type === 'picture' && picKind(n.data) !== 'flux2').map((n) => n.id))
   GE.edges = doc.edges.filter((e) => !(e.targetHandle === 'ref' && krea.has(e.target))).map(edgeFlow)
   GE.rev = doc.rev
   GE.lines = (LINES as readonly string[]).includes(doc.view?.lines) ? doc.view.lines : ''
@@ -168,22 +205,31 @@ function toDoc() {
   }
 }
 
-export async function openGraph(id: string) {
+let openSeq = 0
+// false: a later open took the page meanwhile, this answer is not for it
+export async function openGraph(id: string): Promise<boolean> {
+  const seq = ++openSeq
   forgetSteps()
   GE.id = id
   GE.sel = null
   const [proj, types, doc] = await Promise.all([api(`/api/projects/${id}`), api('/api/graph/types'), api(`/api/projects/${id}/nodes`)])
+  if (seq !== openSeq) return false
   GE.proj = proj
   GE.types = types.types
-  GE.picture = types.picture
+  GE.drawers = types.drawers || {}
   toFlow(doc)
   await loadState()
+  return true
 }
 export async function loadState() {
-  try { GE.state = await api(`/api/projects/${GE.id}/nodes/state`) } catch (e) { banner(tr('graph.stateFailed', { e: (e as Error).message })) }
+  const gid = GE.id
+  try { const st = await api(`/api/projects/${gid}/nodes/state`); if (GE.id === gid) GE.state = st } catch (e) { banner(tr('graph.stateFailed', { e: (e as Error).message })) }
 }
 export async function reloadDoc() {
-  toFlow(await api(`/api/projects/${GE.id}/nodes`))
+  const gid = GE.id
+  const doc = await api(`/api/projects/${gid}/nodes`)
+  if (GE.id !== gid) return   // the page moved to another graph meanwhile
+  toFlow(doc)
   await loadState()
 }
 
@@ -198,9 +244,17 @@ export function touch(delay = 500) {
   clearTimeout(timer)
   timer = setTimeout(flush, delay)
 }
-export async function flush() {
+// saves go one at a time: a PUT started while another is in flight would carry the old rev (a 409 that throws the edit away)
+let chain: Promise<unknown> = Promise.resolve()
+export function flush(): Promise<void> {
   clearTimeout(timer)
+  const r = chain.then(doFlush, doFlush)
+  chain = r.catch(() => {})
+  return r
+}
+async function doFlush() {
   if (!pending || !GE.id) return
+  const gid = GE.id
   pending = false
   GE.saving = true
   const now = body()
@@ -211,11 +265,11 @@ export async function flush() {
   }
   saved = now
   try {
-    const r = await api(`/api/projects/${GE.id}/nodes`, { method: 'PUT', body: toDoc() })
-    GE.rev = r.rev
-    await loadState()
+    const r = await api(`/api/projects/${gid}/nodes`, { method: 'PUT', body: toDoc() })
+    if (GE.id === gid) { GE.rev = r.rev; await loadState() }   // the answer of another project's save is not this graph's rev
   } catch (e) {
     const err = e as Error & { status?: number; detail?: any }
+    if (GE.id !== gid) return
     if (err.status === 409 && err.detail?.graph) {   // a job wrote a result meanwhile: the server's graph wins
       toFlow(err.detail.graph)
       banner(tr('graph.conflict'))
@@ -293,11 +347,18 @@ function ownerOf(data: any, ids: Record<string, string>) {
   if (typeof data.from === 'string' && ids[data.from]) data.from = ids[data.from]
   else if (data.from) { data.detached = true; delete data.shot; delete data.made }   // keeps `from`: the look logic reads it
 }
-// a copied «Монтаж»: its clips point at the copied scenes (and get ids of their own)
+// a copied «Монтаж»: its clips, overlays and scene colours point at the copied scenes (the clips get ids of their own)
 function remapMontage(data: any, ids: Record<string, string>) {
   if (!data.edit) return
-  data.edit = { ...data.edit, clips: (data.edit.clips || []).map((c: any) => ({ ...c, scene: ids[c.scene] || c.scene, id: uid() })),
-    off: (data.edit.off || []).map((x: string) => ids[x] || x) }
+  const e = data.edit
+  data.edit = { ...e, clips: (e.clips || []).map((c: any) => ({ ...c, scene: ids[c.scene] || c.scene, id: uid() })),
+    off: (e.off || []).map((x: string) => ids[x] || x),
+    ...(e.overlays ? { overlays: e.overlays.map((o: any) => ({ ...o, scene: ids[o.scene] || o.scene })) } : {}),
+    ...(e.scene_colors ? { scene_colors: Object.fromEntries(Object.entries(e.scene_colors).map(([k, v]) => [ids[k] || k, v])) } : {}) }
+}
+// a first frame / an item kept for a writer (app/graph_io.from_home): it follows the writer when both are copied
+function remapFor(data: any, ids: Record<string, string>) {
+  for (const k of ['start_for', 'items_for']) if (typeof data[k] === 'string' && ids[data[k]]) data[k] = ids[data[k]]
 }
 export function copy(ids: string[]) {
   const set = new Set(ids)
@@ -315,8 +376,9 @@ export function paste(): string[] {
   const ids: Record<string, string> = Object.fromEntries(clip.nodes.map((n) => [n.id, uid()]))
   const nodes: Node[] = clip.nodes.map((n) => {
     const data = JSON.parse(JSON.stringify(n.data))
-    if (data.t === 'join') data.order = (data.order || []).map((x: string) => ids[x] || x)
+    if (Array.isArray(data.order)) data.order = data.order.map((x: string) => ids[x] || x)   // a join's, a montage's, a beat montage's
     if (data.t === 'montage') remapMontage(data, ids)
+    remapFor(data, ids)
     ownerOf(data, ids)
     return { id: ids[n.id], type: data.t === 'group' ? 'ggroup' : 'gnode', position: { x: n.position.x + 60 * pastes, y: n.position.y + 60 * pastes }, data,
       zIndex: data.t === 'group' ? -1 : undefined }
@@ -331,9 +393,9 @@ export function paste(): string[] {
 export function addNode(t: string, x: number, y: number, data: Record<string, any> = {}) {
   const base: Record<string, any> = {
     scene: { takes: [rseed()], take: 0 }, output: { output: { size: '1080p', hdr: false, fps48: false } },
-    picture: { seed: rseed() }, writer: { seconds: 15, mode: 'auto', mood: 'cinematic live-action film', music: '', ref_photo: false },
+    picture: { seed: rseed(), ...(S.cfg?.defaults?.picture_model === 'flux2' ? { model: 'flux2' } : {}) }, writer: { seconds: S.cfg?.defaults?.seconds || 15, mode: 'auto', mood: 'cinematic live-action film', music: '', ref_photo: false },
     lora: { items: [] }, join: { order: [] }, group: { title: tr('nodes.title.group'), w: 720, h: 420 }, note: { text: '' },
-    frame: { at: 'last' }, sound: { voice: true }, song: { length: 'whole' }, v2v: { strength: 1, guide: 1, seed: rseed() }, facefix: { mode: 'far', strength: 1, seed: rseed() }, music: { volume: 0.9, scene_volume: 0.3, offset: 0, fade_in: 0.5, fade_out: 2 },
+    frame: { at: 'last' }, footage: { start: 0, seconds: null }, sound: { voice: true }, song: { length: 'whole' }, v2v: { strength: 1, guide: 1, seed: rseed() }, facefix: { mode: 'far', strength: 1, seed: rseed() }, music: { volume: 0.9, scene_volume: 0.3, offset: 0, fade_in: 0.5, fade_out: 2 },
   }
   // a free spot: down from where it was asked for, past the nodes it would lie on (a group's frame doesn't count)
   if (t !== 'group') {
@@ -351,11 +413,23 @@ export function addNode(t: string, x: number, y: number, data: Record<string, an
 export function canLink(c: { source: string; sourceHandle?: string | null; target: string; targetHandle?: string | null }) {
   const s = nodeOf(c.source), t = nodeOf(c.target)
   if (!s || !t || s === t || !c.sourceHandle || !c.targetHandle) return false
-  const out = GE.types[tOf(s)]?.out[c.sourceHandle], inp = GE.types[tOf(t)]?.in[c.targetHandle]
-  if (tOf(t) === 'picture' && c.targetHandle === 'ref' && (t.data as any).model !== 'flux2') return false   // Krea 2 reads no pictures
-  return !!out && !!inp && out === inp.type
+  return portsFit(GE.types, tOf(s), c.sourceHandle, tOf(t), c.targetHandle, t.data as any) && !wouldLoop(c.source, c.target, c.targetHandle)   // Krea 2 reads no pictures
+}
+// a hero's «фото» fed by a picture made of that same hero would be a loop (picture <- hero <- picture)
+export function wouldLoop(source: string, target: string, handle?: string | null): boolean {
+  const t = nodeOf(target)
+  if (!t || tOf(t) !== 'hero' || handle !== 'photo') return false
+  const seen = new Set<string>(), todo = [source]
+  while (todo.length) {
+    const x = todo.pop()!
+    if (seen.has(x)) continue
+    seen.add(x)
+    for (const e of GE.edges) if (e.target === x) todo.push(e.source)
+  }
+  return seen.has(target)
 }
 export function link(c: { source: string; sourceHandle?: string | null; target: string; targetHandle?: string | null }) {
+  if (wouldLoop(c.source, c.target, c.targetHandle)) { banner(tr('nodes.loopPhoto')); return }
   if (!canLink(c)) return
   const t = nodeOf(c.target)!, inp = GE.types[tOf(t)].in[c.targetHandle!]
   let edges = GE.edges
@@ -415,8 +489,9 @@ export function duplicateBranch(id: string) {
   const ids: Record<string, string> = Object.fromEntries(nodes.map((n) => [n.id, uid()]))
   const copies = nodes.map((n) => {
     const data = JSON.parse(JSON.stringify(n.data))
-    if (data.t === 'join') data.order = (data.order || []).map((x: string) => ids[x] || x)
+    if (Array.isArray(data.order)) data.order = data.order.map((x: string) => ids[x] || x)   // a join's, a montage's, a beat montage's
     if (data.t === 'montage') remapMontage(data, ids)
+    remapFor(data, ids)
     ownerOf(data, ids)
     if (data.title && n.id === id) data.title = `${data.title} · ${tr('nodes.copy')}`
     return { ...n, id: ids[n.id], position: { x: n.position.x, y: n.position.y + dy }, data, selected: false }
@@ -428,36 +503,74 @@ export function duplicateBranch(id: string) {
   touch(150)
 }
 
-// a template's nodes at a place (new ids)
-export function insert(t: { nodes: any[]; edges: any[] }, x: number, y: number) {
-  const ids: Record<string, string> = Object.fromEntries(t.nodes.map((n) => [n.id, uid()]))
-  const minX = Math.min(...t.nodes.map((n) => n.position.x)), minY = Math.min(...t.nodes.map((n) => n.position.y))
-  const nodes: Node[] = t.nodes.map((n) => {
+// a template's nodes as canvas nodes, shifted by (dx, dy), under the new ids `ids` (which may also name nodes that
+// are already on the canvas: a piece's stand-in is the selected node)
+function templateNodes(list: any[], ids: Record<string, string>, dx: number, dy: number): Node[] {
+  return list.map((n) => {
     const data = JSON.parse(JSON.stringify(n.data || {}))
-    if (n.type === 'join') data.order = (data.order || []).map((s: string) => ids[s] || s)
+    if (Array.isArray(data.order)) data.order = data.order.map((s: string) => ids[s] || s)
     if (n.type === 'montage') remapMontage(data, ids)
+    remapFor(data, ids)
     if (typeof data.from === 'string' && ids[data.from]) data.from = ids[data.from]   // a template's montage of its writer («Кино»)
     if (n.type === 'scene') { data.takes = (data.takes?.length ? data.takes : [0]).map(() => rseed()); data.take = 0 }
-    return { id: ids[n.id], type: n.type === 'group' ? 'ggroup' : 'gnode', position: { x: x + n.position.x - minX, y: y + n.position.y - minY }, data: { ...data, t: n.type },
+    return { id: ids[n.id], type: n.type === 'group' ? 'ggroup' : 'gnode', position: { x: n.position.x + dx, y: n.position.y + dy }, data: { ...data, t: n.type },
       zIndex: n.type === 'group' ? -1 : undefined }
   })
+}
+const newIds = (list: any[]): Record<string, string> => Object.fromEntries(list.map((n) => [n.id, uid()]))
+// a template's nodes at a place (new ids)
+export function insert(t: { nodes: any[]; edges: any[] }, x: number, y: number) {
+  const ids = newIds(t.nodes)
+  const minX = Math.min(...t.nodes.map((n) => n.position.x)), minY = Math.min(...t.nodes.map((n) => n.position.y))
+  const nodes = templateNodes(t.nodes, ids, x - minX, y - minY)
   GE.nodes = [...GE.nodes, ...nodes]
   GE.edges = [...GE.edges, ...t.edges.filter((e) => ids[e.source] && ids[e.target]).map((e) => edgeFlow({ ...e, id: uid(), source: ids[e.source], target: ids[e.target] }))]
   touch(150)
   return nodes.map((n) => n.id)
 }
+// a «кусочек» connected to the node `selId` in place of its stand-in (lib/tplAttach.ts); null - it does not fit that
+// node, insert it whole. `sizeOf` - a drawn node's size. One change of the document, so one undo step.
+export function attachPiece(t: { nodes: any[]; edges: any[]; attach?: Attach | null }, selId: string, sizeOf: (id: string) => { width?: number; height?: number } | undefined) {
+  const s = nodeOf(selId)
+  if (!s) return null
+  const busy = GE.nodes.filter((n) => tOf(n) !== 'group').map((n) => { const d = sizeOf(n.id); return { x: n.position.x, y: n.position.y, w: d?.width || 256, h: d?.height || 260 } })
+  const plan = planAttach(t, t.attach, { id: s.id, type: tOf(s), data: s.data as any, position: s.position }, GE.types, GE.edges, busy)
+  if (!plan) return null
+  const ids = newIds(plan.nodes)
+  ids[t.attach!.node] = s.id
+  const nodes = templateNodes(plan.nodes, ids, plan.dx, plan.dy)
+  GE.nodes = [...GE.nodes, ...nodes]
+  const edges = plan.edges.map((e) => ({ ...e, id: uid(), source: ids[e.source] || e.source, target: ids[e.target] || e.target }))
+  GE.edges = [...GE.edges, ...edges.map(edgeFlow)]
+  if (tOf(s) === 'join') {   // the clips' order, as link() keeps it
+    const d = s.data as any, more = edges.filter((e) => e.target === s.id && e.targetHandle === 'clips').map((e) => e.source)
+    if (more.length) d.order = [...(d.order || []).filter((x: string) => !more.includes(x)), ...more]
+  }
+  touch(150)
+  return { ids: nodes.map((n) => n.id), skipped: plan.skipped as AttachPlan['skipped'] }
+}
 
 // the server's actions
-export async function runTo(targets: string[] = [], quality?: string) {
-  await flush()
-  try { S.jobs = [...S.jobs, await post(`/api/projects/${GE.id}/nodes/run`, { targets, quality: quality || null })] }
-  catch (e) { banner((e as Error).message) }
+// one press - one job: until the server has answered, `live()` knows nothing of the job and the buttons are still on
+async function sendJob(go: () => Promise<any>, failed?: (e: any) => Promise<boolean>) {
+  if (GE.sending) return
+  GE.sending = true
+  try {
+    await flush()
+    S.jobs = [...S.jobs, await go()]
+  } catch (e) {
+    if (!(await failed?.(e))) banner((e as Error).message)
+  } finally { GE.sending = false }
 }
-export async function runLlm(ids: string[], action = 'write') {
-  await flush()
-  try { S.jobs = [...S.jobs, await post(`/api/projects/${GE.id}/nodes/llm`, { ids, model: S.llm || null, action })] }
-  catch (e) { banner((e as Error).message) }
-}
+export const runTo = (targets: string[] = [], quality?: string) => sendJob(() => post(`/api/projects/${GE.id}/nodes/run`, { targets, quality: quality || null }))
+// «Сделать ролик» / «Продолжить»; `plan`: the answer about an outdated script (redo - write and lay it out again, keep - shoot as it is)
+export const runMake = (quality?: string, plan: 'ask' | 'redo' | 'keep' = 'ask') =>
+  sendJob(() => post(`/api/projects/${GE.id}/nodes/make`, { quality: quality || null, model: S.llm || null, plan }), async (e) => {
+    if (!e.detail?.ask) return false
+    await loadState()   // the idea was changed just now: the bar asks
+    return true
+  })
+export const runLlm = (ids: string[], action = 'write') => sendJob(() => post(`/api/projects/${GE.id}/nodes/llm`, { ids, model: S.llm || null, action }))
 export async function expand(id: string) {
   await flush()
   const go = (edited: string) => post(`/api/projects/${GE.id}/nodes/expand`, { node: id, edited })
@@ -471,13 +584,13 @@ export async function expand(id: string) {
     }
     if (doc.job) { S.jobs = [...S.jobs, doc.job]; return }   // a screenplay in Russian: the writer translates it first, then expands (a job)
     toFlow(doc)
-    if (doc.untranslated?.length) banner(tr('screenplay.play.untranslated', { list: doc.untranslated.join(', ') }))
-    if (doc.kept?.length) banner(tr('nodesPanel.clipw.kept', { list: doc.kept.join(', ') }))
+    if (doc.untranslated?.length) banner(tr('screenplay.play.untranslated', { list: doc.untranslated.join(', ') }), 'info')
+    if (doc.kept?.length) banner(tr('nodesPanel.clipw.kept', { list: doc.kept.join(', ') }), 'info')
     await loadState()
   } catch (e) { banner((e as Error).message) }
 }
-export async function upload(file: File, kind: 'image' | 'audio') {
+export async function upload(file: File, kind: 'image' | 'audio' | 'video') {
   const fd = new FormData()
   fd.append('file', file)
-  return api<{ file: string; name: string }>(`/api/projects/${GE.id}/nodes/upload?kind=${kind}`, { method: 'POST', body: fd })
+  return api<{ file: string; name: string; poster?: string | null }>(`/api/projects/${GE.id}/nodes/upload?kind=${kind}`, { method: 'POST', body: fd })
 }

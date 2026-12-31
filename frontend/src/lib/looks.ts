@@ -6,7 +6,7 @@ import { currentLocale } from '../i18n'
 
 export interface Delivery { id: string; name: string; hint: string; scene: [number, number] | null; inserts: number | null }
 export interface Look { id: string; group: string; name: string; hint: string; live: boolean; tint: [string, string]; preview: boolean; face_tested: number | null; models?: string[] | null; needs_frame?: boolean }
-export interface MyLook { id: string; name: string; base: string; own: string; group: 'mine'; preview: boolean }
+export interface MyLook { id: string; name: string; base: string; own: string; group: 'mine'; preview: boolean; loras?: { model: string; id: string; strength: number }[] }   // loras: its style LoRA (lib/loraCatalog)
 export interface LookChoice { delivery: string; look: string; look_own: string }
 export interface LookPick { delivery: string; look: string; why_ru?: string; why_en?: string; fallback?: boolean }
 

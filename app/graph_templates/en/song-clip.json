@@ -1,7 +1,34 @@
 {
- "name": "Song → clip",
+ "order": 90,
+ "name": "A clip to a song",
  "about": "A clip from a song, like the «Song → clip» button, but in parts: scenes on the bars, your own intro, two endings, a short and a long version, a style LoRA, one scene shot again by another model.",
  "nodes": [
+  {
+   "id": "g-give",
+   "type": "group",
+   "position": {
+    "x": -30,
+    "y": -70
+   },
+   "data": {
+    "title": "What you give",
+    "w": 320,
+    "h": 900
+   }
+  },
+  {
+   "id": "g-script",
+   "type": "group",
+   "position": {
+    "x": 350,
+    "y": 130
+   },
+   "data": {
+    "title": "Script",
+    "w": 320,
+    "h": 380
+   }
+  },
   {
    "id": "song",
    "type": "song",
@@ -52,11 +79,11 @@
    "id": "note",
    "type": "note",
    "position": {
-    "x": 0,
-    "y": -300
+    "x": -30,
+    "y": -310
    },
    "data": {
-    "text": "Song → clip in parts.\n\n1. Upload the song into «Song» and pick the piece: the whole song or the best minute.\n2. A line of idea or mood is optional. So is the hero's photo: without it the writer invents the hero, and «Expand» adds their portrait.\n3. «Clip writer» → «Write»: scenes on the bars, singing ones and inserts, as the «Song → clip» button makes them.\n4. «Expand into scenes»: «Prompt → Scene» chains as long as their bars, frames with the hero, a «Join on the bars» with the song and an «Output».\n\nFrom then on it is an ordinary graph: put your own intro before the scenes in the «Join», copy the «Join» and the «Output» for a second ending or a short version, connect a style LoRA, give one scene another model."
+    "text": "First upload a song into «Song» and choose the part; the idea and the hero are optional. Then «Write» and «Expand into scenes»."
    }
   }
  ],
@@ -82,6 +109,5 @@
    "target": "w",
    "targetHandle": "cast"
   }
- ],
- "order": 15
+ ]
 }

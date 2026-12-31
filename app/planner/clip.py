@@ -21,6 +21,10 @@ MIN_SHOT = 1.5      # s
 MAX_SHOT = 8.0      # s: longer scenes of a clip are dull, and LTX's longest good one is 10
 LOUD_SHOT = 3.0     # s a scene of a loud part aims at; a quiet part - twice that
 SING_SHARE = 0.4    # a scene with a voice over this much of it is a singing one by default
+# an insert (a thing of the place, no face) is a short breath between faces: two GPU trials of 2026-12-11 had a
+# quiet part's 6.2 s scene made an insert - a puddle almost still for 6 s, twice a clip. A longer scene picked as
+# one gives its first or last bars to the insert, the rest stays the singer's (short_inserts)
+INSERT_MAX = 3.0    # s
 # frames a clip's scene from a picture is shot longer and its start cut in the montage: the first frames of i2v are the
 # still picture (a test clip on H3: the first 6 frames moved 2.5-4.4 against 5.9-9.3 after) - on
 # every cut a photo that then starts moving. On the plan (clip.preroll): only the clips made since keep it
@@ -126,6 +130,43 @@ def scenes(a: song.Analysis, lines: list[dict], ex0: float, ex1: float, max_shot
     return out
 
 
+def short_inserts(slots: list[dict], picked: set[int], a: song.Analysis, lines: list[dict], ex0: float) -> list[dict]:
+    """The clip's scenes again with the `picked` ones (indices into `slots`) marked as inserts (`insert`: True), each
+    at most INSERT_MAX: a longer one is cut on a bar (else a beat) into the insert - its first or its last piece,
+    whichever has less voice, at least MIN_SHOT - and the rest, a scene of the singer by its voice. Every cut of the
+    clip stays where it was, the starts follow; a scene no grid can cut stays whole."""
+    out: list[dict] = []
+    for i, x in enumerate(slots):
+        if i not in picked:
+            out.append(dict(x))
+            continue
+        s0 = ex0 + float(x["start"])
+        s1 = s0 + float(x["seconds"])
+        pieces = None
+        if s1 - s0 > INSERT_MAX + 1e-6:
+            for grid in (a.bars, a.beats):
+                cuts = [g for g in grid or [] if s0 + MIN_SHOT - 1e-6 <= g <= s1 - MIN_SHOT + 1e-6]
+                options = [(c, True) for c in cuts if c - s0 <= INSERT_MAX + 1e-6] + [(c, False) for c in cuts if s1 - c <= INSERT_MAX + 1e-6]
+                if options:
+                    def worth(o: tuple[float, bool]) -> tuple:
+                        c, first = o
+                        a0, a1 = (s0, c) if first else (c, s1)
+                        return (round(song.voice_share(lines, a0, a1), 2), -(a1 - a0), not first)
+                    c, first = min(options, key=worth)
+                    pieces = [(s0, c, first), (c, s1, not first)]
+                    break
+        if pieces is None:
+            out.append({**x, "insert": True})
+            continue
+        for p0, p1, ins in pieces:
+            voice = song.voice_share(lines, p0, p1)
+            e = [en for t, en in zip(a.bars, a.bar_energy) if p0 - 1e-6 <= t < p1 - 1e-6]
+            out.append({**x, "start": round(p0 - ex0, 4), "seconds": round(p1 - p0, 4), "energy": round(sum(e) / len(e), 3) if e else x.get("energy"),
+                        "sung": sung_in(lines, p0, p1), "voice": round(voice, 2), "singing": song.singing(lines, p0, p1),
+                        "shot": "sing" if voice >= SING_SHARE else "perform", **({"insert": True} if ins else {})})
+    return out
+
+
 def sung_in(lines: list[dict], s0: float, s1: float) -> list[dict]:
     """The words sung during [s0, s1), line by line, times relative to s0. A line is spread evenly over its time and
     the scene takes the words whose middle falls in it: Whisper writes a held verse as one 13 s line, and two scenes
@@ -162,7 +203,7 @@ def vary_cameras(scenes: list[dict], handheld: bool = False, lively: Optional[li
     k_loud = k_calm = 0
     for s in static:
         if s.get("shot") == "sing":
-            s["camera"] = "push_in" if s.get("loud") and s.get("framing") != "close" else "static"
+            s["camera"] = "push_in" if s.get("loud") and s.get("framing") not in ("close", "medium_close") else "static"
         elif s.get("loud"):
             s["camera"] = (lively or LIVELY)[k_loud % len(lively or LIVELY)]
             k_loud += 1
@@ -174,7 +215,7 @@ def vary_cameras(scenes: list[dict], handheld: bool = False, lively: Optional[li
 def hand_held(scenes: list[dict]) -> None:
     """Formula 3: a singing close or medium scene is shot with the handheld camera."""
     for s in scenes:
-        if s.get("shot") == "sing" and s.get("framing") in ("close", "medium"):
+        if s.get("shot") == "sing" and s.get("framing") in ("close", "medium_close", "medium"):
             s["camera"] = "handheld"
 
 

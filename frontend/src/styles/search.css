@@ -1,0 +1,96 @@
+/* The global search (SearchSheet.vue, the header's «Поиск» / Ctrl+K) and «В идею / В лабораторию» (SendTo.vue).
+   The sheet is the app's own panel: --panel over a dim page, the field 56 px, results as rows with the thing's own
+   picture (a poster, a face) - the one loud part is the chosen row, marked by the accent bar and the accent's ground.
+   On a phone the sheet is the whole screen with «Отмена». */
+
+/* ---- the header's button: a quiet field-like pill with its key; the icon alone when the band is tight ---- */
+.top-more { gap: 8px; }
+/* it follows the pages' buttons: --nav-lbl / --nav-w / --nav-pad (header.css) turn it into the icon alone */
+.top-search { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; height: 40px; width: var(--nav-w, auto); padding: var(--nav-pad, 0 8px 0 12px); border: 1px solid var(--rule); border-radius: 10px;
+  background: var(--deep); color: var(--muted); font: 500 14px/1 var(--ui); white-space: nowrap; cursor: pointer; }
+.top-search .ic { color: var(--soft); }
+.top-search kbd { min-width: 0; height: 22px; padding: 0 6px; border: 1px solid var(--rule-2); border-radius: 6px; background: none; color: var(--muted); font: 500 11.5px/1 var(--ui); }
+.top-search:hover { border-color: var(--rule-3); color: var(--text); background: var(--field); }
+.top-search:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: -2px; }
+.top-search > span { display: var(--nav-lbl, inline); }
+.top-search > kbd { display: var(--nav-lbl, inline-flex); }
+
+/* ---- the sheet ---- */
+.gs-back { position: fixed; inset: 0; z-index: 70; display: flex; justify-content: center; align-items: flex-start; padding: 11vh 16px 16px; background: rgba(6, 6, 10, .62); backdrop-filter: blur(2px); }
+.gs { display: flex; flex-direction: column; width: min(680px, 100%); max-height: min(640px, 80vh); border: 1px solid var(--rule-2); border-radius: 16px; background: var(--panel);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .6); overflow: hidden; }
+.gs-field { display: flex; align-items: center; gap: 12px; flex: none; min-height: 58px; padding: 0 14px 0 18px; border-bottom: 1px solid var(--rule); color: var(--muted); }
+.gs-field input { flex: 1; min-width: 0; height: 56px; border: 0; outline: none; background: none; color: var(--text); font: 400 17px/1.2 var(--ui); }
+.gs-field input::placeholder { color: var(--faint); }
+.gs-field input::-webkit-search-cancel-button { display: none; }
+.gs-esc { min-width: 0; height: 24px; padding: 0 7px; border: 1px solid var(--rule-2); border-radius: 6px; background: none; color: var(--muted); font: 500 12px/1 var(--ui); }
+.gs-cancel { display: none; border: 0; background: none; color: var(--accent-hi); font: 500 15px/1 var(--ui); padding: 10px 4px; }
+.gs-list { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 8px 10px; overscroll-behavior: contain; }
+.gs-note { display: flex; align-items: center; gap: 8px; margin: 0; padding: 22px 12px; color: var(--muted); font-size: 14px; }
+.gs-g + .gs-g { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--rule); }
+.gs-g h3 { margin: 0; padding: 10px 12px 6px; color: var(--muted); font: 500 12.5px/1.2 var(--ui); }
+.gs-hit { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 52px; padding: 6px 12px 6px 10px;
+  border-radius: 10px; cursor: pointer; }
+.gs-hit[aria-selected="true"] { background: var(--accent-bg); }
+.gs-hit[aria-selected="true"]::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--grad); }
+.gs-pic { display: grid; place-items: center; width: 64px; height: 40px; flex: none; overflow: hidden; border-radius: 7px; background: var(--field); color: var(--muted); }
+.gs-pic.face { width: 40px; border-radius: 50%; }
+.gs-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gs-hit[data-g="loras"] .gs-pic, .gs-hit[data-g="songs"] .gs-pic, .gs-hit[data-g="commands"] .gs-pic { width: 40px; }
+.gs-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gs-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font: 500 15px/1.3 var(--ui); }
+.gs-t b mark { background: none; color: var(--accent-hi); font-weight: 600; }
+.gs-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12.5px; }
+.gs-go { color: var(--accent-hi); opacity: 0; }
+.gs-hit[aria-selected="true"] .gs-go { opacity: 1; }
+.gs-more { display: inline-block; margin: 2px 0 4px 62px; padding: 4px 12px; border-radius: 8px; color: var(--accent-hi); font-size: 13px; text-decoration: none; }
+.gs-more:hover { background: var(--hover); }
+.gs-foot { display: flex; justify-content: space-between; gap: 12px; flex: none; padding: 9px 18px; border-top: 1px solid var(--rule); color: var(--faint); font-size: 12px; }
+.gs-n { font-variant-numeric: tabular-nums; }
+/* «Горячие клавиши»: an action on the left, its keys on the right */
+.gs-back-btn { display: inline-flex; align-items: center; gap: 6px; margin: 4px 4px 0; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--accent-hi); font: 500 13px/1 var(--ui); }
+.gs-back-btn:hover { background: var(--hover); }
+.gs-keys dl { margin: 0; padding: 0 12px 6px; }
+.gs-keys dl > div { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 30px; border-bottom: 1px solid var(--rule); }
+.gs-keys dl > div:last-child { border-bottom: 0; }
+.gs-keys dt { color: var(--soft); font-size: 13px; }
+.gs-keys dd { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin: 0; }
+.gs-keys kbd { padding: 3px 7px; border: 1px solid var(--rule-2); border-radius: 6px; color: var(--text); font: 500 11.5px/1.2 var(--ui); white-space: nowrap; }
+@media (max-width: 640px) {
+  .gs-back { padding: 0; background: var(--panel); backdrop-filter: none; }
+  .gs { width: 100%; max-height: none; height: 100%; border: 0; border-radius: 0; box-shadow: none; }
+  .gs-field { padding: 0 8px 0 14px; }
+  .gs-esc, .gs-foot { display: none; }
+  .gs-cancel { display: inline-flex; }
+  .gs-list { padding: 4px 4px 24px; }
+  .gs-hit { min-height: 56px; }
+  .gs-go { display: none; }
+}
+
+/* ---- «В идею» / «В лабораторию» ---- */
+.sendto { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.sendto-b { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 11px; border: 1px solid var(--rule-2); border-radius: 9px; background: var(--deep);
+  color: var(--soft); font: 500 13px/1 var(--ui); white-space: nowrap; }
+.sendto-b .ic { color: var(--accent-hi); }
+.sendto-b:hover:not(:disabled) { border-color: var(--accent); color: #fff; background: var(--accent-bg); }
+.sendto-b:disabled { opacity: .5; cursor: progress; }
+/* over a player or a poster: dark glass in the corner; on a poster, it shows with the card's hover (as «Удалить») */
+.sd-send { position: absolute; top: 10px; right: 10px; z-index: 2; }
+.sd-send .sendto-b, .reel-send .sendto-b { border-color: transparent; background: rgba(10, 10, 16, .72); backdrop-filter: blur(4px); color: #fff; }
+:is(.sd-player, .player):not(:hover):not(:focus-within) .sd-send { opacity: 0; }
+@media (hover: none) { :is(.sd-player, .player) .sd-send { opacity: 1; } }
+.reel-send { position: absolute; top: 8px; right: 48px; z-index: 2; opacity: 0; }
+.reel-send .sendto-b { width: 32px; height: 32px; padding: 0; justify-content: center; }
+.reel:hover .reel-send, .reel-send:focus-within { opacity: 1; }
+@media (hover: none) { .reel-send { display: none; } }
+.iz-send { margin-right: 4px; }
+.ac-send { margin-top: 8px; }
+@media (max-width: 640px) { .iz-send .sendto-b > span { display: none; } .iz-send .sendto-b { width: 32px; padding: 0; justify-content: center; } }
+
+/* a phone: the band now holds the search too - the video's name keeps its room (its leading icon goes, the gaps tighten) */
+@media (max-width: 420px) {
+  .top { gap: 6px; }
+  .top-more { gap: 6px; }
+  .rail-name { padding: 0 8px 0 10px; gap: 6px; }
+  .rail-name > .ic:first-child { display: none; }
+}

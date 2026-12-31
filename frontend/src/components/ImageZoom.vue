@@ -1,9 +1,11 @@
 <script setup lang="ts">
 // A picture of the project big (lib/zoom.ts): its name and place among the project's pictures on top, ← → (keys or
-// buttons) to the others, a strip of them all below; Esc or a click beside it closes it.
+// buttons) to the others, a strip of them all below; Esc or a click beside it closes it. «В идею» / «В лабораторию»
+// send the picture on (SendTo.vue): every picture of a project and of a canvas opens here.
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from './Icon.vue'
+import SendTo from './SendTo.vue'
 import { zoom } from '../lib/zoom'
 
 const { t } = useI18n()
@@ -47,6 +49,7 @@ watch(() => zoom.i, () => nextTick(() => strip.value?.querySelector<HTMLElement>
           <header class="iz-head">
             <b>{{ pic.label || t('zoom.title') }}</b><span v-if="zoom.list.length > 1" class="muted">{{ t('zoom.of', { k: zoom.i + 1, n: zoom.list.length }) }}</span>
             <span class="grow" />
+            <SendTo class="iz-send" :src="pic.src" @sent="close" />
             <a class="iz-btn" :href="pic.src" target="_blank" rel="noopener" :title="t('zoom.newTab')" :aria-label="t('zoom.newTab')"><Icon name="expand" :size="14" /></a>
             <button type="button" class="hm-close" :aria-label="t('common.close')" :title="t('helpui.closeEsc')" @click="close"><Icon name="close" :size="15" /></button>
           </header>

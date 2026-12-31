@@ -15,7 +15,7 @@ interface Actor {
   id: string; name: string; look_en: string; look_ru: string; outfit_en: string; outfit_ru: string; kind: string; look: string
   images: Record<string, number>; tries?: { file: string; look: string; seed: number }[]
 }
-const props = defineProps<{ data: Record<string, any>; nodeId: string }>()
+const props = defineProps<{ data: Record<string, any>; nodeId: string; wired?: boolean }>()
 const { t: tx } = useI18n()
 const list = ref<Actor[]>([])
 const picking = ref(false)
@@ -37,16 +37,31 @@ async function refresh() {
 onMounted(() => { refresh(); loadLooks().catch(() => {}) })
 watch(() => props.nodeId, () => { picking.value = false; triesOpen.value = false })
 
-function use(id: string) { props.data.actor = id; picking.value = false; touch(50) }
+// a title nobody typed (empty or the default «Герой»/«Героиня»/«Hero»/«Heroine», maybe numbered) follows the actor's name, so the
+// screenplay's «ИМЯ: реплика» finds the hero; a title the person typed stays
+const DEFAULT_TITLE = /^(герой|героиня|hero|heroine)(\s*\d+)?$/i
+function use(id: string) {
+  props.data.actor = id
+  const name = list.value.find((a) => a.id === id)?.name?.trim()
+  const cur = String(props.data.title ?? '').trim()
+  if (name && (!cur || DEFAULT_TITLE.test(cur))) props.data.title = name
+  picking.value = false; touch(50)
+}
+const stPic = computed(() => GE.state?.nodes[props.nodeId]?.actor?.pic)
+function setPic(v: string) { if (v) props.data.pic = v; else delete props.data.pic; touch(50) }
 function unuse() { delete props.data.actor; touch(50) }
 
 // a job in the studio's queue, polled each second until it ends; the actor is read again
 async function wait(first: Job, what: string): Promise<boolean> {
-  let j = first
+  let j = first, fails = 0
   job.value = { what, secs: 0, queued: true }
   while (j.status === 'queued' || j.status === 'running') {
     await new Promise((ok) => setTimeout(ok, 1000))
-    try { j = await api<Job>(`/api/jobs/${j.id}`) } catch { job.value = null; return false }
+    // one lost poll is not the end of the wait: three in a row are, and then the actor is read again all the same
+    try { j = await api<Job>(`/api/jobs/${j.id}`); fails = 0 } catch {
+      if (++fails < 3) continue
+      job.value = null; banner(tx('actors.pollLost')); await refresh(); return false
+    }
     job.value = { what, secs: Math.round(j.elapsed || 0), queued: j.status === 'queued' }
   }
   job.value = null
@@ -84,7 +99,7 @@ async function toLibrary() {
     await flush()   // the server reads the hero from the saved graph
     const a = await post<Actor>('/api/actors/from-hero', { project: GE.id, node: props.nodeId, name })
     await refresh()
-    banner(tx('actors.saved', { name: a.name }))
+    banner(tx('actors.saved', { name: a.name }), 'info')
   } catch (e) { banner((e as Error).message) }
 }
 async function upload(ev: Event) {
@@ -120,6 +135,15 @@ async function upload(ev: Event) {
         <div class="ni-row"><b class="grow">{{ actor.name }}</b>
           <button type="button" class="btn" :disabled="busy" @click="unuse">{{ tx('actors.unuse') }}</button></div>
         <p class="muted small">{{ tx('actors.hint') }}</p>
+        <div v-if="!wired" class="stack"><span class="lbl">{{ tx('actors.picLbl') }}</span>
+          <div class="chips" role="radiogroup" :aria-label="tx('actors.picLbl')">
+            <button type="button" role="radio" class="chip" :class="{ on: data.pic === 'face' }" :aria-checked="data.pic === 'face'" @click="setPic('face')">{{ tx('actors.picFace') }}</button>
+            <button type="button" role="radio" class="chip" :class="{ on: data.pic === 'body' }" :aria-checked="data.pic === 'body'" @click="setPic('body')">{{ tx('actors.picBody') }}</button>
+            <button type="button" role="radio" class="chip" :class="{ on: data.pic !== 'face' && data.pic !== 'body' }" :aria-checked="data.pic !== 'face' && data.pic !== 'body'" @click="setPic('')">{{ tx('actors.picAuto') }}</button>
+          </div>
+          <p class="muted small">{{ data.pic === 'face' || data.pic === 'body' ? tx('actors.picHint') : tx('actors.picAutoNow', { now: stPic === 'body' ? tx('actors.picBody') : tx('actors.picFace') }) }}</p>
+          <ul class="muted small"><li>{{ tx('actors.picHint1') }}</li><li>{{ tx('actors.picHint2') }}</li></ul>
+        </div>
         <div class="actor-sheet">
           <img v-if="actor.images.face" :src="img(actor, 'face')" alt="" :title="tx('actors.face')">
           <img v-if="actor.images.turn" class="turn" :src="img(actor, 'turn')" alt="" :title="tx('actors.turn')">

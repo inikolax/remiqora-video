@@ -2,6 +2,12 @@
 // currentColor; three sizes - 16 in buttons and text, 20 in navigation, 28 in empty states.
 // An icon says who does the work: spark - the writer (an LLM job), clapper - H3 shoots (a GPU job), link - a scene
 // that goes on from the last frame, face - Ref2VA, image - a photo, pen - the user's own text.
+// The film's own language: a step of the video is drawn as a frame (an 18×14 rounded
+// rectangle) with what the step makes inside it (step-*); in the ribbon of the six steps the tile is the frame, so the
+// tile carries the mark alone (mark-*, StepMark.vue). Anything about a picture or a video has the frame in it; the
+// formats are the frame's own shape (wide, tall, square). Fill only on «play» and on the look's half-circle (the
+// record point inside «Съёмка» counts as the play family). An icon always stands beside a word, except in the header
+// and in the row of the six steps.
 export const ICONS: Record<string, string> = {
   copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
   spark: '<path d="M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6L5.7 9.8l4.6-1.7z"/><path d="M18.5 15l.6 1.6 1.6.6-1.6.6-.6 1.7-.6-1.7-1.6-.6 1.6-.6z"/>',
@@ -25,6 +31,7 @@ export const ICONS: Record<string, string> = {
   sliders: '<path d="M5 4v16M12 4v16M19 4v16"/><circle cx="5" cy="15" r="2" fill="var(--bg, #000)"/><circle cx="12" cy="8" r="2" fill="var(--bg, #000)"/><circle cx="19" cy="13" r="2" fill="var(--bg, #000)"/>',
   arrange: '<rect x="3" y="4" width="5" height="4" rx="1"/><rect x="3" y="16" width="5" height="4" rx="1"/><rect x="16" y="10" width="5" height="4" rx="1"/><path d="M8 6h3.5a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H8M13 12h3"/>',
   lines: '<circle cx="4" cy="6" r="2"/><circle cx="20" cy="18" r="2"/><path d="M6 6h5a2 2 0 0 1 2 2v8a2 2 0 0 0 2 2h3"/>',
+  nodes: '<circle cx="5" cy="6" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7.3 7l9.4 4M7.3 17l9.4-4"/>',
   merge: '<path d="M4 6h5l4 6h7M4 18h5l4-6"/><path d="M17 9l3 3-3 3"/>',
   mix: '<path d="M3 12h2l2-5 3 10 3-12 3 9 2-4h3"/>',
   export: '<path d="M12 15V3.5M8 7.5l4-4 4 4"/><path d="M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13"/>',
@@ -55,14 +62,17 @@ export const ICONS: Record<string, string> = {
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   forward: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   music: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>',
   stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>',
   // the home: the box's ways in, the big choices, the route's steps
   camera: '<rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3z"/>',
   drop: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4 19.5h16" stroke-dasharray="3 2.6"/>',
   wave: '<path d="M3 10.5v3M6.5 7.5v9M10 4v16M13.5 8.5v7M17 6v12M20.5 9.5v5"/>',
-  wide: '<rect x="3" y="6" width="18" height="12" rx="2"/>',
-  tall: '<rect x="7" y="3" width="10" height="18" rx="2"/>',
+  // the formats: the frame's own shape
+  wide: '<rect x="2.5" y="7" width="19" height="10" rx="2.5"/>',
+  tall: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/>',
+  square: '<rect x="5" y="5" width="14" height="14" rx="2.5"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   megaphone: '<path d="M3 10.5v3A1.5 1.5 0 0 0 4.5 15H7l7.5 4.5v-15L7 9H4.5A1.5 1.5 0 0 0 3 10.5z"/><path d="M7 15v4.5"/><path d="M18 9.3c1.3 1.5 1.3 3.9 0 5.4"/>',
   palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.9 0-.5-.2-1-.5-1.3-.4-.6-.4-1.3.1-1.8h1.9A4.5 4.5 0 0 0 20 11.5C20 6.8 16.4 3 12 3z"/><circle cx="7.5" cy="12" r="1.1" fill="currentColor"/><circle cx="9.5" cy="8" r="1.1" fill="currentColor"/><circle cx="14" cy="7.5" r="1.1" fill="currentColor"/>',
@@ -76,14 +86,50 @@ export const ICONS: Record<string, string> = {
   wand: '<path d="M4 20l9.5-9.5"/><path d="M15.5 3.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/><path d="M19.5 13l.5 1.2 1.2.5-1.2.5-.5 1.2-.5-1.2-1.2-.5 1.2-.5z"/>',
   steps: '<path d="M3 20h5v-5h5v-5h5V5h3"/>',
   down: '<path d="M6 9.5l6 6 6-6"/>',
+  menu: '<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>',
+  // the six steps as frames with what each makes inside (lines, a person, a place's pin, a viewfinder, a lens, a
+  // splice) - for a step named in text or on the canvas ...
+  'step-script': '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7.5 10h9M7.5 13h9M7.5 16h5"/>',
+  'step-cast': '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="10.6" r="2.3"/><path d="M7.8 19c.6-2.6 2.2-3.9 4.2-3.9s3.6 1.3 4.2 3.9"/>',
+  'step-places': '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 16.6s-3.3-2.9-3.3-5.2a3.3 3.3 0 0 1 6.6 0c0 2.3-3.3 5.2-3.3 5.2z"/><circle cx="12" cy="11.3" r=".9"/>',
+  'step-frames': '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7.5 11V9.5H9M15 9.5h1.5V11M16.5 13v1.5H15M9 14.5H7.5V13"/>',
+  'step-shoot': '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3.4"/><circle cx="12" cy="12" r=".9" fill="currentColor"/><path d="M17.5 8.3h.01"/>',
+  'step-edit': '<rect x="2.5" y="7" width="8" height="10" rx="2.2"/><rect x="13.5" y="7" width="8" height="10" rx="2.2"/><path d="M10.5 12h3"/>',
+  // ... and the same six as marks without their own frame: inside a step's tile, which is the frame (StepMark.vue)
+  'mark-script': '<path d="M5 7.5h14M5 12h14M5 16.5h8.5"/>',
+  'mark-cast': '<circle cx="12" cy="8.8" r="3.7"/><path d="M5 20.5c1-4 3.7-6 7-6s6 2 7 6"/>',
+  'mark-places': '<path d="M12 21s-6.3-5.5-6.3-10.3a6.3 6.3 0 0 1 12.6 0C18.3 15.5 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.1"/>',
+  'mark-frames': '<path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/>',
+  'mark-shoot': '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/>',
+  'mark-edit': '<rect x="3" y="5.5" width="7.5" height="13" rx="2.2"/><rect x="13.5" y="5.5" width="7.5" height="13" rx="2.2"/><path d="M10.5 12h3"/>',
+  // what the home is given: a hero (to add), a song, a photo or a video - the last two in the frame
+  'hero-add': '<circle cx="10" cy="8.5" r="3.3"/><path d="M3.8 19.5c1-3.3 3.3-4.9 6.2-4.9 1.3 0 2.5.3 3.5 1"/><path d="M18 14v6M15 17h6"/>',
+  song: '<path d="M9 17.5V6.3l9.5-2v11.2"/><circle cx="6.8" cy="17.5" r="2.2"/><circle cx="16.3" cy="15.5" r="2.2"/>',
+  photo: '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.6" cy="10" r="1.5"/><path d="M4 17l4.8-4.3 3.4 3 2.8-2.5 5 4.3"/>',
+  video: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.3 9.3v5.4l4.6-2.7z"/>',
+  // the video's settings: the length, the look (the one filled half), what it becomes, the model, the quality, the stops
+  time: '<circle cx="12" cy="13.5" r="7"/><path d="M12 13.5V9.8M10 3.5h4"/>',
+  look: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
+  kind: '<path d="M12 3.8l2 5.3 5.3 2-5.3 2-2 5.3-2-5.3-5.3-2 5.3-2z"/>',
+  model: '<rect x="6.5" y="6.5" width="11" height="11" rx="2.2"/><path d="M10 3.5v3M14 3.5v3M10 17.5v3M14 17.5v3M3.5 10h3M3.5 14h3M17.5 10h3M17.5 14h3"/>',
+  quality: '<path d="M5 19v-3M10 19v-7M15 19V8.5M20 19V5"/>',
+  stops: '<circle cx="12" cy="12" r="8.5"/><path d="M10 9v6M14 9v6"/>',
+  // the studio's places: the canvas, the Library (the Lab is «flask»)
+  canvas: '<rect x="3" y="4" width="6.5" height="5.5" rx="1.6"/><rect x="3" y="14.5" width="6.5" height="5.5" rx="1.6"/><rect x="14.5" y="9.2" width="6.5" height="5.5" rx="1.6"/><path d="M9.5 6.8H11a1.5 1.5 0 0 1 1.5 1.5v7.4a1.5 1.5 0 0 1-1.5 1.5H9.5M12.5 12h2"/>',
+  library: '<rect x="3" y="9" width="18" height="11.5" rx="3"/><path d="M5.8 6h12.4M8.3 3.2h7.4"/>',
   // filled ones
-  play: '<path d="M7 4.5v15l13-7.5z" fill="currentColor" stroke="none"/>',
+  play:'<path d="M7 4.5v15l13-7.5z" fill="currentColor" stroke="none"/>',
   pause: '<g fill="currentColor" stroke="none"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></g>',
   volume: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
   cut: '<circle cx="6" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><path d="M8 8l12 9.5M8 16l12-9.5"/>',
   // the montage's seams (the join before a clip): a plain cut, a dissolve, through black
   splice: '<path d="M12 3.5v17"/><path d="M8.5 7.5L12 4l3.5 3.5M8.5 16.5L12 20l3.5-3.5"/>',
   dissolve: '<circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/>',
+  star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.8L12 16.8l-5.3 2.8 1.1-5.8-4.3-4.1 5.9-.8z"/>',
+  'star-fill': '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.8L12 16.8l-5.3 2.8 1.1-5.8-4.3-4.1 5.9-.8z" fill="currentColor"/>',
+  list: '<path d="M4 6h11M4 12h8M4 18h8"/><path d="M15 12.5v7l5.5-3.5z"/>',
+  up: '<path d="M6 14.5l6-6 6 6"/>',
+  more: '<g fill="currentColor" stroke="none"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></g>',
   dot: '<circle cx="12" cy="12" r="5.5" fill="currentColor"/>',
   grip: '<g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></g>',
 };

@@ -1,19 +1,47 @@
 {
  "format": "h3studio-graph-template",
  "version": 1,
- "order": 60,
+ "order": 100,
  "name": "Beat clip",
  "about": "A clip cut on the beat of a song's drop: a shot pool from the writer, pictures and 3 s scenes, the beat montage, a phone copy and a cover.",
  "nodes": [
   {
-   "id": "note",
-   "type": "note",
+   "id": "g-give",
+   "type": "group",
    "position": {
-    "x": 0,
-    "y": -420
+    "x": -30,
+    "y": -70
    },
    "data": {
-    "text": "A beat clip in parts.\n\n1. «Song»: upload a track; the studio finds the drop and the beat grid.\n2. «Idea» in one line; «Faceless hero»: pick a mask, a visor, porcelain, a hood or a silhouette.\n3. «Pool writer» → «Write»: 16 shots with roles (hero, atmosphere, impact, riser, close-up).\n4. «Expand»: 3 s «Picture → Scene» chains, each scene with a role and a framing. Change the role on the card; remove a shot by deleting its link to the «Beat montage».\n5. «Shoot all»: pictures, scenes, then the «Beat montage» (kick, snare, drop, captions) and the «Output» with a phone copy up to 10 MB and a cover."
+    "title": "What you give",
+    "w": 320,
+    "h": 900
+   }
+  },
+  {
+   "id": "g-script",
+   "type": "group",
+   "position": {
+    "x": 350,
+    "y": 130
+   },
+   "data": {
+    "title": "Script",
+    "w": 320,
+    "h": 380
+   }
+  },
+  {
+   "id": "g-build",
+   "type": "group",
+   "position": {
+    "x": 3010,
+    "y": -70
+   },
+   "data": {
+    "title": "Assembly",
+    "w": 740,
+    "h": 380
    }
   },
   {
@@ -100,6 +128,17 @@
     },
     "phone": true,
     "cover": true
+   }
+  },
+  {
+   "id": "note",
+   "type": "note",
+   "position": {
+    "x": -30,
+    "y": -560
+   },
+   "data": {
+    "text": "A beat clip in parts.\n\n1. «Song»: upload a track; the studio finds the drop and the beat grid.\n2. «Idea» in one line; «Faceless hero»: pick a mask, a visor, porcelain, a hood or a silhouette.\n3. «Pool writer» → «Write»: 16 shots with roles (hero, atmosphere, impact, riser, close-up).\n4. «Expand»: 3 s «Picture → Scene» chains, each scene with a role and a framing. Change the role on the card; remove a shot by deleting its link to the «Beat montage».\n5. «Make the video»: pictures, scenes, then the «Beat montage» (kick, snare, drop, captions) and the «Output» with a phone copy up to 10 MB and a cover."
    }
   }
  ],

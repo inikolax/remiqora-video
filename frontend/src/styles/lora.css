@@ -1,0 +1,150 @@
+/* Stage 4 of the creation flow: the LoRA
+   catalogue in the Library, «Мои виды», the record's and the look's dialogs, «LoRA персонажа», the video's LoRA on
+   step «Съёмка» and its catalogue drawer. Every class is lx- (the picker's list items: la-). */
+
+/* ---------- the picker's list (components/LoraAdd.vue, RouteLora.vue): the type and the trigger ---------- */
+.la-item.la-rich { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; white-space: normal; }
+.la-nm { display: flex; align-items: center; gap: 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.la-badge { flex: none; padding: 0 6px; border: 1px solid var(--rule-3); border-radius: 999px; color: var(--soft); font-size: 10.5px; line-height: 16px; font-weight: 500; }
+.la-badge.warn { border-color: var(--warn); color: var(--warn); }
+.rl-item .la-badge { margin-left: auto; }
+.la-hint { max-width: 100%; color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- shared bits ---------- */
+.lx-kind { display: inline-block; padding: 1px 8px; border: 1px solid var(--rule-3); border-radius: 999px; color: var(--soft); font-size: 11px; font-weight: 500; white-space: nowrap; }
+.lx-kind.warn { border-color: var(--warn); color: var(--warn); }
+.lx-mut { color: var(--muted); }
+.lx-mut.warn, .lib-note.warn, small.warn, .lx-warn { color: var(--warn); }
+.lx-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid var(--rule-2); border-radius: 10px; background: var(--field); }
+.lx-seg button { min-height: 32px; padding: 0 11px; border: 0; border-radius: 8px; background: none; color: var(--soft); font-size: 13px; white-space: nowrap; }
+.lx-seg button[aria-checked="true"] { background: var(--accent-bg); color: #fff; box-shadow: inset 0 0 0 1px var(--accent); }
+.lx-seg button:disabled { opacity: .4; cursor: default; }
+.btn.lx-sm { min-height: 34px; padding: 0 12px; font-size: 13px; }
+.btn.lx-sm.acc { border-color: var(--accent); color: var(--accent-hi); }
+.btn.lx-main { border: 0; background: var(--grad); color: #fff; font-weight: 600; }
+.lx-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.lx-sp { flex: 1; }
+.lx-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 4px 0 10px; border: 1px solid var(--rule-2); border-radius: 9px; background: var(--field); font-size: 13px; }
+.lx-chip small { color: var(--muted); }
+.lx-chip select { border: 0; background: none; color: var(--text); font-weight: 600; min-height: 30px; max-width: 160px; }
+.lx-chip select option { background: var(--panel); }
+.lx-menu-w { position: relative; }
+.lx-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 50; display: flex; flex-direction: column; min-width: 180px; padding: 4px; border: 1px solid var(--rule-2); border-radius: 10px; background: var(--panel); box-shadow: 0 12px 30px rgba(0, 0, 0, .5); }
+.lx-menu button { min-height: 34px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: var(--text); text-align: left; font-size: 13px; }
+.lx-menu button:hover { background: var(--hover); }
+.lx-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.lx-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lx-card code, .lx-at code, .lx-row code, .lx-di code, .lx-note code { font: 12px "JetBrains Mono", Consolas, monospace; color: var(--accent-hi); overflow-wrap: anywhere; }
+
+/* ---------- the Library's «LoRA» ---------- */
+.lx-sec { min-width: 0; }
+.lx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; }
+.lx-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 13px; border: 1px solid var(--rule); border-radius: 12px; background: var(--panel); }
+.lx-card:hover { border-color: var(--rule-3); }
+.lx-card.lx-q { border-style: dashed; }
+.lx-sw { width: 38px; height: 38px; border-radius: 9px; flex: none; background: var(--field); border: 1px dashed var(--rule-3); }
+.lx-card:not(.lx-q) .lx-sw { border: 0; }
+.lx-body { min-width: 0; }
+.lx-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lx-title b { font-size: 14px; overflow-wrap: anywhere; }
+.lx-card p, .lx-look p { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.lx-to { font-size: 12.5px; }
+.lx-card .lx-to.hi, .lx-look .lx-to.hi { color: var(--accent-hi); }
+.lx-drop { margin-top: 14px; padding: 18px; border: 1px dashed var(--rule-3); border-radius: 12px; color: var(--muted); font-size: 13px; text-align: center; }
+.lx-drop.over { border-color: var(--accent); background: var(--accent-bg); }
+
+/* ---------- the Library's «Виды» ---------- */
+.lx-lgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; }
+.lx-look { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--rule); border-radius: 12px; background: var(--panel); }
+.lx-tile { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.lx-look .lx-body { padding: 12px 14px 14px; }
+.lx-look h3 { margin: 0; font-size: 15px; font-weight: 600; }
+
+/* ---------- dialogs and the drawer ---------- */
+.lx-ov { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; padding: 16px; overflow: auto; background: rgba(0, 0, 0, .7); }
+.lx-dlg { width: min(600px, 100%); border: 1px solid var(--rule-2); border-radius: 14px; background: var(--panel); box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
+.lx-hd { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--rule); }
+.lx-hd h2 { margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.lx-x { margin-left: auto; }
+.lx-bd { padding: 4px 18px 14px; }
+.lx-ft { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 14px 18px; border-top: 1px solid var(--rule); }
+.lx-r { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 14px; align-items: center; padding: 11px 0; border-top: 1px solid var(--rule); }
+.lx-r:first-child { border-top: 0; }
+.lx-r > span:first-child { color: var(--muted); font-size: 13px; }
+.lx-v { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.lx-v.lx-col { flex-direction: column; align-items: stretch; }
+.lx-grow { flex: 1 1 220px; min-width: 0; }
+.lx-note { flex-basis: 100%; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.lx-note.warn { color: var(--warn); }
+.lx-link { border: 0; background: none; color: var(--accent-hi); padding: 0 4px; }
+.lx-at { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 11px; padding: 9px 11px; border: 1px solid var(--rule-2); border-radius: 10px; background: var(--field); }
+.lx-at-t { flex: 1 1 160px; min-width: 0; }
+.lx-at-t b { font-size: 13.5px; }
+.lx-at-t small { display: block; font-size: 12px; color: var(--muted); }
+.lx-actor .lx-at { margin-bottom: 6px; }
+.lx-ov-side { place-items: stretch end; padding: 0; }
+.lx-drawer { display: flex; flex-direction: column; gap: 10px; width: min(420px, 100vw); height: 100%; padding: 16px; overflow: auto; border-left: 1px solid var(--rule-2); background: var(--panel); }
+.lx-drawer header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lx-drawer h3 { margin: 0; font-size: 16px; }
+.lx-dlist { display: flex; flex-direction: column; gap: 8px; }
+.lx-di { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--rule); border-radius: 10px; }
+.lx-di.off { opacity: .55; }
+.lx-di .lc { flex: 1 1 140px; }
+.lx-others summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 6px 0; }
+
+/* ---------- «LoRA в этом ролике» (step «Съёмка») ---------- */
+.lx-vl { padding: 16px; border: 1px solid var(--rule); border-radius: 12px; background: var(--panel); min-width: 0; }
+.lx-vl h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.lx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 11px; padding: 9px 0; border-top: 1px solid var(--rule); }
+.lx-row:first-of-type { border-top: 0; }
+.lx-row.dim .lx-row-t { opacity: .7; }
+.lx-row-t { flex: 1 1 200px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.lx-row-t b { font-weight: 600; font-size: 13.5px; overflow-wrap: anywhere; }
+.lx-row-t small { flex-basis: 100%; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.lx-row-t small.warn { color: var(--warn); }
+.lx-str { margin-left: auto; font-size: 12.5px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.lx-tog { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 13px; color: var(--soft); }
+.lx-tog svg { color: var(--ok-hi); }
+.lx-sub { margin: 16px 0 4px; font-size: 13px; font-weight: 600; }
+.lx-sub small { font-weight: 400; }
+
+/* ---------- the home's «Съёмка»: what came with the look and the actors ---------- */
+.lx-auto { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 10px; border: 1px solid var(--accent); border-radius: 99px; background: var(--accent-bg); font-size: 12.5px; }
+.lx-auto small { color: var(--muted); }
+
+@media (max-width: 560px) {
+  .lx-r { grid-template-columns: 1fr; }
+  .lx-ov:not(.lx-ov-side) { place-items: start center; }
+  .lx-tools .lx-sp { display: none; }
+}
+
+/* the Library's LoRA shelf: the bar of «Актёры» / «Предметы» (.aw-bar) with the model and the folder actions; the
+   unsorted files folded into one group of compact rows under the sorted cards */
+.lx-bar { margin-bottom: 14px; }
+.lx-bar-acts { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.lx-group { margin-top: 16px; border: 1px dashed var(--rule-3); border-radius: 12px; background: var(--panel); }
+.lx-group.open { border-style: solid; border-color: var(--rule-2); }
+.lx-group-h { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; width: 100%; padding: 14px 16px; border: 0; border-radius: 12px;
+  background: none; color: var(--text); text-align: left; cursor: pointer; }
+.lx-group-h:hover { background: var(--hover); }
+.lx-group-t { display: inline-flex; align-items: center; gap: 8px; }
+.lx-group-t b { font-size: 15px; font-weight: 600; }
+.lx-group-n { padding: 1px 8px; border: 1px solid var(--warn); border-radius: 999px; color: var(--warn); font-size: 12px; font-variant-numeric: tabular-nums; }
+.lx-group-h small { grid-column: 1; max-width: 90ch; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.lx-group-tg { grid-column: 2; grid-row: 1 / span 2; display: inline-flex; align-items: center; gap: 6px; color: var(--accent-hi); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.lx-group-tg .ic { transition: transform .15s; }
+.lx-group.open .lx-group-tg .ic { transform: rotate(180deg); }
+.lx-un-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); column-gap: 24px; padding: 0 16px 8px; border-top: 1px solid var(--rule); }
+.lx-un-list .lx-row.lx-un:first-of-type { border-top: 0; }
+.lx-un .btn { flex: none; }
+@media (max-width: 640px) {
+  .lx-bar .lib-search { flex-basis: 100%; max-width: none; order: 1; }
+  .lx-bar h2 { flex: 1; }
+  .lx-bar .aw-kinds { order: 2; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+  .lx-bar .lx-chip { order: 3; }
+  .lx-bar .lx-sp { display: none; }
+  .lx-group-h { grid-template-columns: minmax(0, 1fr); }
+  .lx-group-tg { grid-column: 1; grid-row: auto; }
+  .lx-un-list { padding: 0 12px 6px; }
+}
+.lx-un .lx-row-t small { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

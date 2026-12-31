@@ -6,24 +6,23 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '../Icon.vue'
 import ShootConfirm from './ShootConfirm.vue'
-import LoraSet from '../LoraSet.vue'
+import VideoLoras from '../project/VideoLoras.vue'
 import HelpQ from '../HelpQ.vue'
 import ModelPick from '../ModelPick.vue'
-import { S, lorasFor } from '../../lib/store'
+import { S } from '../../lib/store'
 import { P, output, projectCall, scheduleSave, startRender } from '../../lib/project'
 import { useShoot } from '../../lib/shoot'
 import { dec, mins, mmss } from '../../lib/format'
 import type { Plan } from '../../lib/types'
 
 const { t } = useI18n()
-const props = defineProps<{ p: Plan }>()
-const { st, q, cur, eta, done, mainLabel, mainIcon, note, model, modelWarn, foreign, quick } = useShoot(() => props.p)
+// `inFlow`: under «Съёмка» on the video's screen - the model and the quality are the video line's, the main button the ribbon's
+const props = defineProps<{ p: Plan; inFlow?: boolean }>()
+const { st, q, cur, eta, done, mainLabel, mainIcon, note, model, modelWarn, quick } = useShoot(() => props.p)
 // a long shoot asks first («Перед съёмкой»); only the assembly left - straight away
 const ask = ref(false)
 const shoot = () => { if (quick.value) startRender(); else ask.value = true }
 const waiting = computed(() => P.after?.pid === P.proj?.id)
-const used = computed(() => (st.value.loras || []) as { id: string; name: string; strength: number }[])
-const rest = computed(() => lorasFor(st.value.video_model || 'h3').filter((l) => l.verdict !== 'blocked' && !used.value.some((u) => u.id === l.id)))
 const setQuality = (id: string) => { st.value.quality = id; scheduleSave('settings') }
 
 // the model: another one shoots every scene anew (its shots have keys of their own); the old ones stay in the cache.
@@ -38,14 +37,10 @@ function setModel(id: string) {
   if (!to.track) st.value.track_sync = false
   scheduleSave('settings')
 }
+const videoSecs = computed(() => props.p.scenes.reduce((a, x: any) => a + (x.seconds || 5), 0))   // the models' times are for the whole video
 const sizeOf = (id: string) => model.value?.sizes[id]?.w || q.value.find((x) => x.id === id)?.w
 const synced = computed(() => !!st.value.track_sync && !!model.value?.track)
 function setSync(e: Event) { st.value.track_sync = (e.target as HTMLInputElement).checked; scheduleSave('settings') }
-function addLora(e: Event) {
-  const l = S.loras.find((x) => x.id === (e.target as HTMLSelectElement).value)
-  if (l) { st.value.loras = [...used.value, { id: l.id, name: l.name, strength: l.strength ?? 0.8 }]; scheduleSave('settings') }
-}
-const delLora = (i: number) => { st.value.loras.splice(i, 1); scheduleSave('settings') }
 
 // the output
 const o = computed(() => output(st.value))
@@ -82,21 +77,16 @@ function noMusic(e: Event) {
 
 <template>
   <section class="shoot">
-    <div class="stack" style="gap:8px"><span class="lbl">{{ t('idea.model') }} <HelpQ id="shoot" term="Модель" /></span>
-      <ModelPick :model-value="st.video_model" compact @update:model-value="setModel" />
+    <p v-if="inFlow" class="muted small">{{ t('flow.v.shootNote') }}</p>
+    <div v-if="inFlow && modelWarn.length" class="stack" style="gap:8px"><div v-for="x in modelWarn" :key="x" class="warn-line"><Icon name="warn" :size="14" /><span>{{ x }}</span></div></div>
+    <div v-if="!inFlow" class="stack" style="gap:8px"><span class="lbl">{{ t('idea.model') }} <HelpQ id="shoot" term="Модель" /></span>
+      <ModelPick :model-value="st.video_model" compact :quality="st.quality" :seconds="videoSecs" @update:model-value="setModel" />
       <div v-for="x in modelWarn" :key="x" class="warn-line"><Icon name="warn" :size="14" /><span>{{ x }}</span></div>
       <span v-if="model && model.id !== 'h3'" class="muted" style="font-size:12px">{{ t('board.shoot.otherModel', { m: model.name }) }}</span></div>
-    <div class="stack" style="gap:8px"><span class="lbl">{{ t('board.shoot.quality') }} <HelpQ id="shoot" term="Качество" /></span>
+    <div v-if="!inFlow" class="stack" style="gap:8px"><span class="lbl">{{ t('board.shoot.quality') }} <HelpQ id="shoot" term="Качество" /></span>
       <div class="seg"><button v-for="x in q" :key="x.id" type="button" :class="{ on: x.id === cur.id }" @click="setQuality(x.id)">{{ x.id === 'final' ? t('board.quality.final') : t('board.quality.draft') }}<small>{{ sizeOf(x.id) }} · ~{{ mins(eta(x)) }}</small></button></div></div>
-    <div class="stack" style="gap:8px"><div class="sec-head"><span class="lbl">LoRA <HelpQ id="shoot" term="LoRA" /></span>
-        <select v-if="rest.length" class="ghost" :aria-label="t('board.shoot.addLora')" value="" @change="addLora"><option value="">{{ t('board.shoot.fromLibrary') }}</option><option v-for="l in rest" :key="l.id" :value="l.id">{{ l.name }}</option></select></div>
-      <div v-for="(u, i) in used" :key="u.id" class="lora"><span :title="u.name">{{ u.name }}</span>
-        <input type="range" min="0" max="1.5" step="0.05" :value="u.strength" :aria-label="t('board.shoot.strengthOf', { x: u.name })" @input="u.strength = +($event.target as HTMLInputElement).value" @change="scheduleSave('settings')">
-        <b>{{ (+u.strength).toFixed(2) }}</b><button type="button" :aria-label="t('board.shoot.removeX', { x: u.name })" @click="delLora(i)">×</button></div>
-      <span v-if="!used.length" class="muted" style="font-size:13px">{{ t('board.takes.loraMode.none') }}</span>
-      <span v-if="model && used.some((u) => foreign(u.id))" class="warn-line"><Icon name="warn" :size="14" />{{ t('board.shoot.foreignLora', { m: model.name }) }}</span></div>
-    <div class="stack" style="gap:8px"><span class="lbl">{{ t('loraset.pics') }} <small>{{ t('loraset.picsSub') }}</small></span>
-      <LoraSet pics-only :pics="st.pic_loras || {}" @update:pics="st.pic_loras = $event; scheduleSave('settings')" /></div>
+    <!-- «LoRA в этом ролике»: the look's, the actors', by hand, the scenes' own, the pictures' - with their origins (stage 4) -->
+    <VideoLoras />
 
     <div v-if="!trk" class="stack" style="gap:8px"><span class="lbl">{{ t('board.shoot.music') }} <HelpQ id="shoot" term="Музыка" /></span>
       <label class="btn" style="cursor:pointer"><Icon name="music" />{{ t('board.shoot.ownTrack') }}<input type="file" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg" hidden @change="trackUp(($event.target as HTMLInputElement).files?.[0])"></label>
@@ -127,10 +117,12 @@ function noMusic(e: Event) {
       <label class="check-row" :title="t('board.shoot.fpsTitle')">
         <input type="checkbox" :checked="o.fps48" @change="setOut({ fps48: ($event.target as HTMLInputElement).checked })">{{ t('board.shoot.fps48') }}</label></div>
 
+    <template v-if="!inFlow">
     <router-link v-if="done" class="primary" :to="`/p/${P.proj!.id}/video`"><Icon name="play" :size="18" />{{ t('board.shoot.openVideo') }} · {{ done.video_up ? '1080p' : done.width }}</router-link>
     <button v-else-if="waiting" type="button" class="primary" disabled><i class="spin" />{{ t('board.pre.waiting') }}</button>
     <button v-else type="button" class="primary" @click="shoot"><Icon :name="mainIcon" :size="18" />{{ mainLabel }} · ~{{ mins(eta(cur)) }}</button>
     <ShootConfirm :p="p" :open="ask" @close="ask = false" />
+    </template>
     <span class="foot-note">{{ note }}<br>{{ t('board.shoot.fixNote') }}</span>
   </section>
 </template>

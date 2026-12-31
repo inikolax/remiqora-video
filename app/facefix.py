@@ -32,7 +32,7 @@ from typing import Iterator, Optional
 
 import numpy as np
 
-from . import checks, config, i18n, jobs, picture
+from . import checks, config, i18n, jobs, picture, proc
 from .engine import graphs, other_graphs
 from .engine.comfy import COMFY, EngineError, output_files
 from .v2v import FPS, _ffmpeg, probe
@@ -80,8 +80,8 @@ class Run:
 # ---------------------------------------------------------------------------------------------------------------
 def _frames(path: Path, w: int, h: int) -> Iterator[np.ndarray]:
     """The clip's frames one by one (BGR), never the whole clip in memory (15 s of 1344×768 is 1 GB)."""
-    p = subprocess.Popen([config.FFMPEG, "-v", "error", "-i", str(path), "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
-                         stdout=subprocess.PIPE, creationflags=NO_WINDOW)
+    p = proc.popen([config.FFMPEG, "-v", "error", "-i", str(path), "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
+                   stdout=subprocess.PIPE, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
     n = w * h * 3
     try:
         while True:
@@ -96,6 +96,8 @@ def _frames(path: Path, w: int, h: int) -> Iterator[np.ndarray]:
             yield np.frombuffer(bytes(buf), np.uint8).reshape(h, w, 3)
     finally:
         p.stdout.close()
+        if p.poll() is None:   # left early (an error, a cancel): ffmpeg would block on a full pipe
+            proc.kill_tree(p)
         p.wait()
 
 
@@ -110,7 +112,7 @@ class _Writer:
             args += ["-t", f"{length:.4f}"]
         args += ["-c:v", "libx264", "-crf", str(crf), "-preset", "medium" if audio_from else "fast", "-pix_fmt", "yuv420p",
                  *(["-movflags", "+faststart"] if audio_from else []), str(dest)]
-        self.p = subprocess.Popen(args, stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
+        self.p = proc.popen(args, stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
 
     def write(self, frame: np.ndarray) -> None:
         self.p.stdin.write(np.ascontiguousarray(frame).tobytes())
@@ -489,9 +491,12 @@ async def make_many(job: jobs.Job, items: list[dict], on_item=None) -> list[dict
         for x in jobs_:
             for f in list(work.glob(f"{x['it']['dest'].stem}*")) + list(x["outs"]):
                 if os.environ.get("FACEFIX_KEEP"):
-                    shutil.move(str(f), keep / f.name)
+                    try:
+                        shutil.move(str(f), keep / f.name)
+                    except OSError:
+                        pass
                 else:
-                    f.unlink(missing_ok=True)
+                    proc.unlink(f)   # never raises: the job's own error or cancellation stays what it is
     return notes
 
 

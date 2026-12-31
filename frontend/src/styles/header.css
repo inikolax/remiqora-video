@@ -1,0 +1,184 @@
+/* The header (AppHeader.vue, ProjectRail.vue, StatusBar.vue, CloudChip.vue). One band, 61 px with its rule (the pages
+   count on that height), in two halves: on the left - where you are (the brand, the video, its stages); on the right -
+   the machine (the cloud chip, the card's button with two level meters) and the pages. Every control is 40 px high
+   with a 10 px corner. A grid, so the columns give way in a known order: the card's words first, then the video's
+   name; the stages keep their words and move to a row of their own when the window is narrow. Loaded last. */
+.top { position: relative; display: grid; align-items: center; gap: 8px 14px; padding: 10px 24px; min-height: 61px;
+  grid-template-columns: auto minmax(0, auto) auto minmax(0, 1fr) auto minmax(0, auto) auto;
+  border-bottom: 1px solid var(--rule); background: var(--panel); }
+.head .top { position: relative; }   /* the job's line and the phone's menus hang on it */
+.top > *, .rail-who, .rail-stages, .rail-note { grid-row: 1; }
+
+/* ---- the brand ---- */
+.brand { grid-column: 1; display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; border-radius: 10px; }
+.brand .mark { display: flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--grad); }
+.brand-t { display: var(--wordmark, flex); flex-direction: column; }
+.brand-t b { font: 600 16px/22px var(--ui); white-space: nowrap; }
+.brand-t small { display: none; font: 400 12px/16px var(--ui); color: var(--muted); white-space: nowrap; }
+@media (min-width: 1700px) { .top:not(:has(.rail-stages)) .brand-t small { display: block; } }
+
+/* ---- the rail: which video (a switch to the recent ones), then its stages, each with its state in a small line ---- */
+.rail { display: contents; }
+.rail-who { grid-column: 2; position: relative; min-width: 0; }
+.rail-name { display: flex; align-items: center; gap: 8px; height: 40px; width: 100%; max-width: 240px; padding: 0 10px 0 12px; border: 1px solid var(--rule);
+  border-radius: 10px; background: var(--field); color: var(--text); cursor: pointer; }
+.rail-name:hover, .rail-name[aria-expanded="true"] { border-color: var(--rule-3); }
+.rail-name b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px/1.2 var(--ui); }
+.rail-name svg { flex: none; color: var(--muted); }
+.rail-menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 40; width: min(340px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 2px;
+  padding: 8px; border: 1px solid var(--rule-2); border-radius: 12px; background: var(--panel); box-shadow: 0 16px 40px rgba(0, 0, 0, .45); }
+.rail-menu-h { padding: 4px 8px 8px; font-size: 12px; color: var(--muted); }
+.rail-menu a { display: flex; align-items: center; gap: 9px; padding: 8px; border-radius: 8px; color: var(--soft); text-decoration: none; font-size: 14px; }
+.rail-menu a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-menu a .ic { flex: none; color: var(--muted); }
+.rail-menu a:hover, .rail-menu a:focus-visible { background: var(--field); color: #fff; outline: none; }
+.rail-menu a.on { background: var(--accent-bg); color: #fff; }
+.rail-menu .rail-all { margin-top: 4px; border-top: 1px solid var(--rule); border-radius: 0 0 8px 8px; padding-top: 10px; color: var(--muted); }
+
+.rail-stages { grid-column: 3; display: flex; align-items: stretch; gap: 8px; }
+.stage { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 1px; flex: none; min-height: 40px; padding: 3px 10px;
+  border-radius: 10px; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.stage + .stage::before { content: ""; position: absolute; left: -7px; top: 50%; width: 6px; height: 1px; background: var(--rule-3); }   /* the way from stage to stage */
+.stage b { display: inline-flex; align-items: center; gap: 5px; font: 500 14px/1.25 var(--ui); color: inherit; }
+.stage small { font-size: 12px; line-height: 1.25; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stage small em { font-style: normal; color: var(--warn); }
+.stage small em.after { margin-left: 6px; }   /* after the text «18 сцен» */
+.stage.done b { color: var(--soft); }
+.stage.idea b .ic { color: var(--ok); }
+a.stage:hover { background: var(--field); }
+a.stage:hover b { color: #fff; }
+.stage.on { background: var(--accent-bg); }
+.stage.on b { color: #fff; font-weight: 600; }
+.stage.on small { color: var(--soft); }
+.stage.off { opacity: .45; }
+.stage:focus-visible, .rail-name:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: -2px; }
+/* how much of the video is shot: a line along the stage's foot */
+.stage-fill { position: absolute; left: 10px; bottom: 3px; height: 2px; max-width: calc(100% - 20px); border-radius: 1px; background: var(--grad); }
+.rail-note { grid-column: 3; display: inline-flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+
+/* ---- the cloud chip (its look is in CloudChip.vue) ---- */
+.top > .cloud-chip { grid-column: 5; }
+
+/* ---- the card's button: a dot, a few words, the job's share and the queue, two level meters; the rest is in its panel ---- */
+.top .statusbar { grid-column: 6; justify-self: end; display: flex; align-items: center; justify-content: flex-end; min-width: 0; max-width: 100%; min-height: 0; padding: 0; border: 0; background: none; font-size: 13px; }
+.top .act { flex: 0 1 auto; min-width: 0; }
+.top .act-btn { height: 40px; min-width: 0; max-width: min(100%, 480px); margin: 0; padding: 0 10px 0 12px; gap: 8px; border: 1px solid var(--rule); border-radius: 10px; background: var(--deep); overflow: hidden; }
+.top .act.on .act-btn { border-color: color-mix(in srgb, var(--c) 45%, var(--rule)); }
+.top .act-btn:hover { background: var(--field); }
+.top .act-btn:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: -2px; }
+.act-text { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.act-held { color: var(--muted); }
+.top .act-pct { display: inline-flex; gap: 6px; flex: none; }
+.act-left { color: var(--muted); display: var(--act-left, inline); }
+.act-q { flex: none; padding: 1px 7px; border-radius: 9px; background: var(--rule-2); color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+.top .act-panel { left: auto; right: 0; }
+/* the running job's stop: beside the card's button, red on hover */
+.top .act.on { display: flex; align-items: center; gap: 6px; }
+.act-stop { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 1px solid var(--rule); border-radius: 10px;
+  background: var(--deep); color: color-mix(in srgb, var(--bad) 75%, var(--soft)); cursor: pointer; }
+.act-stop:hover { border-color: var(--bad); color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--deep)); }
+.act-stop:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+.jobline { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; z-index: 1; }
+/* the two meters, as a mixing desk's level bars: the bar alone; its name and number beside it on a wide window */
+.act-btn .vu { display: inline-flex; align-items: center; gap: var(--vu-gap, 4px); flex: none; align-self: stretch; margin-left: 2px; padding-left: 10px; border-left: 1px solid var(--rule); overflow: visible; }
+.act-btn .vu-m { display: inline-flex; align-items: center; gap: 6px; flex: none; overflow: visible; color: var(--muted); }
+.act-btn .vu-b { display: flex; flex-direction: column-reverse; flex: none; width: 5px; height: 22px; border-radius: 2.5px; background: var(--rule-2); overflow: hidden; }
+.vu-b i { display: block; flex: none; width: 100%; background: var(--accent); transition: height .5s; }
+.vu-b i.warn { background: var(--warn); }
+.vu-b i.bad { background: var(--bad); }
+.act-btn .vu-m em, .act-btn .vu-m b { display: var(--vu-n, none); overflow: visible; font-style: normal; }
+.act-btn .vu-m b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
+.act-btn .vu-m b small { color: var(--muted); font-size: 13px; font-weight: 400; }
+@media (prefers-reduced-motion: reduce) { .vu-b i { transition: none; } }
+
+/* ---- the pages and the language ---- */
+.top-more { grid-column: 7; display: flex; align-items: center; }
+.top-menu-btn { display: none; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--rule); border-radius: 10px; background: none; color: var(--soft); cursor: pointer; }
+.top-menu-btn:hover, .top-menu-btn[aria-expanded="true"] { background: var(--field); color: #fff; }
+.top-nav { display: flex; align-items: center; gap: 10px; }
+.top-pages { display: flex; align-items: center; gap: 6px; }
+/* the places (Библиотека, Лаборатория) read as buttons: bright 15 px text, an outline, the icon in the accent's light tone
+   (grey 14 px links were too small to see) */
+.nav-l { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; height: 40px; width: var(--nav-w, auto); padding: var(--nav-pad, 0 14px); border: 1px solid var(--rule); border-radius: 10px;
+  background: #ffffff08; color: var(--text); font: 600 15px/1 var(--ui); text-decoration: none; white-space: nowrap; cursor: pointer; }
+.nav-l .ic { color: var(--accent-hi); }
+.nav-l > span { display: var(--nav-lbl, inline); }
+.nav-l:hover { background: var(--field); color: #fff; border-color: var(--rule-3, #4a4a5a); }
+.nav-l:hover .ic { color: var(--text); }
+.nav-l.on { background: var(--accent-bg); color: #fff; border-color: var(--accent); }
+.nav-l.on .ic { color: var(--accent-hi); }
+.nav-l:focus-visible, .top-menu-btn:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: -2px; }
+/* «Настройки» and «Справка»: tools, not places - the icon alone (the name is its title and label) */
+.nav-l.util { width: 40px; padding: 0; border-color: transparent; background: none; }
+.nav-l.util .ic { color: var(--soft); }
+.nav-l.util > span { display: none; }
+.nav-sep { flex: none; width: 1px; height: 20px; margin: 0 6px; background: var(--rule); }
+.top .lang-seg { padding: 3px; border-radius: 10px; }
+.top .lang-seg button { min-width: 30px; height: 32px; padding: 0 7px; border-radius: 7px; }
+@media (max-width: 760px) { .lang-seg button { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; } }
+
+/* ---- what gives way, by width ---- */
+/* the numbers beside the meters: only where nothing is squeezed for them */
+@media (min-width: 1700px) { .top:not(:has(.rail-stages)):not(:has(.cloud-chip)) { --vu-n: inline; --vu-gap: 14px; } }
+@media (min-width: 1900px) { .top:not(:has(.cloud-chip)) { --vu-n: inline; --vu-gap: 14px; } }
+@media (min-width: 2200px) { .top { --vu-n: inline; --vu-gap: 14px; } }
+/* a video's stages and the cloud chip together: the pages are icons, the brand is its mark */
+@media (max-width: 1899px) { .top:has(.rail-stages):has(.cloud-chip) { --nav-lbl: none; --nav-w: 40px; --nav-pad: 0; --wordmark: none; } }
+/* a video's stages: the brand is its mark, the time left is in the panel */
+@media (max-width: 1599px) {
+  .top:has(.rail-stages) { --wordmark: none; --act-left: none; }
+  .rail-name { max-width: 200px; }
+}
+@media (max-width: 1399px) {
+  .top { gap: 8px 12px; padding: 10px 16px; }
+  .rail-name { max-width: 160px; }
+  .stage { padding: 3px 8px; }
+}
+/* below 1280 a video's stages or the cloud chip leave no room for the pages' names: icons (labels fit at 1280, measured) */
+@media (max-width: 1279px) { .top:has(.rail-stages), .top:has(.cloud-chip) { --nav-lbl: none; --nav-w: 40px; --nav-pad: 0; } }
+/* the stages on a row of their own - a strip that scrolls, its current stage brought into view (ProjectRail) */
+@media (max-width: 1599px) {
+  .top:has(.cloud-chip) .rail-stages { grid-column: 1 / -1; grid-row: 2; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+}
+@media (max-width: 1180px) {
+  .top { --nav-lbl: none; --nav-w: 40px; --nav-pad: 0; --act-left: none; }
+  .top .rail-stages { grid-column: 1 / -1; grid-row: 2; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .rail-note > span { display: none; }
+  .nav-sep { margin: 0 2px; }
+}
+@media (max-width: 900px) {
+  .top { --wordmark: none; }
+  .top > .cloud-chip { grid-column: 1 / -1; grid-row: 2; justify-self: start; max-width: 100%; }
+  .top:has(.cloud-chip) .rail-stages { grid-row: 3; }
+  .rail-stages { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding-right: 24px; }
+}
+/* a phone: the mark, the video, the card's dot with the job's share and the meters, the menu (the pages and the language) */
+@media (max-width: 640px) {
+  .top { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 8px; padding: 10px 12px; }
+  .rail-who { grid-column: 2; position: static; }
+  .rail-name { max-width: none; }
+  .top .statusbar { grid-column: 3; }
+  .top-more { grid-column: 4; }
+  .top .rail-note { grid-column: 1 / -1; grid-row: 2; white-space: normal; }
+  .top:has(.cloud-chip) .rail-note { grid-row: 3; }
+  .rail-note > span { display: inline; }
+  .top .act { position: static; }
+  .top .act-text { display: none; }
+  .top .act-btn { padding: 0 10px; }
+  .act-btn .vu { margin-left: 0; }
+  .rail-menu, .top .act-panel, .top-nav { left: 12px; right: 12px; top: 56px; width: auto; }
+  .top-menu-btn { display: inline-flex; }
+  .top-nav { display: none; position: absolute; z-index: 40; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px; border: 1px solid var(--rule-2); border-radius: 12px;
+    background: var(--panel); box-shadow: 0 16px 40px rgba(0, 0, 0, .45); }
+  .top-nav.open { display: flex; }
+  .top-pages { flex-direction: column; align-items: stretch; }
+  .top-nav .nav-l { width: auto; justify-content: flex-start; padding: 0 10px; }
+  .top-nav .nav-l > span { display: inline; }
+  .nav-sep { display: none; }
+  .top .lang-seg { align-self: flex-start; }
+}
+
+/* «Собрать граф» is an experiment: a small tag on its nav button */
+.nav-l .exp-tag { font-style: normal; font-size: 10px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; padding: 1px 6px; border-radius: 6px; color: #ffcf7a; background: rgba(255, 180, 60, .14); border: 1px solid rgba(255, 180, 60, .35); display: var(--nav-lbl, inline); }
+/* the names of the pages come first: below 1600 the tag and the search's key give their room to them (both are in the tooltips) */
+@media (min-width: 901px) and (max-width: 1599px) { .top-pages .nav-l .exp-tag, .top .top-search > kbd { display: none; } }

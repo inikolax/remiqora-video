@@ -10,8 +10,12 @@ from . import config
 
 DEFAULT = 0.8
 LO, HI = -5.0, 5.0
-_FILE = config.DATA_DIR / "lora_strength.json"
 _lock = threading.Lock()
+
+
+def _file():
+    """Read at every call: a test points config.DATA_DIR at a temp folder after the import."""
+    return config.DATA_DIR / "lora_strength.json"
 
 
 def key(model: str, rel: str) -> str:
@@ -26,7 +30,7 @@ def key_of(lid: str, model: str) -> str:
 
 def _read() -> dict[str, float]:
     try:
-        return {str(k): float(v) for k, v in json.loads(_FILE.read_text("utf-8")).items()}
+        return {str(k): float(v) for k, v in json.loads(_file().read_text("utf-8")).items()}
     except (OSError, ValueError, AttributeError):
         return {}
 
@@ -49,4 +53,5 @@ def set_(lid: str, model: str, strength: float | None) -> None:
             data.pop(k, None)
         else:
             data[k] = round(min(HI, max(LO, float(strength))), 2)
-        _FILE.write_text(json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True), "utf-8")
+        _file().parent.mkdir(parents=True, exist_ok=True)
+        _file().write_text(json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True), "utf-8")

@@ -124,7 +124,7 @@ def clip_model() -> None:
     ok(videomodels.clip_default() == "ltx23", "nothing installed: LTX 2.3, the model to install")
     ok(clip_api.NewClip(song="x").video_model == "" and autopilot.Autopilot(song="x").video_model == "", "the forms have no fixed model")
     msg = videomodels.missing_text(videomodels.card("ltx23"), ["a.safetensors"])
-    ok("LTX 2.3" in msg and "a.safetensors" in msg and ("Модели и настройки" in msg or "Models and settings" in msg),
+    ok("LTX 2.3" in msg and "a.safetensors" in msg and ("Настройки" in msg or "Settings" in msg),
        f"the missing-model error names the model and where to install it: {msg[:80]}")
 
 

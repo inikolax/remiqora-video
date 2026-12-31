@@ -27,8 +27,10 @@ from . import config, i18n
 
 HIDDEN = 5376   # H3's width: the input side of attn.qkv_proj and mlp.fc1
 PREVIEW_EXT = (".png", ".jpg", ".jpeg", ".webp")
-_H3_KEY = re.compile(r"blocks\.\d+\.(attn\.(qkv_proj|out_proj)|mlp\.(fc1|fc2))\.")
-_IN_KEY = re.compile(r"blocks\.\d+\.(attn\.qkv_proj|mlp\.fc1)\.(lora_A|lora_down)(\.default)?\.weight$")
+# dotted (diffusers / PEFT) or kohya (lora_unet_blocks_0_attn_qkv_proj) names: ComfyUI maps both for H3
+# (comfy/lora.py model_lora_keys_unet); the dotted-only pattern warned «not H3» on real kohya H3 LoRAs
+_H3_KEY = re.compile(r"blocks[._]\d+[._](attn[._](qkv_proj|out_proj)|mlp[._](fc1|fc2))[._]")
+_IN_KEY = re.compile(r"blocks[._]\d+[._](attn[._]qkv_proj|mlp[._]fc1)\.(lora_A|lora_down)(\.default)?\.weight$")
 _LORA_SUFFIX = re.compile(r"\.(lora_A|lora_B|lora_down|lora_up)(\.default)?(\.weight)?$")
 _META_TRIGGERS = ("modelspec.trigger_phrase", "trigger_word", "trigger_words", "trigger", "ss_trigger_word")
 
@@ -60,6 +62,32 @@ class LoraInfo:
         return i18n.L(*self.notes)
 
 
+SIDE_NAME = re.compile(r"scene[-_]emb|[-_]emb\.", re.I)
+SIDE_KEYS = {"video_context", "audio_context"}
+
+
+def is_side_file(path: Path, keys: list[str]) -> bool:
+    """A .safetensors that is no LoRA: a scene embedding (ic-lora-sdr-to-hdr-scene-emb: video_context + audio_context) lies
+    next to the LoRA it belongs to. By its name, or by a tiny header without a single weight-pair key."""
+    return bool(SIDE_NAME.search(path.name)) or (0 < len(keys) <= 4 and set(keys) <= SIDE_KEYS)
+
+
+SLOWMO = re.compile(r"slow[-_ ]?motion[-_ ]?control", re.I)
+SLOW_DEFAULT = 0.5
+
+
+def slow_speed(items: list[dict]) -> float:
+    """Slow-Motion-Control (LTX 2.5's plain LoRA): the speed its item says (0.1-1, default 0.5), 1.0 when no such LoRA is
+    in the list. The LoRA does its work only through LTXVConditioning's frame rate = 24 / speed (other_graphs._ltx_cond)."""
+    for x in items or []:
+        if model_of(x["id"]) == "ltx25" and SLOWMO.search(x["id"].rsplit("/", 1)[-1]):
+            try:
+                return min(1.0, max(0.1, round(float(x.get("speed") or SLOW_DEFAULT), 2)))
+            except (TypeError, ValueError):
+                return SLOW_DEFAULT
+    return 1.0
+
+
 def read_header(path: Path) -> dict:
     with open(path, "rb") as f:
         (n,) = struct.unpack("<Q", f.read(8))
@@ -74,6 +102,25 @@ def _find_preview(path: Path) -> Optional[Path]:
             if cand.exists():
                 return cand
     return None
+
+
+def tag_trigger(meta: dict) -> str:
+    """kohya's `ss_tag_frequency` ({dataset: {tag: count}}): the most frequent tag, when it is a short word (a trigger
+    like "srx_commercial"), else "" - a caption sentence is no trigger."""
+    try:
+        freq = json.loads(meta.get("ss_tag_frequency") or "{}")
+    except (TypeError, ValueError):
+        return ""
+    count: dict[str, int] = {}
+    for tags in freq.values() if isinstance(freq, dict) else []:
+        for t, n in (tags or {}).items() if isinstance(tags, dict) else []:
+            t = str(t).strip()
+            if t:
+                count[t] = count.get(t, 0) + int(n or 0)
+    if not count:
+        return ""
+    top = max(count, key=lambda t: count[t])
+    return top if len(top) <= 40 and len(top.split()) <= 3 else ""
 
 
 def _sidecar_trigger(path: Path) -> str:
@@ -102,21 +149,32 @@ def inspect(path: Path, info: LoraInfo) -> LoraInfo:
     for k in _META_TRIGGERS:
         if not info.trigger and meta.get(k):
             info.trigger = str(meta[k])
+    info.trigger = info.trigger or tag_trigger(meta)
     from . import v2v
     info.v2v = v2v.is_v2v(path, info.model, meta)
     info.ref_down = v2v.ref_down(meta)
+    # the 2.5 list also reads the 2.3 folders: a 2.3 IC-LoRA (3DREAL, CrossView, upscale, ID-LoRA, greenscreen…) there
+    # reads a clip all the same (kept out of the scene LoRAs) but has none of its 2.3 profile - warned below
+    ic23 = info.model == "ltx25" and (bool(v2v._builtin("ltx23", path.stem)) or info.v2v and not v2v._builtin("ltx25", path.stem)
+                                     and not str(meta.get("model_version") or "").startswith("2.5"))
+    info.v2v = info.v2v or ic23
 
     keys = list(header)
+    if is_side_file(path, keys):
+        info.kind, info.verdict = "side", "blocked"
+        info.notes = ("Не LoRA, а вспомогательный файл (например, вложение сцены): в библиотеке его нет.",
+                      "Not a LoRA but a side file (e.g. a scene embedding): left out of the library.")
+        return info
     has = lambda s: any(s in k for k in keys)  # noqa: E731
     info.layers = len({_LORA_SUFFIX.sub("", k) for k in keys if _LORA_SUFFIX.search(k)})
-    info.blocks = len({m.group(0).split(".")[1] for k in keys if (m := re.search(r"blocks\.\d+\.", k))})
+    info.blocks = len({m.group(1) for k in keys if (m := re.search(r"blocks[._](\d+)[._]", k))})
     for k in keys:   # the rank: the small side of a lora_A / lora_down
         if _LORA_SUFFIX.search(k) and ("lora_A" in k or "lora_down" in k):
             info.rank = min(header[k]["shape"])
             break
 
     h3 = sum(1 for k in keys if _H3_KEY.search(k))
-    who = {"h3": "H3", "wan5b": "WAN", "flux2": "FLUX.2"}.get(info.model, "LTX")
+    who = {"h3": "H3", "wan5b": "WAN", "flux2": "FLUX.2", "moss": "MOSS Image"}.get(info.model, "LTX")
     if has("lokr_w"):
         info.kind, info.verdict, info.notes = "lokr", "warn", (f"LoKr: на {who} не проверено.", f"LoKr: not tested on {who}.")
     elif has("hada_w"):
@@ -132,6 +190,11 @@ def inspect(path: Path, info: LoraInfo) -> LoraInfo:
             info.verdict = "warn"
             info.notes = ("Имена слоёв не похожи на FLUX.2 (нет double_blocks / single_blocks). Скорее всего, LoRA от другой модели.",
                           "The layer names don't look like FLUX.2 (no double_blocks / single_blocks). Most likely a LoRA for another model.")
+    elif info.model == "moss":   # its blocks are layers.N.proj.{q,k,v,out,ffn_…} (kohya: lora_unet_layers_N_proj_q)
+        if not any(re.search(r"layers[._]\d+[._]proj[._](q|k|v|qkv|out|ffn)", k) for k in keys):
+            info.verdict = "warn"
+            info.notes = ("Имена слоёв не похожи на MOSS Image (нет layers.N.proj). Скорее всего, LoRA от другой модели.",
+                          "The layer names don't look like MOSS Image (no layers.N.proj). Most likely a LoRA for another model.")
     elif info.model == "wan5b":
         if not (has("self_attn") or has("cross_attn")):
             info.verdict = "warn"
@@ -148,10 +211,17 @@ def inspect(path: Path, info: LoraInfo) -> LoraInfo:
         elif h3:
             info.verdict, info.notes = "warn", ("Похоже на LoRA для H3: такие кладут в папку LoRA для H3.",
                                                "Looks like a LoRA for H3: those go into the H3 LoRA folder.")
-        elif info.model == "ltx23" and re.search(r"19b", path.name, re.I) and not has("to_gate_logits"):
-            # LTX-2 (19B) has the same layers but not 2.3's gates: the file's name is all that tells them apart
-            info.verdict, info.notes = "warn", ("LoRA для LTX-2 (19B), не 2.3: может сработать слабо или иначе.",
-                                               "A LoRA for LTX-2 (19B), not 2.3: it may work weakly or differently.")
+        elif info.model in ("ltx23", "ltx25") and re.search(r"19b", path.name, re.I) and not has("to_gate_logits"):
+            # LTX-2 (19B) has the same layers but not 2.3's / 2.5's gates: the file's name is all that tells them apart
+            v = "2.3" if info.model == "ltx23" else "2.5"
+            info.verdict, info.notes = "warn", (f"LoRA для LTX-2 (19B), не {v}: может сработать слабо или иначе.",
+                                               f"A LoRA for LTX-2 (19B), not {v}: it may work weakly or differently.")
+        elif info.model == "ltx25" and ic23:
+            info.verdict, info.notes = "warn", (
+                "IC-LoRA для LTX 2.3: на 2.5 не проверена, её настройки (подсказка в промте, масштаб) здесь не действуют. "
+                "Снимайте ею на LTX 2.3.",
+                "An IC-LoRA for LTX 2.3: untested on 2.5, its settings (the prompt lead, the scale) do not apply here. "
+                "Use it on LTX 2.3.")
     elif h3 == 0:
         info.verdict = "warn"
         info.notes = ("Имена слоёв не похожи на H3 (нет attn.qkv_proj / mlp.fc1…). Скорее всего, LoRA от другой модели.",
@@ -194,6 +264,8 @@ class Library:
                         comfy_name=str(rel).replace("/", os.sep), size_mb=round(st.st_size / 2**20, 1), mtime=st.st_mtime,
                         model=self.model))
                     self._cache[lid] = cached
+                if cached.kind == "side":
+                    continue
                 cached.preview = _find_preview(p)   # previews can arrive after the LoRA itself
                 out.append(cached)
         for gone in set(self._cache) - seen:
@@ -207,7 +279,8 @@ class Library:
 
 
 LIBRARIES = {"h3": Library(), "ltx23": Library("ltx23", "LTX23_LORA_DIRS"), "ltx25": Library("ltx25", "LTX25_LORA_DIRS"),
-             "wan5b": Library("wan5b", "WAN_LORA_DIRS"), "flux2": Library("flux2", "FLUX2_LORA_DIRS")}   # flux2: the «Картинка» node's
+             "wan5b": Library("wan5b", "WAN_LORA_DIRS"),
+             "moss": Library("moss", "MOSS_LORA_DIRS"), "flux2": Library("flux2", "FLUX2_LORA_DIRS")}   # the pictures' (Krea's: krea_loras.py)
 LIBRARY = LIBRARIES["h3"]
 
 

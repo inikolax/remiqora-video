@@ -28,8 +28,14 @@ from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import WebSocketException
 
 from .. import config, i18n
-from .errors import EngineError, Interrupted
-from .worker import START_TIMEOUT, _worker_message
+from .errors import EngineDown, EngineError, Interrupted
+from .worker import DRAIN_TIMEOUT, FREE_TIMEOUT, LIST_TIMEOUT, START_TIMEOUT, _worker_message
+
+
+def _ours(msg: dict, rid: str) -> bool:
+    """An answer to request `rid`: its id, or none at all (a cloud image of an older studio answers lists and «freed»
+    without one)."""
+    return msg.get("id") in (None, rid)
 
 LOADERS = {"LoadImage": "image", "LoadVideo": "file", "LoadAudio": "audio"}   # node -> its input naming a COMFY_INPUT file
 # RunPod's proxy (Cloudflare) answers 403 to Python's own User-Agent ("Python-urllib/3.13"): every request says who it is
@@ -152,7 +158,7 @@ def _drop(tid: str) -> None:
         pass
 
 
-class _Dropped(EngineError):
+class _Dropped(EngineDown):
     """The link closed before the server answered anything about a run: nothing ran, it can be sent again."""
 
 
@@ -170,6 +176,7 @@ class RemoteWorker:
         self.model = "h3"
         self.folders = None   # the server reads its own folders: jobs.py never restarts us for a local change
         self.stats_pid = None   # no local process holds the models: the header's meters show none
+        self._rid: Optional[str] = None   # the graph running now (interrupt() names it)
 
     # ----- state -----
     @property
@@ -209,20 +216,20 @@ class RemoteWorker:
 
     async def _send(self, msg: dict) -> None:
         if self.ws is None:
-            raise EngineError(i18n.L("Облачный воркер не подключён", "The cloud worker is not connected"))
+            raise EngineDown(i18n.L("Облачный воркер не подключён", "The cloud worker is not connected"))
         try:
             await self.ws.send(json.dumps(msg, ensure_ascii=False))
         except WebSocketException as e:
-            raise EngineError(i18n.L(f"Связь с облачным воркером оборвалась: {e}", f"The connection to the cloud worker broke: {e}")) from e
+            raise EngineDown(i18n.L(f"Связь с облачным воркером оборвалась: {e}", f"The connection to the cloud worker broke: {e}")) from e
 
     async def _next(self, timeout: Optional[float] = None) -> dict:
         try:
             msg = await asyncio.wait_for(self._events.get(), timeout)
         except asyncio.TimeoutError as e:
-            raise EngineError(i18n.L("Облачный воркер не ответил", "The cloud worker did not answer")) from e
+            raise EngineDown(i18n.L("Облачный воркер не ответил", "The cloud worker did not answer")) from e
         if msg.get("event") == "exit":
             self.ws, self.started_at, self.warm = None, None, False
-            raise EngineError(i18n.L("Облачный воркер отключился. ", "The cloud worker went away. ") + str(msg.get("log") or "").strip())
+            raise EngineDown(i18n.L("Облачный воркер отключился. ", "The cloud worker went away. ") + str(msg.get("log") or "").strip())
         return msg
 
     # ----- start / stop -----
@@ -287,10 +294,7 @@ class RemoteWorker:
             if self._dropped():   # the weights on the server are still in its memory: connect again to free them
                 await self.ensure()
             try:
-                async with self._talk:
-                    await self._send({"cmd": "free"})
-                    while (await self._next(120)).get("event") != "freed":
-                        pass
+                await self._ask({"cmd": "free"}, "freed", FREE_TIMEOUT)
                 return
             except EngineError:
                 if attempt == 2 or self.ws is not None:   # not a dropped link: a real error
@@ -298,20 +302,30 @@ class RemoteWorker:
                 await self.ensure()   # RunPod's proxy closed the link (1002): once more on a new one
 
     async def interrupt(self) -> None:
-        if self.ws is not None:
+        if self.ws is not None and self._rid:
             try:
-                await self._send({"cmd": "interrupt"})
+                await self._send({"cmd": "interrupt", "id": self._rid})
             except EngineError:
                 pass
 
+    async def _ask(self, cmd: dict, want: str, timeout: float) -> dict:
+        """One request with its id and its answer; others' answers skipped; `timeout` for the whole request."""
+        async with self._talk:
+            rid = uuid.uuid4().hex
+            await self._send({**cmd, "id": rid})
+            deadline = time.monotonic() + timeout
+            while True:
+                msg = await self._next(max(0.05, deadline - time.monotonic()))
+                if not _ours(msg, rid):
+                    continue
+                if msg.get("event") == want:
+                    return msg
+                if msg.get("event") == "error" and msg.get("id") == rid:
+                    raise EngineError(_worker_message(msg.get("message")) or i18n.L("ошибка облачного воркера", "cloud worker error"))
+
     async def _list(self, cmd: dict) -> list[str]:
         await self.ensure()
-        async with self._talk:
-            await self._send(cmd)
-            while True:
-                msg = await self._next(60)
-                if msg.get("event") == "list":
-                    return list(msg.get("names") or [])
+        return list((await self._ask(cmd, "list", LIST_TIMEOUT)).get("names") or [])
 
     async def lora_names(self) -> list[str]:
         return await self._list({"cmd": "loras"})
@@ -355,7 +369,7 @@ class RemoteWorker:
     @staticmethod
     def _lora_files(graph: dict) -> dict[str, Path]:
         """The LoRA files the graph names (LoraLoader / LoraLoaderModelOnly ...) that lie in a local LoRA folder."""
-        dirs = [d for k in ("LORA_DIRS", "LTX23_LORA_DIRS", "LTX25_LORA_DIRS", "WAN_LORA_DIRS", "KREA_LORA_DIRS", "FLUX2_LORA_DIRS")
+        dirs = [d for k in ("LORA_DIRS", "LTX23_LORA_DIRS", "LTX25_LORA_DIRS", "WAN_LORA_DIRS", "KREA_LORA_DIRS", "MOSS_LORA_DIRS", "FLUX2_LORA_DIRS")
                 for d in getattr(config, k, [])]
         out: dict[str, Path] = {}
         for n in graph.values():
@@ -432,31 +446,79 @@ class RemoteWorker:
     async def _run_once(self, graph: dict, on_node: Callable[[str], None], on_progress: Callable[[int, int, str], None]) -> dict:
         await self.ensure()
         rid = uuid.uuid4().hex
-        async with self._talk:
+        await self._talk.acquire()
+        handed = False   # the drain task releases _talk
+        try:
             await asyncio.to_thread(self._send_inputs, graph)
             await asyncio.to_thread(self._send_loras, graph)
             await self._send({"cmd": "run", "id": rid, "graph": graph})
+            self._rid = rid
             heard = False
+            try:
+                while True:
+                    try:
+                        msg = await self._next()
+                    except EngineError as e:
+                        if not heard and self.ws is None:
+                            raise _Dropped(str(e)) from e
+                        raise
+                    if not _ours(msg, rid):
+                        continue   # an older (cancelled) graph's tail: neither its steps nor «heard»
+                    heard = True
+                    ev = msg.get("event")
+                    if ev == "executing":
+                        on_node(str(msg.get("node")))
+                    elif ev == "progress":
+                        on_progress(int(msg.get("value", 0)), int(msg.get("max", 0)), str(msg.get("node")))
+                    elif msg.get("id") is None:
+                        continue
+                    elif ev == "done":
+                        outputs = msg.get("outputs") or {}
+                        await asyncio.to_thread(self._fetch_outputs, outputs)
+                        return outputs
+                    elif ev == "interrupted":
+                        raise Interrupted(i18n.L("остановлено", "stopped"))
+                    elif ev == "error":
+                        raise EngineError(_worker_message(msg.get("message")) or i18n.L("ошибка облачного воркера", "cloud worker error"))
+            except asyncio.CancelledError:
+                handed = True
+                await asyncio.shield(asyncio.ensure_future(self._drain(rid)))
+                raise
+        finally:
+            self._rid = None
+            if not handed:
+                self._talk.release()
+
+    async def _drain(self, rid: str) -> None:
+        """A cancelled graph on the server: interrupted, its end waited for (DRAIN_TIMEOUT), what it saved anyway
+        removed from the server's disk; the link is restarted when no end comes. Releases _talk."""
+        try:
+            try:
+                await self._send({"cmd": "interrupt", "id": rid})
+            except EngineError:
+                return
+            deadline = time.monotonic() + DRAIN_TIMEOUT
             while True:
-                try:
-                    msg = await self._next()
-                except EngineError as e:
-                    if not heard and self.ws is None:
-                        raise _Dropped(str(e)) from e
-                    raise
-                heard = True
-                ev = msg.get("event")
-                if ev == "executing":
-                    on_node(str(msg.get("node")))
-                elif ev == "progress":
-                    on_progress(int(msg.get("value", 0)), int(msg.get("max", 0)), str(msg.get("node")))
-                elif msg.get("id") not in (None, rid):
-                    continue
-                elif ev == "done":
-                    outputs = msg.get("outputs") or {}
-                    await asyncio.to_thread(self._fetch_outputs, outputs)
-                    return outputs
-                elif ev == "interrupted":
-                    raise Interrupted(i18n.L("остановлено", "stopped"))
-                elif ev == "error":
-                    raise EngineError(_worker_message(msg.get("message")) or i18n.L("ошибка облачного воркера", "cloud worker error"))
+                msg = await self._next(max(0.05, deadline - time.monotonic()))
+                if msg.get("id") == rid and msg.get("event") in ("done", "interrupted", "error"):
+                    if msg.get("event") == "done":
+                        await asyncio.to_thread(self._drop_outputs, msg.get("outputs") or {})
+                    return
+        except EngineError:
+            await self._close()
+        finally:
+            self._talk.release()
+
+    def _drop_outputs(self, outputs: dict) -> None:
+        """A cancelled graph's files on the server: fetched with ?delete=1 and thrown away (the server has no other
+        way to remove them), so its disk does not fill up with them."""
+        for v in (x for node in outputs.values() for x in node.values()):
+            for f in v if isinstance(v, list) else []:
+                if isinstance(f, dict) and f.get("filename"):
+                    rel = "/".join(x for x in (f.get("subfolder", ""), f["filename"]) if x)
+                    try:
+                        with self._http("GET", "/output/" + quote(rel) + "?delete=1") as r:
+                            while r.read(1 << 20):
+                                pass
+                    except (EngineError, OSError):
+                        pass

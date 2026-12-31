@@ -1,7 +1,60 @@
 {
- "name": "Bring a photo to life",
- "about": "Your photo is the first frame; the prompt says what happens next. Upload the photo into the «Photo» node.",
+ "order": 20,
+ "name": "Animate a photo",
+ "about": "Your photo is the first frame, the prompt says what happens next. Upload a photo into the «Photo» node.",
  "nodes": [
+  {
+   "id": "g-give",
+   "type": "group",
+   "position": {
+    "x": -30,
+    "y": -70
+   },
+   "data": {
+    "title": "What you give",
+    "w": 320,
+    "h": 380
+   }
+  },
+  {
+   "id": "g-script",
+   "type": "group",
+   "position": {
+    "x": 330,
+    "y": -70
+   },
+   "data": {
+    "title": "Script",
+    "w": 320,
+    "h": 380
+   }
+  },
+  {
+   "id": "g-shoot",
+   "type": "group",
+   "position": {
+    "x": 690,
+    "y": -70
+   },
+   "data": {
+    "title": "Shooting",
+    "w": 320,
+    "h": 380
+   }
+  },
+  {
+   "id": "g-build",
+   "type": "group",
+   "position": {
+    "x": 1050,
+    "y": -70
+   },
+   "data": {
+    "title": "Assembly",
+    "w": 680,
+    "h": 380
+   }
+  },
   {
    "id": "ph",
    "type": "photo",
@@ -17,8 +70,8 @@
    "id": "p1",
    "type": "prompt",
    "position": {
-    "x": 0,
-    "y": 260
+    "x": 360,
+    "y": 0
    },
    "data": {
     "title": "Bring to life",
@@ -29,8 +82,8 @@
    "id": "s1",
    "type": "scene",
    "position": {
-    "x": 360,
-    "y": 80
+    "x": 720,
+    "y": 0
    },
    "data": {
     "title": "The photo comes alive",
@@ -44,8 +97,8 @@
    "id": "j",
    "type": "join",
    "position": {
-    "x": 720,
-    "y": 80
+    "x": 1080,
+    "y": 0
    },
    "data": {
     "order": [
@@ -57,8 +110,8 @@
    "id": "o",
    "type": "output",
    "position": {
-    "x": 1040,
-    "y": 80
+    "x": 1440,
+    "y": 0
    },
    "data": {
     "output": {
@@ -72,11 +125,11 @@
    "id": "note",
    "type": "note",
    "position": {
-    "x": 0,
-    "y": -260
+    "x": -30,
+    "y": -310
    },
    "data": {
-    "text": "Bring a photo to life.\n\nUpload a picture into the «Photo» node — it becomes the first frame (cropped to the video's frame). In the prompt, describe only what happens next. Leave out the place, the people and the light: the photo gives them, and a description that differs from it leads to another scene."
+    "text": "First upload a picture into «Photo». In the prompt write only motion, camera and sound: the place and people come from the photo."
    }
   }
  ],
@@ -109,6 +162,5 @@
    "target": "o",
    "targetHandle": "video"
   }
- ],
- "order": 3
+ ]
 }

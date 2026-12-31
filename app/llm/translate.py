@@ -156,9 +156,22 @@ Rules:
 - The prompt has no Russian letters at all."""
 
 
+# A short instruction written in the user's language («how to wear it» on a «Собрать одежду» picture): translated as it
+# is - the studio builds the rest of that prompt itself, so a scene, a place or a description added here would be wrong.
+LITERAL_SYSTEM = """You translate a short instruction written in Russian into plain English. Keep its meaning and its length: the same details, nothing more.
+
+Rules:
+- Translate literally and briefly. Do NOT add a scene, a place, a background, a pose, a camera, light, a style or any description the source does not have.
+- Do NOT explain, and do not turn a negation into something else: "без шапки" is "without a hat".
+- Keep unchanged: numbers, quotes, and any words already written in English.
+- The answer has no Russian letters at all."""
+
+
 def form(video: Optional[str], target: str = "video") -> str:
     """The prompt form of the target: 'krea' for a picture node, 'flux2' for one drawn by reference, else the lab's
     model (a card id): 'h3', 'ltx' or 'wan'."""
+    if target == "literal":
+        return "literal"
     if target == "picture":
         return "krea"
     if target == "frame":
@@ -169,6 +182,8 @@ def form(video: Optional[str], target: str = "video") -> str:
 
 def _system(video: Optional[str], seconds: str, frame: bool, target: str = "video") -> str:
     f = form(video, target)
+    if f == "literal":
+        return LITERAL_SYSTEM
     if f == "krea":
         return KREA_SYSTEM
     if f == "flux2":

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "_comment": "What a clean install downloads: the tools (pinned, sha256 from the GitHub release digest or computed once) and the model sets. Only official weights: the authors' repositories or Comfy-Org's ComfyUI repacks of them. Uncensored weights are never here; the user puts them in and picks them on the Models page. The sets' bytes and sha256 come from the Hugging Face API: python tools/make_manifest.py fills them in.",
+  "_comment": "What a clean install downloads: the tools (pinned, sha256 from the GitHub release digest or computed once) and the model sets. Only official weights: the authors' repositories or Comfy-Org's ComfyUI repacks of them. Uncensored weights are never here; the user puts them in and picks them on the Models page. \"optional\" is never installed: community files the Settings page offers for a download by hand, pinned the same way. The sets' bytes and sha256 come from the Hugging Face API: python tools/make_manifest.py fills them in.",
   "requirements": {
     "minDriver": 580,
     "minComputeCapability": 7.5,
@@ -418,17 +418,19 @@
           "kind": "vae",
           "bytes": 1409400960,
           "sha256": "e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156"
-        },
-        {
-          "repo": "Kijai/WanVideo_comfy",
-          "path": "FastWan/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
-          "rev": "8260d429d19fd7a72304cad059160b95d843913f",
-          "kind": "loras",
-          "bytes": 660874456,
-          "sha256": "79290493711b022e1c6e655d803715cd8a91a75cdb139856cad46f354e2f681c"
         }
       ],
-      "bytes": 18805841161
+      "bytes": 18144966705
     }
-  }
+  },
+  "optional": [
+    {
+      "repo": "Kijai/WanVideo_comfy",
+      "path": "FastWan/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+      "rev": "8260d429d19fd7a72304cad059160b95d843913f",
+      "kind": "loras",
+      "bytes": 660874456,
+      "sha256": "79290493711b022e1c6e655d803715cd8a91a75cdb139856cad46f354e2f681c"
+    }
+  ]
 }

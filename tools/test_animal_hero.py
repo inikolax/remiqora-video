@@ -80,7 +80,7 @@ def main() -> None:
         return
 
     print("rules version")
-    ok(writer.RULES_V == 5, "RULES_V is 5")
+    ok(writer.RULES_V >= 6, "RULES_V is 6 or later")
     for v in (0, 2, 3):
         pl = plan_of(v, "one", [dict(WOMAN)])
         ok("kind" not in writer._cast_item(pl)["properties"], f"rules_v {v}: the cast schema has no kind")

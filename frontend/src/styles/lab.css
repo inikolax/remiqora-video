@@ -432,7 +432,6 @@ body.lab .take.queued { opacity: .6; }
   body.lab .sheet textarea { height: 30vh; }
 }
 @media (max-width: 640px) {
-  body.lab .top { gap: 12px; padding: 10px 16px; }
   body.lab .group-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   body.lab .take-acts .btn { flex: 1 1 auto; }
   body.lab .tl { grid-template-columns: minmax(0, 1fr); }
@@ -446,3 +445,4 @@ body.lab .take.queued { opacity: .6; }
 
 /* phase 10: the same scene on every model */
 .compare-all { align-self: center; font-size: 13px; }
+body.lab .monitor .lab-make { align-self: flex-end; margin-bottom: -18px; text-decoration: none; }

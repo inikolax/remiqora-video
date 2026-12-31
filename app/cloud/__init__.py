@@ -1,4 +1,4 @@
-"""Where the models run (docs: «Модели и настройки» → «Где работают модели»):
+"""Where the models run (docs: «Настройки» → «Где работают модели»):
 
 - local   - this machine's GPU, as always (app/engine/worker.py, the writer's llama-server here);
 - cloud   - a server the studio rents itself from a provider the user picked (providers/), with the user's own API key:

@@ -12,6 +12,8 @@ import { post } from '../../lib/api'
 import { S, banner } from '../../lib/store'
 import { P, flushSave, projectCall, scheduleSave } from '../../lib/project'
 import { vZoom } from '../../lib/zoom'
+import { textFams } from '../../lib/loraCatalog'
+import { textName } from '../../lib/drawers'
 import type { Plan } from '../../lib/types'
 
 const { t } = useI18n()
@@ -86,7 +88,7 @@ async function photoUp(id: string, f?: File) {
       <button type="button" class="btn" :disabled="busy" :title="t('board.places.groupTitle')" @click="group"><Icon name="spark" />{{ places.length ? t('board.places.regroup') : t('board.places.group') }}</button>
       <button v-if="missing" type="button" class="btn" :disabled="busy" @click="draw()"><Icon name="brush" />{{ t('board.places.drawAll', { n: missing }) }}</button>
       <button v-if="edit" type="button" class="btn" @click="projectCall('POST', '/places', {})"><Icon name="plus" />{{ t('board.places.add') }}</button></div>
-    <PicLoraLine :models="['krea']" :hint="t('loraset.placesHint')" />
+    <PicLoraLine v-if="textFams().length" :models="textFams()" :hint="t('loraset.placesHint', { m: textName() })" />
     <p v-if="places.some((x) => x.photo)" class="muted small" style="margin-top:6px">{{ t('board.places.hint') }}</p>
   </div></section>
 </template>

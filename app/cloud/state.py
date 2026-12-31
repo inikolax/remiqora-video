@@ -6,7 +6,7 @@ import base64
 import json
 from typing import Optional
 
-from .. import config
+from .. import config, fsio
 from . import keys
 
 FILE = config.DATA_DIR / "cloud.json"
@@ -56,7 +56,7 @@ def save(d: dict) -> None:
     d = json.loads(json.dumps(d))   # a copy: the caller keeps its plain tokens
     for rec in _tokens(d):
         rec["token"] = seal(rec["token"])
-    FILE.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    fsio.write_text(FILE, json.dumps(d, ensure_ascii=False, indent=1))   # the record of a paid server: never half a file
 
 
 def apply(d: Optional[dict] = None) -> None:

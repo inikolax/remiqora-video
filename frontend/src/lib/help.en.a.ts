@@ -22,7 +22,7 @@ She smiles softly to herself.</pre>
   <li><b>The prompt for H3</b> <small>built by code, not by the Writer: every line comes from its own place. LTX and WAN get the same words as one paragraph, in their own order</small>
     <figure class="anatomy" aria-label="What a prompt is made of">
       <div class="an" style="--c:#a855f7"><span class="an-l">Style<small>starts from «Look»; shared by the whole video</small></span>
-        <code>Cinematic live-action film, warm tungsten light against cool blue rain, shallow depth of field, subtle film grain.</code></div>
+        <code>Cinematic live-action film, warm tungsten light against cool blue rain, shallow depth of field.</code></div>
       <div class="an" style="--c:#ec4899"><span class="an-l">Heroine<small>the hero card — word for word in every scene</small></span>
         <code>The heroine (the same person in every shot): a 27-year-old woman with a dark bob, olive skin, brown eyes and a small mole on her left cheek. Wearing a mustard apron over a white shirt.</code></div>
       <div class="an" style="--c:#378ADD"><span class="an-l">Place<small>on a new scene; a continuation stays in the same place</small></span>
@@ -44,25 +44,28 @@ She smiles softly to herself.</pre>
 
 export const PART_A: HelpSection[] = [
   { id: 'how', group: 'Getting started', title: 'How it works', html: `
-<p>A video is made in four steps, the same as in the header: <b>Idea</b>, <b>Storyboard</b>, <b>Video</b>, <b>Montage</b>.</p>
+<p>A video goes through six steps. They stand as a ribbon on the video's screen: <b>Script</b>, <b>Cast</b>, <b>Places</b>, <b>Frames</b>, <b>Shooting</b>, <b>Montage</b>.</p>
 <dl>
-<dt data-term="Идея">Idea</dt><dd>A couple of sentences in your own words, a photo if you like. The Writer — a local language model — splits the idea into scenes as long as the video model's scene: 5 s, 10 s on LTX.</dd>
-<dt data-term="Раскадровка">Storyboard</dt><dd>Scenes can be edited, reordered, pinned and rewritten. Every edit is saved at once.</dd>
-<dt data-term="Ролик">Video</dt><dd>The scenes are shot in chains by the video model — H3, LTX 2.5, LTX 2.3, WAN 2.2 5B or FastWan (<a href="#/help/video-models">«Video models»</a>) — and joined with sound; optionally 1080p or 4K, HDR10, 48 frames per second.</dd>
-<dt data-term="Монтаж">Montage</dt><dd>The shot scenes on a timeline: trimming, transitions, speed, track and sounds, color. Nothing is reshot.</dd>
+<dt data-term="Идея">Idea</dt><dd>On the home page: a couple of sentences in your own language (set in «Settings»), if you like a photo, a song, actors and items from the Library.</dd>
+<dt data-term="Раскадровка">Storyboard</dt><dd>The «Script» step. The Writer — a local language model — splits the idea into scenes as long as the video model's scene: 5 s, 10 s on LTX. Scenes can be edited, reordered, pinned and rewritten; every edit is saved at once.</dd>
+<dt data-term="Ролик">Video</dt><dd>The «Shooting» step. The scenes are shot in chains by the video model — H3, LTX 2.5, LTX 2.3, WAN 2.2 5B or FastWan (<a href="#/help/video-models">«Video models»</a>) — and joined with sound; optionally 1080p or 4K, HDR10, 48 frames per second.</dd>
+<dt data-term="Монтаж">Montage</dt><dd>The finished video and the editing table: trimming, transitions, speed, track and sounds, color. Nothing is reshot.</dd>
 </dl>
-<p>H3 and LTX make picture and sound in one pass: a scene sounds the way its <code>Audio:</code> line says. WAN shoots without sound.</p>
-<p>The Writer and the video model don't fit into video memory together, so jobs run in a queue, one at a time. The video model starts by itself on the first shoot and stays in memory between scenes; after the Writer has worked or the model has changed, it loads again — up to half a minute.</p>
-<p>Videos live in the <code>projects</code> folder. You can close the page in the middle of work — the result is saved to the project.</p>` },
+<p>H3 and LTX make video and sound in one pass: a scene sounds as its <code>Audio:</code> line says. WAN shoots without sound.</p>
+<p>The Writer and the video model don't fit into video memory together, so jobs go one at a time, in a queue. The video model starts by itself at the first shoot and stays in memory between scenes; after the script or a model switch it loads again — up to half a minute.</p>
+<p>Videos live in the <code>projects</code> folder. You can close the page in the middle of the work — the result is saved to the project.</p>` },
 
   { id: 'header', group: 'Getting started', title: 'Header and status bar', html: `
 <dl>
-<dt data-term="Шаги">Steps</dt><dd>Idea, Storyboard, Video, Montage. Storyboard opens once a video is chosen; Video and Montage once the storyboard is written. On the graph and in the Lab, the screen's name stands in place of the steps.</dd>
+<dt data-term="Шаги">Steps</dt><dd>The video's six steps are on its own screen, as a ribbon under its name (the <a href="#/help/video">«The video's screen»</a> section). The header has the video switcher: open a recent one, «All videos» or start a new one. On the canvas and in the Lab the screen's name stands there.</dd>
+<dt data-term="Библиотека">Library</dt><dd>Everything that goes from video to video: videos, songs, actors, items, LoRAs and looks (the <a href="#/help/library">«Library»</a> section).</dd>
+<dt data-term="Собрать граф">Build a graph</dt><dd>An experiment: one form builds a canvas graph instead of the autopilot (the <a href="#/help/make">«Build a graph»</a> section).</dd>
+<dt data-term="Поиск">Search</dt><dd>The button in the header or <kbd>Ctrl</kbd> <kbd>K</kbd>: find a video, an actor, an item, a LoRA, a song or a section (the <a href="#/help/search">«Search»</a> section).</dd>
 <dt data-term="Сценарист">Writer</dt><dd>The model that writes the storyboard and describes photos is chosen on the «Settings» page → «Writer»; there is no picker in the header. Its name and state are shown in the footer («Writer» and the model name), and a click opens the same settings. The list has every GGUF from the writer's folders (LM Studio's downloads folder and <code>models\\llm</code>) — a model downloaded in LM Studio shows up by itself. «sees photos» means the model can describe a hero from a picture. The choice is shared by every browser: the server keeps it, not the page.</dd>
-<dt data-term="Что делает видеокарта">What the GPU is doing</dt><dd>The bar under the header: who is working (the video model — a purple dot, the Writer — a green one), which scene and step, the percentage and how much is left. A click opens the details: the job, the queue, «Stop» and memory. When the GPU is free, «Unload model» is there too — it frees video memory for other programs; the next shoot loads the model again.</dd>
+<dt data-term="Что делает видеокарта">What the GPU is doing</dt><dd>The status line: who is working (the video model — a purple dot, the Writer — a green one), which scene and step, the percentage and how much is left; «Stop» beside it. A click on the line opens the <a href="#/help/queue">«Queue and history»</a> panel with the memory. When the GPU is free, «Unload model» is there too — it frees video memory for other programs; the next shoot loads the model again.</dd>
 <dt data-term="ОЗУ и Видео">RAM and VRAM</dt><dd>Memory in use. The «RAM» bar turns yellow from 80 % and red from 92 %. The «VRAM» bar is split by owner, each in its own color: «Video model», the Writer, Remiqora Video itself, other programs.</dd>
 <dt data-term="Модели, Лаборатория, Справка">Models, Lab, Help</dt><dd>Weights and folders, one scene by hand, and the help window: screens, the queue, a quick start. If the window is narrower than 1500 pixels, only the icons show (gear, flask, question mark), the name in a tooltip; that way the header fits on one line. On a phone the header scrolls up with the page. Every screen has its own help window — the «Help» button next to the title; this page is the full reference, the «Full help» button in that window.</dd>
-<dt data-term="Боковая панель">Side panel</dt><dd>On the «Storyboard» and «Video» screens and on the graph, the panel with the fields can be moved, as in the Remiqora DAW: drag the six-dot handle at the top of the panel — the places «Left», «Right» and «Window here» appear; a click on the handle opens the same menu. A docked panel gets wider or narrower when you drag its edge (or click the edge and press <kbd>←</kbd> <kbd>→</kbd>; a double click restores the default width). A window moves by its handle and resizes by its lower right corner; the cross puts it back on the right. Place and size are remembered for each screen in this browser. On a narrow screen the panel sits below the content, as before.</dd>
+<dt data-term="Боковая панель">Side panel</dt><dd>In the «Grid», «Frame» and «Script» views of the «Script» step and on the canvas, the panel with the fields can be moved, as in the Remiqora DAW: drag the six-dot handle at the top of the panel — the places «Left», «Right» and «Window here» appear; a click on the handle opens the same menu. A docked panel gets wider or narrower when you drag its edge (or click the edge and press <kbd>←</kbd> <kbd>→</kbd>; a double click restores the default width). A window moves by its handle and resizes by its lower right corner; the cross puts it back on the right. Place and size are remembered for each screen in this browser. On a narrow screen the panel sits below the content, as before.</dd>
 </dl>` },
 
   { id: 'prompt', group: 'Prompts', title: 'How to write a prompt', html: `
@@ -87,9 +90,9 @@ ${ex('Scene: a street, no people, no cars.', 'Scene: an empty quiet street at da
 <p>A prompt is easiest to write in parts, each as its own paragraph, in the same order as in the breakdown at the top of the help. In the Lab, the field shows which parts are already there, and a click on a missing one inserts its template.</p>
 <dl>
 <dt data-term="Начало с кадра">Starting from a frame</dt><dd>Only if the scene starts from a ready picture: a continuation from the last frame, or a photo. The first line is <code>Continue seamlessly from &lt;Picture 1&gt;.</code> Then what starts now. Don't describe the place, the people and the light again: the picture sets them, and a description that differs from it (another place, another framing) leads to another scene. The line <code>Everything stays as in the picture: the same people, place, light, colours and framing.</code> is enough instead. A new scene from text doesn't need the «Continue seamlessly» line.</dd>
-<dt data-term="Стиль">Style</dt><dd>What kind of film it is: live action or animation, light, color, lens, film stock. The same paragraph in every scene of the video. Styles H3 knows: <code>live-action</code>, <code>cinematic</code>, <code>2D-animated</code>, <code>3D CG</code>, <code>claymation</code>, <code>watercolor</code>, <code>vintage film</code>.
-${ex('beautiful, high quality, 8k, masterpiece', 'Realistic live-action cinematic look, warm evening lamp light, shallow depth of field, film grain.',
-  'Words of praise tell the model almost nothing; light, lens and film stock do.')}</dd>
+<dt data-term="Стиль">Style</dt><dd>What kind of film it is: live action or animation, light, color, lens. The same paragraph in every scene of the video. Styles H3 knows: <code>live-action</code>, <code>cinematic</code>, <code>2D-animated</code>, <code>3D CG</code>, <code>claymation</code>, <code>watercolor</code>, <code>vintage film</code>.
+${ex('beautiful, high quality, 8k, masterpiece', 'Realistic live-action cinematic look, warm evening lamp light, shallow depth of field.',
+  'Words of praise tell the model almost nothing; light, lens and palette do.')}</dd>
 <dt data-term="Герой">Hero</dt><dd>Age, hair, face, clothes. Repeat the description word for word in every scene: describe the clothes differently and they will change.</dd>
 <dt data-term="Место">Place</dt><dd><code>Scene:</code> — where and when: a room or a street, weather, time of day, the main objects.
 <pre class="ex-code">Scene: a small kitchen at dawn, rain on the window, a kettle on the stove.</pre></dd>
@@ -160,7 +163,7 @@ ${ex('a man and a woman', 'a tall bald man in a black leather jacket and a young
 <dt data-term="Особые">Special</dt><dd><code>the camera shakes slightly</code> — like handheld; <code>POV</code> — through the hero's eyes.</dd>
 <dt data-term="Размах и скорость">Amplitude and speed</dt><dd><code>with small amplitude</code> / <code>with large amplitude</code>, <code>at slow speed</code> / <code>at fast speed</code>. Slow, small movement is more reliable: fast movement smears.</dd>
 <dt data-term="Свет">Light</dt><dd><code>soft natural daylight</code>, <code>golden hour sunlight</code>, <code>warm lamp light</code>, <code>cold blue moonlight</code>, <code>neon lights</code>, <code>candlelight</code>, <code>backlight, silhouette</code>.</dd>
-<dt data-term="Картинка">Picture</dt><dd><code>shallow depth of field</code> — blurred background; <code>film grain</code> — film grain; <code>high contrast</code> — hard shadows; <code>muted colors</code> — subdued color.</dd>
+<dt data-term="Картинка">Picture</dt><dd><code>shallow depth of field</code> — blurred background; <code>high contrast</code> — hard shadows; <code>muted colors</code> — subdued color.</dd>
 </dl>` },
 
   { id: 'prompt-mistakes', group: 'Prompts', title: 'Common mistakes', html: `
@@ -182,7 +185,7 @@ ${ex('<code>She turns, then smiles and waves.</code>', '<code>[0s-2s] She turns 
 <p>The same full prompts as in the Lab's «Preset ▾» menu (there they are inserted directly, in English or in your language): copy one and adapt it — the hero, the place, the actions. «Line to camera» is tested in Remiqora Video; the rest are written from the MiniMax guide and our experience, and results may vary — shoot 2–3 takes and pick one.</p>
 <dl>
 <dt data-term="Герой в кадре">Hero in the shot</dt><dd>A new scene from text: a person, a place, three actions.
-<pre class="ex-code">Realistic live-action cinematic look, golden hour sunlight, shallow depth of field, film grain.
+<pre class="ex-code">Realistic live-action cinematic look, golden hour sunlight, shallow depth of field.
 
 Scene: an adult woman, about 30, with long wavy red hair and freckles, wearing a white linen shirt, stands on a wooden pier by a calm lake at sunset.
 
@@ -197,7 +200,7 @@ Audio: gentle acoustic guitar at a slow tempo. Water lapping against the pier, d
 
 Keep her face, hair and outfit exactly the same. No text, subtitles, logos or watermarks.</pre></dd>
 <dt data-term="Реплика в камеру">Line to camera</dt><dd>The hero speaks; the words in quotes are in the language he should speak.
-<pre class="ex-code">Realistic live-action cinematic look, warm evening lamp light, shallow depth of field, film grain.
+<pre class="ex-code">Realistic live-action cinematic look, warm evening lamp light, shallow depth of field.
 
 Scene: an adult man, about 40, with short grey hair and a trimmed beard, wearing a dark wool sweater, sits at a kitchen table at night.
 
@@ -212,7 +215,7 @@ Audio: his low calm voice speaking English, quiet room tone, a clock ticking, no
 
 No text, subtitles, logos or watermarks.</pre></dd>
 <dt data-term="Диалог двоих">Two-person dialogue</dt><dd>Length 8 s. The characters differ by clothes and by place in the shot, the lines come in turns, each with the speaker's feature.
-<pre class="ex-code">Realistic live-action cinematic look, soft window daylight, shallow depth of field, film grain.
+<pre class="ex-code">Realistic live-action cinematic look, soft window daylight, shallow depth of field.
 
 Scene: a small café by a big window. On the left, an adult man, about 35, with short black hair and a grey wool coat. On the right, an adult woman, about 30, with a red bob and a yellow raincoat. They sit across a small table with two cups of coffee. Only these two people are in the scene, nobody else.
 
@@ -228,7 +231,7 @@ Audio: two voices speaking English, quiet café chatter in the background, cups 
 
 No text, subtitles, logos or watermarks.</pre></dd>
 <dt data-term="Трое в кадре">Three in the shot</dt><dd>No speech: each has their own features, place and action.
-<pre class="ex-code">Realistic live-action cinematic look, golden hour sunlight, film grain.
+<pre class="ex-code">Realistic live-action cinematic look, golden hour sunlight.
 
 Scene: a sunny park meadow. On the left, an adult woman, about 25, with long blond braids and a white sundress. In the middle, an adult man, about 30, tall, with a shaved head and a green T-shirt. On the right, an adult woman, about 40, with short curly grey hair and a denim jacket. Only these three people are in the scene, nobody else.
 
@@ -258,7 +261,7 @@ Audio: no music. A low rumble before the impact, a deafening explosion, falling 
 
 No text, subtitles, logos or watermarks.</pre></dd>
 <dt data-term="Музыкант в кадре">Musician in the shot</dt><dd>Length 8 s. The hero plays the music, everyone in the scene hears it; there is no background score.
-<pre class="ex-code">Realistic live-action cinematic look, warm streetlights at night, shallow depth of field, film grain.
+<pre class="ex-code">Realistic live-action cinematic look, warm streetlights at night, shallow depth of field.
 
 Scene: a narrow old-town street at night, wet cobblestones. An adult man, about 50, with a grey beard and a black hat sits on a stool and plays an acoustic guitar. Passers-by walk past, blurred in the background.
 
@@ -272,7 +275,7 @@ Audio: the loud acoustic guitar of the street musician, footsteps on wet stones,
 
 No text, subtitles, logos or watermarks.</pre></dd>
 <dt data-term="Музыка за кадром">Background score</dt><dd>Music by instruments, tempo and volume; the sounds of the place after it.
-<pre class="ex-code">Realistic live-action cinematic look, sunrise light, warm haze, film grain.
+<pre class="ex-code">Realistic live-action cinematic look, sunrise light, warm haze.
 
 Scene: an empty desert road at sunrise, a red vintage car drives toward the camera, dust rising behind it.
 
@@ -288,7 +291,7 @@ No text, subtitles, logos or watermarks.</pre></dd>
 <dt data-term="Продолжение с кадра">Continuation from a frame</dt><dd>The start frame is the last frame of the previous take («Continue from the last frame» under the take).
 <pre class="ex-code">Continue seamlessly from &lt;Picture 1&gt;.
 
-Realistic live-action cinematic look, golden hour sunlight, shallow depth of field, film grain.
+Realistic live-action cinematic look, golden hour sunlight, shallow depth of field.
 
 Scene: the same wooden pier at sunset, the same woman in the white linen shirt.
 
@@ -324,65 +327,86 @@ No text, subtitles, logos or watermarks.</pre></dd>
 <dt data-term="Танец для клипа">Dance for a clip</dt><dd>A stage, light, haze, the camera circling, a beat.</dd>
 <dt data-term="Предмет крупно">Product close-up</dt><dd>An ad: studio light, the camera circling, a drop.</dd>
 <dt data-term="3D-мультфильм">3D cartoon</dt><dd>Animation instead of live action.</dd>
-<dt data-term="Старая плёнка">Old film</dt><dd>The 1970s: faded colors, grain, flicker.</dd>
+<dt data-term="Старая плёнка">Old film</dt><dd>The 1970s: faded colors, soft glow, flicker.</dd>
 </dl>` },
 
   { id: 'idea', group: 'Idea', title: 'Home: «What are we shooting?»', html: `
+<p class="lead">One form: describe the video and give what you have. The studio works out what to shoot and says it in words.</p>
 <dl>
-<dt data-term="Что снимаем?">What are we shooting?</dt><dd>One box at the top of the home screen. Write an idea or drop files on it. An empty box shows three ways in — <b>«Song → clip»</b>, <b>«Photo → hero»</b>, <b>«Video → first frame»</b>: each opens the file picker for that type; you can also just drag a file — the box says «Drop it». Accepted: a song (mp3, wav, m4a, flac, ogg — it goes into the song library, as in «Clip»), a photo (png, jpg, webp) or a video (mp4, mov, webm — its frame at one second becomes the photo). If a file does not fit, an error line appears under the box saying what is accepted and what stays (e.g. «The photo and the song stay») — «Got it» clears it. The studio works out what to make and says so in the line <b>«Understood as»</b>: a song — a clip; a song and a photo — a clip with this hero; a photo — the hero of a story (the text is its idea; without text the Writer invents a story about the person in the photo); only text — a story. <b>«Not right? Change ▾»</b> — a menu right under the line: choose another of the kinds that fit what was given: a clip without the photo's hero, a story without the photo, or the photo as the story's first frame.
-${ex('A song plus half a page of plot in the box.', 'A song plus one line of mood: «a night city in the rain, sad and beautiful» — the Writer invents the rest along the song\'s parts.')}</dd>
-<dt data-term="Под окном">Under the box</dt><dd>One row of choices. The <b>«Delivery · Look»</b> button opens the window where they are picked (<b>Done</b> and <b>Cancel</b> are in the window's footer; described below). <b>Frame</b> — 16:9 or 9:16. <b>Length</b>: for a song — the whole song, the best minute (about a minute holding the first chorus), an own piece (the song's wave with a ▶ opens under the row: a click moves the piece to the nearest bar, its edges drag on the bars, the chips set the length; never shorter than 4 s) or 30 s; for a story — 15 s … 10 min. Next — the <b>«How we shoot»</b> route and the buttons.</dd>
-<dt data-term="Сделать ролик">Make the video</dt><dd>The autopilot to a finished video: one GPU job, it walks the <b>«How we shoot»</b> route: Words → Script → Hero → Places → Frames → Shooting → Montage (the <a href="#/help/auto">«Make the video»</a> section). After the press the same row becomes the progress bar: the steps, percent, the time left, «Stop» and «Open and fix»; beside it you see what the Writer is thinking about right now. The project opens by itself as soon as it exists. If you write the script yourself, the button stays «Make the video»: the route ends at the script and the storyboard opens.</dd>
-<dt data-term="Пошагово">Step by step</dt><dd>Creates the project and opens the storyboard, where everything is edited before shooting: with a song — as «Write the clip» (the Writer writes scenes on the bars), with text — as «Write the scenes». The hero, places, frames and shooting are started by you.</dd>
-<dt data-term="Идея">Idea</dt><dd>In your own words: who, where, what happens and how it ends. The Writer holds on to concrete details — the place, the time of day, the clothes, a gesture at the end. The age and look of the people come from your words («a girl», «a woman in her forties», «a young man», «a grandmother»); when there are none, the Writer chooses.
-${ex('A girl takes an evening walk.', 'A girl in a red coat walks along a riverside promenade at night in the rain, stops under a streetlight and smiles at the camera.',
-  'In the second version the Writer has a place, light, weather, clothes and an ending — the scenes will hang together.')}</dd>
-<dt data-term="Фото">Photo</dt><dd>Optional (png, jpg, webp). After uploading, choose what to do with it.
-<br><b>First frame</b> — the video will start exactly from this picture: the video model brings it to life, and the Writer first describes what's in the photo (pose, place, light) and continues the action from that moment.
-<br><b>Look only</b> — the Writer describes the hero in words, the scenes are shot from text, the photo doesn't get into the shot.
-${ex('A vertical phone photo for a 16:9 video — the edges get cropped, the head may go out of frame.', 'A picture of the same shape as the video frame; if the shapes differ, press «Use 9:16» in the warning.')}</dd>
-<dt data-term="Модель">Model</dt><dd>Who will shoot (picked in the «Shooting» step of the «How we shoot» route, with each model's time per scene shown): H3 (speech in the video's language, faces from a photo), LTX 2.5 (fast, its own sound), LTX 2.3 (can shoot to your track — clips), WAN 2.2 5B or WAN 2.2 5B · FastWan (picture only). What each can do — the table in <a href="#/help/video-models">«Video models»</a>. You can change it later too, in the storyboard, and per scene.</dd>
-<dt data-term="Длина">Length</dt><dd>From 15 seconds to 10 minutes. The video is split into 5 s scenes: 30 s is 6 scenes. On LTX the scenes are 10 s: 30 s is 3 scenes, 15 s is 10 + 5. Shooting time depends on the model: a 30 s draft takes about 10 minutes on H3, 3.5–4 on LTX, about 12 on WAN.</dd>
-<dt data-term="Кадр">Frame</dt><dd>16:9 — horizontal, 9:16 — vertical for phones, 1:1 — square. The size in pixels differs by model: a 16:9 draft is 960×544 on H3, 1024×576 on LTX (the table in «Video models»).</dd>
-<dt data-term="Подача">Delivery</dt><dd>How the story is told: Cinema, Music video, Ad, Documentary, Fairy tale, Trailer, Vlog, Concert, Dance, Lyric video (words on screen), Nostalgic chronicle, Short story (Shorts), Product review, How-to, Meditative, Comedy, Horror, Musical. A delivery is not a phrase but a set of rules: what the Writer writes, which cameras it prefers, how many scenes have no face (inserts), how long a clip's scenes are. <b>Writer decides</b> (the default) — the Writer picks the delivery by the song or the idea and says why; you can change the pick. Older projects: their «Mood» became a delivery (Fantasy and effects — Cinema + the «Epic fantasy» look).</dd>
-<dt data-term="Вид">Look</dt><dd><p>How the picture looks: 25 looks in the groups Live, Animation, Drawn, Retro, Genre and your own «Mine». «Writer decides» picks among the offered ones.</p>
+<dt data-term="Что снимаем?">What are we shooting?</dt><dd><p>The home page is one form. To the right of the title is the <b>«Simple | Pro»</b> switch:</p><ul>
+<li><b>Simple</b> — three choices in plain words, the studio decides the rest;</li>
+<li><b>Pro</b> — every setting: the model, the quality, the plan step by step and the other ways in.</li></ul></dd>
+<dt data-term="Что получится">What you get</dt><dd><p>The row shows how the studio understood the task from what was given. You can pick another:</p><ul>
+<li>a clip to a song, with a hero or without;</li>
+<li>a story, with a hero or without, or starting from your frame;</li>
+<li><a href="#/help/beat">a beat clip</a>.</li></ul></dd>
+<dt data-term="Идея">Idea</dt><dd>In your own words: who, where, what happens and how it ends. The Writer holds on to concrete details — the place, time of day, clothes, the gesture at the end. It takes people's age and looks from your words; if there are none, it chooses them. A clip needs no idea.
+${ex("A girl walks in the evening.", "A girl in a red coat walks along the night embankment in the rain, stops by a lamp post and smiles into the camera.",
+  "The second one gives the Writer the place, light, weather, clothes and an ending — the scenes will hang together.")}</dd>
+<dt data-term="Кто и что в кадре">Who and what is in the shot</dt><dd><p>The buttons under the field; a file can also be dragged onto the form.</p><ul>
+<li><b>«Hero»</b> — an actor from the Library, «Hero from a photo…», «Describe in words…» or «Create an actor in the Library».</li>
+<li><b>«Song»</b> — «Upload a file» (mp3, wav, m4a, flac, ogg) or «From the Library».</li>
+<li><b>«Photo»</b> (png, jpg, webp) — choose what it is for: «hero» (the face from the photo) or «first frame» (the video starts from it).</li>
+<li><b>«Video»</b> (mp4, mov, webm) — a frame is taken from it and becomes the photo.</li>
+<li><b>«Item»</b> — a thing or clothes from the Library, see <a href="#/help/items">«Items»</a>.</li></ul></dd>
+<dt data-term="Актёры">Actors</dt><dd>The video's heroes from the Library: up to three, the first is the main one.<ul>
+<li>Type <b>@</b> and the start of a name in the field: pick the actor with the arrows and Enter, or click. Items are called the same way.</li>
+<li>Or press «Hero» under the field.</li>
+<li><b>×</b> removes an actor. Erasing «@Name» from the text by hand does not remove the actor.</li>
+<li>Only actors with a photo can play.</li>
+<li>A clip is shot with one actor — the first.</li></ul></dd>
+<dt data-term="Как это выглядит">How it looks</dt><dd><p>One row of choices:</p><ul>
+<li><b>Format</b> — 16:9, 9:16 or 1:1;</li>
+<li><b>Length</b> — for a clip the whole song, the best minute, your own piece (the song's wave under the form) or 30 s; for a story from 15 s to 10 minutes;</li>
+<li><b>Look</b> — «Studio decides», a ready look or your own;</li>
+<li>in «Pro» also <b>«Model»</b> and <b>«Quality»</b> (Draft or Final).</li></ul></dd>
+<dt data-term="Подача">Delivery</dt><dd>How we tell it: Cinema, Music video, Advert, Documentary, Fairy tale, Trailer, Vlog, Concert, Dance, Lyric video, Nostalgia, Short, Product review, Tutorial, Meditative, Comedy, Horror, Musical. A delivery is a set of rules: what the Writer writes, which camera moves it likes, how many scenes have no face, how long a clip's scenes are. It is picked in the look window («More: delivery, own look and all the rest»); by default the Writer chooses.</dd>
+<dt data-term="Вид">Look</dt><dd><p>How the picture looks: 25 looks in the groups Live, Animation, Drawn, Retro, Genre and your own «Mine».</p>
 <ul>
-<li><b>Paper cut-out</b> — offered only when H3 shoots the video (LTX does not hold it).</li>
-<li><b>Every frame drawn</b> (the ✎ mark on the tile): «Watercolour», «Oil painting», «Comic», «Pencil sketch», «Claymation», «Stop-motion». From text alone the video models draw them as a live photo, so every scene starts from a picture drawn in the look: scenes with the hero — with their face, inserts and scenes without people — the place or the detail. The scene's prompt is only the motion and one phrase about the technique; a scene's continuation goes on from its last frame. It takes longer: one more picture per scene, and the time estimate counts them. In «Claymation» and «Stop-motion» the face may drift in motion. The other looks are not offered for now.</li>
-<li><b>What a look sets</b>: the start of the video's style (the same in every prompt), the rules for the hero's appearance, the portrait's framing and the singing scenes' camera.</li>
-<li><b>Live looks</b>: the Writer describes a real person with real features (age, face shape, nose, brows, moles, skin with texture), and the words that draw a doll — «porcelain skin», «huge eyes», «long lashes», «flawless skin» — are removed from the description by themselves; the portrait is waist-up.</li>
-<li><b>Delivery and look</b> combine freely. The look can be changed on a finished project too (the «Delivery · Look ✎» chips in the storyboard's header): the style is rebuilt, the scenes' texts — locked ones too — stay untouched.</li>
-<li><b>In the graph</b> the delivery and the look live in the «Project style» bar above the canvas, and a scene may change its own look (the ◆ chip). A look with every frame drawn holds in the graph only from a first frame drawn in it: a scene with no «start» picture gets a warning and the button «Draw the first frame», which adds a «Picture» node in the look and links it to the scene.</li>
-<li><b>No brands</b>: names and prompts carry only the features of a style, no brands or artists' names.</li>
+<li><b>Paper cutout</b> — offered only when H3 shoots the video (LTX doesn't hold it).</li>
+<li><b>Every frame drawn</b> (the ✎ mark on the tile): «Watercolor», «Oil», «Comic», «Pencil sketch», «Claymation», «Stop motion». From text alone the video models draw them as a live photo, so every scene starts from a picture drawn in that look. It takes longer: one more picture per scene. In «Claymation» and «Stop motion» a moving face may drift.</li>
+<li><b>What a look sets</b>: the start of the video's style, the rules of the hero's looks, the portrait framing and the camera of singing scenes.</li>
+<li><b>Live looks</b>: the Writer writes a real person with real marks, and words that draw a doll («porcelain skin», «huge eyes») are taken out of the description; the portrait is waist up.</li>
+<li><b>Delivery and look</b> combine freely. The look can be changed on a made video too, in the line under its name.</li>
+<li><b>On the canvas</b> the delivery and look are in the «Project style» line, and a scene can have its own look (the ◆ chip).</li>
+<li><b>No brands</b>: names and prompts hold only the marks of a style.</li>
 </ul>
-${ex('Anime for a clip about a real singer — the face drifts away from the photo.', 'Live cinema, Night neon or Golden hour — the face holds by the hero\'s photo.')}</dd>
-<dt data-term="Свой вид">Own look</dt><dd>The «add in words» field under the looks: faded colours, soft sunset light — the Writer puts it into the video's style. «Save as my look» keeps the chosen look with these words under your name; it shows in the group «Mine» (the «All» tab and its own). Delete — the cross on its chip.</dd>
-<dt data-term="Кто в кадре">Who's in the shot</dt><dd>Lives in «Fine settings» (the link under the buttons).
-<br><b>From the idea</b> — the Writer decides from the text.
-<br><b>One hero</b> — one hero in every scene: a person, an animal, a robot or a creature, as the idea says.
-<br><b>Several</b> — 2–3 heroes, each scene with its own cast. A person with a pet, a robot or a creature is already two heroes.
-<br><b>No people</b> — landscapes, objects, effects. Instead of a hero the Writer describes a «world», and each scene starts where the previous one ended.</dd>
-<dt data-term="Герой своими словами">Hero in your own words</dt><dd>In «Fine settings», for a story (a clip has no such field). Optional: describe the hero as you like, in any language, e.g. «an old rusty robot with one round blue eye and an antenna, on wheels». The Writer translates the text for the model and keeps this hero as the main one; empty — the hero follows the idea. This is how you shoot a hero that is not a person: an animal, a robot, a creature.</dd>
-<dt data-term="Музыка и звук">Music and sound</dt><dd>In «Fine settings». What the model itself should compose, e.g. «warm ambient, soft piano» (WAN makes no sound). Empty — only the scene's sounds. Every scene has its own music, so the melody changes from scene to scene; one piece of music for the whole video is your own track (the <a href="#/help/shoot">«Quality, LoRA, music, output»</a> section).</dd>
-<dt data-term="Как снимаем">How we shoot</dt><dd>The row of steps under the choices: Words → Script → Hero → Places → Frames → Shooting → Montage. It is both the plan (what the autopilot will do) and the settings. The tiles stay put; each step shows its time «~2 min». The switch in a tile skips the step or brings it back; «Script» and «Shooting» are choices (who writes, the model). The header shows the estimate, e.g. «≈ 14 min · 6 scenes · 16:9 · MiniMax H3»: the studio computes it itself with the same figures the work uses, on this PC's GPU or on the cloud server.
-<br><b>Click a step</b> to switch it off: it turns dashed and struck through, marked «skipped»; the line under the row says what that costs and gives «Restore». Anything skipped can be done later on the storyboard.
-<br><b>Words</b> — the song's words; if the studio has already recognised them, the step shows as done («already taken from the song»).
-<br><b>Script</b> — a click switches «the writer» ↔ «I write»: the route ends at the script, the studio only cuts the scenes and opens the storyboard; you write the texts (or «Write the rest» lets the Writer finish); the button stays «Make the video».
-<br><b>Hero</b> — Krea draws the hero's portrait; off, the hero comes from the text, and with a photo it is the face from the photo, no candidates («face from the photo, no candidates»).
-<br><b>Places</b> — the places are painted first and the frames drawn in them; the step works only together with «Frames».
-<br><b>Frames</b> — FLUX draws each scene's first frame. If the look draws every frame, the step cannot be switched off: it carries a lock and the note «this look draws every frame».
-<br><b>Shooting</b> — a click opens the model choice, with each model's time per scene.
-<br><b>Ask me ↔ Decide yourself</b> — in the route's header. «Ask me» puts flags: on «Hero» a stop (pick the hero), on «Shooting» a trial (one scene); «Decide yourself» goes without stops.
-<br>On a phone the route is a list with the time on the right, and the buttons stick to the bottom. <b>LoRA</b> live in the step that draws: the «LoRA» button in the tile's corner («LoRA · 2» when chosen) opens the chosen ones with their strength and ×, and the library below. In «Shooting» the video LoRA, only of the chosen model (H3 — H3's, LTX 2.3 — its own); in «Hero» Krea 2's (portraits and places), in «Frames» FLUX.2 Klein's. A step that is off has no button, and a click on it never switches the step off. On a model change the other model's LoRA are removed, and a line under the route says which.</dd>
-<dt data-term="Расписать сцены">Write the scenes</dt><dd>Creates the video and starts the Writer: 20–30 s per 30 s of video, a little longer with a photo. The storyboard opens right away and fills in when the Writer is done.</dd>
-<dt data-term="Без сценариста">Without the Writer</dt><dd>The «Own prompts» switch above the form: an empty storyboard of the length you need, with no language model. You write each scene's prompt yourself, in English; H3 gets it word for word, LTX and WAN without the H3 markup (the <a href="#/help/prompt">«How to write a prompt»</a> section).</dd>
-<dt data-term="Как начать">How to start</dt><dd>The «What are we shooting?» box, the row of choices, the «How we shoot» route and the two buttons under it; next to them — small links: «Fine settings» (for a story, what does not change the route: «Who's in the shot», «Music and sound»), «Own prompts» (an empty storyboard) and «Clip: all settings» (a clip from a song step by step with every choice, the «Clip from a song» section). A link opens its form under the box; a second click or «Fold» folds it. Under the box is the second way, <b>«Or build it on the canvas»</b>: a graph of nodes (branches and two endings, your own chains of scenes, a clip on the bars, a film with heroes). Above the cards — the frame, the model and a name; a click on a template card (or «Empty canvas») creates the graph and opens the canvas at once; «All templates» opens the window with all of them.</dd>
-<dt data-term="Ваши ролики">Your videos</dt><dd>All projects as a gallery: the cover, the name, the length, «Delivery · Look». On top — <b>All / Clips / Stories / Drafts / Ready</b> (stories are storyboards from an idea and own prompts, drafts have no assembled video yet), search by name and «More filters»: kind (storyboards, clips, graphs), models (several allowed — a video matches if at least one of its scenes was shot by a chosen model), frame, state (done, not shot, check scenes, unfinished, in progress now) and order (modified, created, longest, by name). Each option shows how many videos it would leave; the choice is remembered, «Reset» brings everything back. On a phone the filters are behind the «Filters» button.
-The card shows the kind's icon (film — storyboard, note — clip, layers — graph) and the state: «Writer is writing…», «shooting…», «check 2» — two scenes have remarks, «not shot», «done» with the size; for a graph — «building…», «done» or «not built». «In progress now» is a video with any work going on: the Writer writing, scenes or takes being shot, a graph being built. The strip under the frame shows the models that shot the video, each as long as its share of scenes (purple — H3, terracotta — LTX 2.5, ochre — LTX 2.3, green — WAN, light green — FastWan); a vertical video is shown whole, on its own blurred background. «from Remiqora» is a clip carried over with its shot scenes from the old Remiqora. The trash can in the corner deletes the whole video.</dd>
+${ex("Anime for a clip about a real singer: the face drifts from the photo.", "Live cinema, Night neon or Golden hour: the face holds by the hero's photo.")}</dd>
+<dt data-term="Свой вид">Your own look</dt><dd>The «add in words» field under the looks: faded colours, soft sunset light — the Writer turns it into the video's style. «Save as my look» keeps the chosen look with these words; it appears in the «Mine» group and in the Library on the <a href="#/help/looks">«Looks»</a> tab.</dd>
+<dt data-term="Что будет дальше">What happens next</dt><dd><p>The video's plan before you press the button:</p><ul>
+<li>six tiles — Script, Cast, Places, Frames, Shooting, Montage;</li>
+<li>a line with the approximate time («About …») and how many times the studio will ask you;</li>
+<li><b>«Set up the plan»</b> opens the ribbon of steps, «Fold the plan» hides it.</li></ul></dd>
+<dt data-term="Как снимаем">How we shoot</dt><dd><p>In «Pro» a click on a step of the plan opens its settings:</p><ul>
+<li><b>Script</b> — «Scenes are written by»: «the writer» or «myself»; «Who's in the shot».</li>
+<li><b>Cast</b> — actors, «draw 3 tries» or «no tries», the hero in words.</li>
+<li><b>Places</b> — «draw» or «skip».</li>
+<li><b>Frames</b> — «draw» the first frame of every new scene or «shoot from text».</li>
+<li><b>Shooting</b> — video LoRA and the stop before the shooting.</li>
+<li><b>Montage</b> — «Music and sound», 1080p output.</li></ul>
+<p>A LoRA is picked in the step where something is drawn or shot: video LoRA, picture LoRA, frame LoRA.</p></dd>
+<dt data-term="Кто в кадре">Who's in the shot</dt><dd>In the panel of the «Script» step.<ul>
+<li><b>By the idea</b> — the Writer decides from the text.</li>
+<li><b>One hero</b> — a person, an animal, a robot or a creature, as the idea says.</li>
+<li><b>Several</b> — 2–3 heroes, each scene has its own cast. A person with a pet is already two heroes.</li>
+<li><b>No people</b> — landscapes, objects, effects.</li></ul></dd>
+<dt data-term="Герой своими словами">Hero in your own words</dt><dd>«Hero» → «Describe in words…». Describe them in any language, e.g. «an old rusty robot with one round blue eye, on wheels». The Writer translates it for the model and keeps this hero the main one.</dd>
+<dt data-term="Музыка и звук">Music and sound</dt><dd>In the panel of the «Montage» step. What the model itself should compose, e.g. «warm ambient, soft piano» (WAN makes no sound). Empty — only the scene's sounds. Every scene has its own music; one tune for the whole video is your own track (the <a href="#/help/shoot">«Quality, LoRA, music, output»</a> section).</dd>
+<dt data-term="Спрашивать меня">Ask me</dt><dd>«Stop and ask me»: <b>never</b>, <b>at key steps</b> (the default) or <b>at every step</b>. More in <a href="#/help/auto">«Make the video»</a>.</dd>
+<dt data-term="Сделать ролик">Make the video</dt><dd>The autopilot to a finished video (the <a href="#/help/auto">«Make the video»</a> section). The button is off until there is an idea, a song, a photo or a video; if the model is not downloaded, an «Install» link stands beside it.</dd>
+<dt data-term="Собрать на холсте">Build on the canvas</dt><dd>Instead of the autopilot — the same video as nodes on the <a href="#/help/graph-edit">canvas</a>: the idea, the hero and the writer already stand and are linked, you press the rest yourself.</dd>
+<dt data-term="Без сценариста">Without the Writer</dt><dd>«Myself» in the «Script» step (or «Own prompts» in «Other ways in»): empty scenes of the needed length with no language model. You write each scene's prompt yourself in English (the <a href="#/help/prompt">«How to write a prompt»</a> section).</dd>
+<dt data-term="Другие входы">Other ways in</dt><dd><p>In «Pro», below the form:</p><ul>
+<li><b>«Clip: the whole form»</b> — a clip from a song with every choice (the <a href="#/help/clip">«Clip from a song»</a> section);</li>
+<li><b>«Beat clip»</b>;</li>
+<li><b>«Actor from a photo»</b>;</li>
+<li><b>«Lab — one scene by hand»</b>;</li>
+<li><b>«Own prompts»</b>.</li></ul></dd>
+<dt data-term="Как начать">How to start</dt><dd>Write an idea or give a song and press «Make the video». To build it step by step yourself, use the links below: the canvas and its templates, the Lab, «Video → video». Finished videos are in the Library, the <a href="#/help/library">«Videos»</a> section.</dd>
 </dl>` },
 
   { id: 'clip', group: 'Idea', title: 'Clip from a song', html: `
-<p>The «Clip: all settings» link under the «What are we shooting?» box (or «Step by step» with a song — with the default choices): a clip step by step, your choice at each (in one click — the «Make the video» section). Scenes are cut not by 5 s but by the song's bars, and the Writer writes along its parts.</p>
+<p>Home, «Pro» → «Clip: the whole form»: a clip from a song with your choice at every step (in one click — the <a href="#/help/auto">«Make the video»</a> section). Scenes are cut not by 5 s but by the song's bars, and the Writer writes along its parts.</p>
 <dl>
 <dt data-term="Песня">Song</dt><dd>An uploaded song is analyzed right away (about a second): tempo, bars, parts — quiet (intro, verse, break) and loud (drop, chorus). On the waveform the loud parts are highlighted, the chorus with a pink line on top, the sung lines with marks below. A click on the waveform starts the clip from the nearest bar. «Listen» next to the name plays the stretch the clip takes — a white mark runs along the waveform; while it plays, a click inside the frame seeks there, and outside it moves the clip start to that bar; «Stop» stops it. A song is stored once, however many clips you make from it.</dd>
 <dt data-term="Слова">Lyrics</dt><dd>Recognized from the song itself: the voice is separated (Demucs), the words are transcribed with each word's timing (Whisper large-v3) — a GPU job, about 40 s; it runs by itself before the Writer, or in advance with the «Recognize lyrics» button. You can fix the recognized words in the field and press «Save my text»: it is laid onto the timing of the recognized words, even with different line breaks. The chorus is found by repeated lines.</dd>
@@ -393,36 +417,47 @@ The card shows the kind's icon (film — storyboard, note — clip, layers — g
 <dt data-term="Кто в кадре">Who's in the shot</dt><dd>As on the Idea screen: one hero, several or no people.</dd>
 <dt data-term="Поёт не человек">A singer that is not a person</dt><dd>If the singer is an animal, a robot or a creature, the clip is shot differently: the singing scene's first frame is its own first beat, the text has no «singing voice» and no «lips closed», and there is no lips check. People from the lyrics are not added to the frame, and the Writer picks pronouns by the kind (an animal is «he»). Plans written in 0.3.0 work this way; older plans stay as they were.</dd>
 <dt data-term="Что пишет сценарист">What the writer writes</dt><dd><b>The hero's look</b>: «Writer» invents it, «I'll describe it» is your text (and the hero's gender) that the Writer only translates for the model, «From a photo» — the Writer describes the look from the singer's photo, and the singing scenes start from that face. <b>The clip's story</b>: «Writer» invents a story over the song's parts, «My idea as it is» takes your idea with nothing invented (then the idea is needed). <b>Scene texts</b>: «All» — the Writer writes the whole clip at once; «Only the empty ones» and «None: a skeleton» — the Writer isn't started, the clip's skeleton opens. Everything written can be edited in each scene later.</dd>
-<dt data-term="Каркас клипа">The clip's skeleton</dt><dd>On the storyboard, «Show» → «Skeleton» (a clip with no written scenes opens in it by itself): every scene along the song — its time, part, the words sung in it, its type and who wrote it («you», «writer», «empty»). Your own text makes a scene yours and pins it: the Writer won't rewrite it, only turns your words into the prompt. A type picked here stays yours too. «Write the rest» — the Writer writes the empty scenes leaning on yours, the first time also the story, the hero and the style.</dd>
+<dt data-term="Каркас клипа">The clip's skeleton</dt><dd>On the «Script» step, «Show» → «Skeleton» (a clip with no written scenes opens in it by itself): every scene along the song — its time, part, the words sung in it, its type and who wrote it («you», «writer», «empty»). Your own text makes a scene yours and pins it: the Writer won't rewrite it, only turns your words into the prompt. A type picked here stays yours too. «Write the rest» — the Writer writes the empty scenes leaning on yours, the first time also the story, the hero and the style.</dd>
 <dt data-term="Кадр">Frame</dt><dd>16:9, 9:16 or 1:1 — as on the Idea screen.</dd>
 <dt data-term="Расписать клип">Write the clip</dt><dd>Creates the clip and starts the Writer (or, with «Only the empty ones» and «None», opens the skeleton right away); the estimate goes by the Writer's speed on this computer, plus 40 s if the lyrics aren't recognized yet. The storyboard opens right away.</dd>
 <dt data-term="Модель">Model</dt><dd>LTX 2.3 hears its piece of the track and syncs the lips to the voice — that's why it shoots clips by default. If you choose another (H3 — faces from a photo, LTX 2.5 — faster, WAN — no sound), the singing scenes are still shot by LTX 2.3 (the scene's «Model»); the form says so below. The video's sound is the song itself; the scenes' own sound is off.</dd>
 </dl>` },
 
   { id: 'auto', group: 'Idea', title: 'Make the video', html: `
-<p>The button under the «What are we shooting?» box: a finished video in one click. The same steps as on the storyboard, only the studio goes through them by itself and decides where the storyboard asks you — or, with «Ask me», stops twice and waits for you. The result is an ordinary project: change anything in it and shoot again afterwards.</p>
+<p>The button on the home page: a finished video in one click. These are the same six steps as on the video's screen, only the studio walks through them by itself and asks you where you let it. The result is an ordinary video: change anything in it and shoot again.</p>
 <dl>
-<dt data-term="Полоса этапов">The stage bar</dt><dd>One for every way: <b>Words → Script → Hero → Places → Frames → Shooting → Montage</b> (for a story «Words» is your idea, done at once). It is on the video's card in the gallery, above the storyboard and on the «Video» screen: the stage, how much is done, the time left, «Stop» and «Open and fix» — stop the autopilot and open the stage's place (the hero's tab, the places, the scenes) to fix it by hand; «Continue» goes on later.</dd>
-<dt data-term="История из текста">A story from text</dt><dd>The idea as on the «Idea» screen; then one job: <b>the script</b> (as «Write the scenes») → <b>the hero</b> (a portrait of every hero; with a photo — three tries from it, the likest approved) → <b>the places</b> → <b>the scenes' frames</b> → <b>shooting and assembly</b> (final, face checks and retakes, 1080p). With no people in the shot the hero and frames stages are skipped.</dd>
-<dt data-term="Песня → клип">Song → clip</dt><dd>Drop a song, a hero's photo and a line about the idea or mood if you like, pick the delivery and the look (by default «Writer decides» — it picks by the song), the frame and the length and press «Make the video». Then one GPU job: <b>the song's words</b> (Demucs + Whisper, unless recognised already) → <b>the script</b> (scenes on the bars, the treatment, the hero, every scene) → <b>the hero</b> → <b>the places</b> → <b>the scenes' frames</b> → <b>shooting and assembly</b> (final, checks and retakes, the song, 1080p). The singing scenes push in (a close-up) or orbit (medium) instead of a handheld camera; the Writer is asked for a share of scenes without a face by the delivery (half for «Music video») and the singing in at least two places. After the shooting the faces are audited: a scene whose face is less than 0.3 like the portrait (SFace, the median of five frames) is shot again with another seed, up to two rounds; the likest take goes into the video, the others stay the scene's takes. The project opens by itself once the script is there; one bar above the storyboard shows the stage and the time left. You can close the page — the work goes on in the server. In parts — in the graph: the «Song → clip» template (the «Song» and «Clip writer» nodes, the same stages, the scenes on the bars as ordinary nodes).
-${ex("A half-page idea listing every scene.", "«a night city in the rain, sad and beautiful» — the Writer invents the rest along the song's parts.")}</dd>
-<dt data-term="Фото героя">Hero's photo</dt><dd>With a photo the Writer describes the look from it, and FLUX.2 Klein draws three portrait tries of that person in the clip's style; the likest is approved (face likeness by SFace) when one is close enough, otherwise the photo itself stays the portrait. Without a photo the Writer invents the hero and Krea 2 draws tries until one has exactly one face — that one is approved; if every try shows two (Krea at times draws a close-up and the whole figure side by side), the first is cut to its biggest face: a portrait with two faces would put her twice into the frames. All tries stay on the hero's tab, you can approve another.</dd>
-<dt data-term="Длина">Length</dt><dd><b>Whole song</b> or <b>Best minute</b> — about a minute holding the first chorus (found by the repeated lines; without words — before the first loud part). A song up to 75 s is taken whole. <b>Own piece</b> — the song's wave, as in «Clip»: a click moves the piece to the nearest bar, its edges drag on the bars (not shorter than 4 s), the chips — 30 s, 45 s, 1 min or 1.5 min; the piece is shared with «Clip».</dd>
-<dt data-term="Модель">Model</dt><dd>The same as in «Clip», and the choice is shared: LTX 2.3 by default — it shoots to the track and moves the lips to the voice. Quality — final, output — 1080p.</dd>
-<dt data-term="Спрашивать меня">Ask me</dt><dd>The switch under the «What are we shooting?» box (on by default). Two stops, each waits a minute — a countdown on the bar; no answer — the autopilot goes on by itself, as with «Decide yourself». The server holds the wait: the page can be closed, and after a restart of the studio «Continue» asks again (the hero's tries are not drawn anew).
-<br><b>Pick the hero</b> — three portrait tries; with a photo each has its face match with the photo (SFace, in per cent). The one marked «I'll take this one» is what the autopilot would take itself. A click on a try approves it; «Ask for other candidates» draws three new ones.
-<br><b>Trial scene</b> — after the frames one scene (the first singing one, else the first with the hero) is shot as the whole video will be: the same quality, the same seed — the full shooting takes it from the cache. «Next» — shoot the rest. «Change the look» opens the looks' panel, and the countdown waits while it is open; «Done — shoot the trial again» rebuilds the style, redraws the frames and shoots the trial again — no 40 minutes of shooting spent in the wrong look.</dd>
-<dt data-term="Решать самому">Decide yourself</dt><dd>No stops: the autopilot picks the hero and everything else itself, you see the finished video.</dd>
-<dt data-term="Размышления сценариста">The writer's thinking</dt><dd>While the Writer writes, its thinking is shown right in the studio: on the home's stage bar, on the storyboard and on the writer node in the graph. It is one calm card: «The writer is thinking…», the steps (Script, Delivery and look, Places, Lines, Photo, Translation, Look), how much is done and «~… left». The model's thoughts are in English. Afterwards «Thought for 12 s» stays; «Hide the thinking» and «Show the thinking» fold and open the text. An answer from the cache shows the saved thinking, and a model that answers without it says «The model answers without thinking».</dd>
-<dt data-term="Остановить и Продолжить">Stop and Continue</dt><dd>«Stop» on the bar breaks the job at any stage; what is done stays in the project. If a stage fails, the bar says which and why and offers «Continue» — the work goes on from that stage (after a restart of the studio too). While shooting, «Stop after the current scene» on the «Video» screen works as well.</dd>
+<dt data-term="Полоса этапов">The stage bar</dt><dd><p>After the click the video's screen opens, and the ribbon of steps shows where the work is:</p><ul>
+<li><b>Script → Cast → Places → Frames → Shooting → Montage</b>;</li>
+<li>the main button «Stop» or «Stop after the scene»;</li>
+<li>any step can be opened and edited at once, «Continue» then goes on.</li></ul></dd>
+<dt data-term="История из текста">A story from text</dt><dd><b>Script</b> → <b>hero</b> (a portrait of each hero; with a photo — three tries from it, the most alike is approved) → <b>places</b> → <b>scene frames</b> → <b>shooting and joining</b> (face checks and retakes, 1080p). With no people in the shot the hero and frame steps are skipped.</dd>
+<dt data-term="Песня → клип">Song → clip</dt><dd>Put in a song, if you like a photo of the hero and a line about the mood. Then one job on the GPU: <b>the song's words</b> (Demucs + Whisper, if not recognised yet) → <b>script</b> (scenes on the bars) → <b>hero</b> → <b>places</b> → <b>scene frames</b> → <b>shooting and joining</b>. After shooting, a face check: a scene where the face matches the portrait below 0.3 is shot again with another seed, up to two rounds; the closest take goes into the video. The same in parts on the canvas: the «Song → clip» template.
+${ex("A half-page idea listing every scene.", "«a night city in the rain, sad and beautiful» — the Writer invents the rest from the song's parts.")}</dd>
+<dt data-term="Фото героя">Hero's photo</dt><dd>With a photo the Writer describes the looks from it, and FLUX.2 Klein (or <a href="#/help/flux3">FLUX.3 Klein</a>) draws three portrait tries; the most alike is approved if at least one is close enough, otherwise the photo itself stays the portrait. Without a photo the Writer invents the hero and Krea 2 draws the tries. All tries stay on the «Cast» step, another one can be approved.</dd>
+<dt data-term="Длина">Length</dt><dd><b>Whole song</b> or <b>Best minute</b> — about a minute with the first chorus. A song up to 75 s is taken whole. <b>Own piece</b> — the song's wave: a click moves the piece to the nearest bar, the edges drag by bars (no shorter than 4 s).</dd>
+<dt data-term="Модель">Model</dt><dd>A clip uses LTX 2.3 by default: it shoots to the track and moves the lips to the voice. Quality — final, output — 1080p.</dd>
+<dt data-term="Спрашивать меня">Ask me</dt><dd><p>«Stop and ask me» on the home page; on the video's screen — «Stop».</p><ul>
+<li><b>never</b> — the studio does everything by itself;</li>
+<li><b>at key steps</b> — the hero's pick and the storyboard before the shooting (with actors from the Library only the storyboard);</li>
+<li><b>at every step</b> — after each step the studio waits until you press «Next».</li></ul>
+<p>At a stop the studio waits as long as it takes, after a restart too; the video card is free meanwhile.</p><ul>
+<li><b>Pick the hero</b> — three portrait tries, with a photo each shows the face match in percent; «Next» takes the marked one.</li>
+<li><b>Storyboard</b> — the frames are drawn, nothing is shot yet. Change anything, change the look, or shoot a «Trial scene»: it is shot exactly as the whole video will be, and the shooting takes it from the cache.</li></ul></dd>
+<dt data-term="Сколько это займёт">How long it takes</dt><dd><p>The time is counted from the shoots on this computer:</p><ul>
+<li>«with retakes» — together with the retakes the studio makes by itself;</li>
+<li>«roughly» — little has been shot here with this model yet;</li>
+<li>after the video — «Promised …, took …».</li></ul></dd>
+<dt data-term="Решать самому">Decide yourself</dt><dd>The same as «never»: the autopilot picks the hero and everything else, you see the finished video.</dd>
+<dt data-term="Размышления сценариста">The Writer's thinking</dt><dd>While the Writer writes, its thinking shows on the video's screen and on the writer node on the canvas: the steps, how much is done and «about … more». The model thinks in English. Then «Thought for 12 s» stays.</dd>
+<dt data-term="Остановить и Продолжить">Stop and Continue</dt><dd>«Stop» breaks the job at any step; what is done stays. If a step fails, the screen says which and why and offers «Continue» from that step (after a studio restart too). If something has gone stale since, it first shows what it redraws and reshoots and how long that takes.</dd>
 </dl>` },
 
   { id: 'beat', group: 'Idea', title: 'Beat clip', html: `
-<p>A clip to the beat from the drop of your song: short shots with a faceless hero are cut on the beats - strobe, riser, hit, mirrors, a tape stop. One button, no assistant; everything the writer made can be edited by hand. It starts from the home: «Beat clip» next to «Song → clip».</p>
+<p>A clip to the beat from the drop of your song: short shots with a faceless hero are cut on the beats - strobe, riser, hit, mirrors, a tape stop. One button, no assistant; everything the writer made can be edited by hand. It starts from the home page: pick the beat clip in the «What you get» row or in «Pro» → «Other ways in».</p>
 <dl>
 <dt data-term="Как это работает">How it works</dt><dd>The studio finds the <b>drop</b> in the song and takes about 24 seconds around it: the build-up, the hit, the drop itself. The writer plans a <b>pool</b> of 16 short shots; Krea 2 draws a picture for each; the video model brings it to life; the <b>beat montage</b> cuts the shots on the beats. You get a vertical 9:16 clip with captions, a phone copy and a cover.</dd>
 <dt data-term="Одна кнопка">One button</dt><dd>«Make a beat clip» on the home starts the autopilot with the stages <b>Words → Window → Plan → Pictures → Scenes → Beat montage → Clip</b>. The bar shows how many pictures and scenes are done and how many redraws and reshoots it took. «Stop» interrupts at any stage, «Continue» goes on from it. The writer and the video card run only by this button (and by «Write» on the node); changing a field starts nothing.</dd>
-<dt data-term="Что выбрать">What to choose</dt><dd><p>The fields on the home page under the «Beat clip» button; everything but the song can stay as it is.</p>
+<dt data-term="Что выбрать">What to choose</dt><dd><p>The fields of the «Beat clip» form on the home page; everything but the song can stay as it is.</p>
 <ul>
 <li>The <b>song</b> - with the wave and the «drop» mark.</li>
 <li>The <b>idea</b> - one line, optional.</li>
@@ -443,11 +478,11 @@ ${ex("A half-page idea listing every scene.", "«a night city in the rain, sad a
 
   { id: 'look', group: 'Storyboard', title: 'Heroes: casting, style and Ref2VA', html: `
 <dl>
-<dt data-term="Название">Title</dt><dd>On the «Shooting» tab, at the top; click it (there's a pencil next to it) to change it. Under it — a line like on a clapperboard: how many scenes, length, frame, how many people and how long the Writer took to write the script.</dd>
-<dt data-term="Переписать незакреплённые">Rewrite unpinned</dt><dd>In the «Script» view (above the scenes: «Show» → «Script»), above the list of scenes, with the Writer's icon and the number of scenes without a lock. The Writer rewrites every scene without a lock; pinned ones stay and serve it as anchors. With more than three scenes it asks first.</dd>
+<dt data-term="Название">Title</dt><dd>At the top of the video's screen; click it to change it. Under it — format, length, look, model and quality.</dd>
+<dt data-term="Переписать незакреплённые">Rewrite unpinned</dt><dd>On the «Script» step, above the scenes, with the Writer's icon and the number of scenes without a lock. The Writer rewrites every scene without a lock; pinned ones stay and serve it as anchors. With more than three scenes it asks first.</dd>
 <dt data-term="Добавить сцену">Add scene</dt><dd>In the «Grid», at the end of every episode — the «+ Scene» tile: a continuation in this episode (it starts from the last frame of the scene before it), and under it «+ New episode after» — a scene with its own first frame and place. In the «Script» — «Add scene»: a continuation after the selected one. The Writer writes the new scene from its neighbours right away. In a clip the new scene takes the second half of the scene before it (on the nearest bar), and the song's words are shared between them — the other scenes keep their place in the song; a scene shorter than 3 s can't be split so, pick another.</dd>
-<dt data-term="Кто это">Who is it</dt><dd>For every hero on the «Heroes» tab, next to the name: <b>Person</b>, <b>Animal</b>, <b>Robot</b> or <b>Creature</b>. The Writer sets the kind from the idea: a story about a fox gets no person. The fields follow the kind: gender and age exist for a person only, the others get «Species and coat», «Robot's look» or «Creature's look» instead, and their own tweaks («fluffier», «lighter coat», «newer», «more worn», «brighter glow»). The portrait, the scene prompt and the frame name the kind, and the description opens with the body shape and the way of moving: a robot on wheels has no legs. «Describe from photo» also describes a hero that is not a person, without an age; only an animal keeps its sex. «Own description» replaces the look and the outfit with your words in any language («Describe from my words» translates them; the portrait has to be drawn again). A hero that is not a person has no face, so the face checks and the match in percent skip it.</dd>
-<dt data-term="Кастинг">Casting</dt><dd>The «Heroes» tab: the heroes on the left (when there are several; «Add a hero» is there too, up to three), the approved portrait big in the middle, beside it the gender, age, look and outfit — all edited in place. The words of the look and the outfit go into every scene <b>word for word</b> — they are what holds the face from scene to scene. Edited the look after the portrait? The portrait gets a yellow mark and the line «the portrait shows another look» with «Draw from the look»: the writer translates the look, Krea draws four new faces. With no people, the «world» stands instead of the heroes.
+<dt data-term="Кто это">Who is it</dt><dd>For every hero on the «Cast» step, next to the name: <b>Person</b>, <b>Animal</b>, <b>Robot</b> or <b>Creature</b>. The Writer sets the kind from the idea: a story about a fox gets no person. The fields follow the kind: gender and age exist for a person only, the others get «Species and coat», «Robot's look» or «Creature's look» instead, and their own tweaks («fluffier», «lighter coat», «newer», «more worn», «brighter glow»). The portrait, the scene prompt and the frame name the kind, and the description opens with the body shape and the way of moving: a robot on wheels has no legs. «Describe from photo» also describes a hero that is not a person, without an age; only an animal keeps its sex. «Own description» replaces the look and the outfit with your words in any language («Describe from my words» translates them; the portrait has to be drawn again). A hero that is not a person has no face, so the face checks and the match in percent skip it.</dd>
+<dt data-term="Кастинг">Casting</dt><dd>The «Cast» step: the heroes on the left (when there are several; «Add a hero» is there too, up to three), the approved portrait big in the middle, beside it the gender, age, look and outfit — all edited in place. The words of the look and the outfit go into every scene <b>word for word</b> — they are what holds the face from scene to scene. Edited the look after the portrait? The portrait gets a yellow mark and the line «the portrait shows another look» with «Draw from the look»: the writer translates the look, Krea draws four new faces. With no people, the «world» stands instead of the heroes.
 ${ex('a woman with brown hair', 'a 27-year-old woman with a dark chin-length bob, olive skin, brown eyes and a small mole on her left cheek',
   'The more features, the less the face changes between new scenes. The remark «described too briefly» is about the same thing.')}</dd>
 <dt data-term="Поправить черты">Adjust features</dt><dd>Same face, one detail changes. Pick features — age, hair, smile, makeup, light — or write your own change («red shoulder-length hair»), then «Draw 2 tries». FLUX.2 Klein edits the approved portrait itself, so the face holds, an own photo included; without FLUX.2 Krea draws on the portrait's seed. Your own change goes into English by the writer first. The try you approve adds the change to the look (not the light: that is for the tries only). About 30–60 s.</dd>
@@ -457,7 +492,7 @@ ${ex('a woman with brown hair', 'a 27-year-old woman with a dark chin-length bob
 <dt data-term="Все поля и EN">All fields and EN</dt><dd>Under the look and in the «Voice» row («Set up») — the full form: the hero's voice, the photo, the look in English as it goes to the model, «Update the prompt from the text». In «Several» mode a hero is removed with «Remove» next to their name. After an edit of the look, the hero's scenes are reshot.</dd>
 <dt data-term="Фото героя">Hero photo</dt><dd>Every hero can have their own photo. «Describe from photo» — the Writer describes the face, hair, sex and age in ~10 s; the outfit stays yours. The photo itself doesn't change the description until you press the button.</dd>
 <dt data-term="Нарисовать кадры всем сценам">Draw frames for all scenes</dt><dd>For every new scene with a hero who has a photo, FLUX.2 Klein draws the first frame: their face from the photo in the scene's place, with the scene's framing and first action (about 5 s a frame, the model loaded once). The scenes start from these frames — the face and the place hold from the first frame instead of being invented by the video model anew. A frame already there is replaced, and those scenes are shot anew. The clip wizard draws the frames itself, right after the singer's portrait. FLUX.2 Klein's first reference is the face cut out of the portrait, the second the whole portrait, the third the place; the hero's outfit goes into the frame's prompt word for word. When the face on the frame doesn't look like the hero, more seeds are tried a step closer (wide → medium → close-up), the best frame stays and the scene takes its framing. A frame that never got alike is marked «the frame is not like the hero» on the card and in «Before shooting».</dd>
-<dt data-term="Перерисовать непохожие">Redraw the unlike ones</dt><dd>A button on the hero's tab and in «Before shooting»: the scenes whose frame doesn't look like the hero are drawn again in one job. A new frame stays only when its face is closer to the hero's photo, otherwise the old one stays. The clip wizard does this step itself, after the frames.</dd>
+<dt data-term="Перерисовать непохожие">Redraw the unlike ones</dt><dd>A button on the «Frames» step and in «Before shooting»: the scenes whose frame doesn't look like the hero are drawn again in one job. A new frame stays only when its face is closer to the hero's photo, otherwise the old one stays. The clip wizard does this step itself, after the frames.</dd>
 <dt data-term="Места">Places</dt><dd>A picture of each place of the video: the flat, the street, the roof. A scene's frame is drawn with it as the second reference after the hero's photo, so the place stays the same from scene to scene while each scene has its own camera in it; without a picture FLUX.2 Klein draws the place from the words anew every time. «Gather places»: the writer sorts the new scenes into 2–6 places and describes each as an empty set (in English, for the model; edited under «Edit»). «Draw»: Krea 2 paints the place empty, with nobody in it (about 5 s); «Another one» draws another; «Own photo» puts your picture in place of the drawn one. A scene's place is picked in its panel («Place»). The places themselves change no shot; the frame drawn with them does: after a new picture of a place, draw its scenes' frames again. The clip wizard gathers and draws the places itself, before the frames (the «Places» box in the wizard). The «Draw the scenes' frames in the places' pictures» box turns them off: the frames are drawn from the words again, the places and pictures stay.</dd>
 <dt data-term="Голос героя">Hero's voice</dt><dd>A sample of 5–10 s of clean speech: «File», «Record voice» from the microphone, or «From a scene…» — the voice of a shot scene without music and noise (Demucs, about a minute on the GPU). «Sample from» and «Length» set which piece to take. Scenes on LTX 2.3 (not to a track) where only this hero speaks are shot with ID-LoRA in this voice; under the sample you can see how many such scenes there are. Changing the sample reshoots them.</dd>
 <dt data-term="Держать лицо по фото">Keep the face from the photo</dt><dd>Ref2VA: new scenes are shot by a separate model that uses the hero's photo as the face reference. Only for H3 scenes: LTX and WAN scenes don't keep a face from a photo. Visible if the video has a photo. The model also picks up the surroundings from the picture.
@@ -466,9 +501,9 @@ ${ex('The heroine in profile against a lavender field — the face is hard to se
 </dl>` },
 
   { id: 'timeline', group: 'Storyboard', title: 'Screen, episodes and chains', html: `
-<p>On top — the tabs: «Scenes», «Heroes», «Places», «Song» (in a clip) and «Shooting»; under each name, what is in it: how many scenes and episodes, heroes, places, and for «Shooting» its length, frame and model. On the right — how many scenes are shot, as a bar, and the one main button: shoot what is left, or open the finished video. To the right of the scenes — the selected scene's panel (the «Scene panel» section). Any picture of the project — the hero's portrait, the tries, the places, a scene's first and last frame — opens big by a click (a try by the ⤢ button in its corner): in the window ← → go through all the project's pictures, a strip of them below, Esc closes it.</p>
+<p>These are the views of the «Script» step other than «Sentences»: the «Show: grid» button on the <a href="#/help/video">video's screen</a>. In the «Grid», «Frame» and «Script» views the selected scene's panel is on the right (the <a href="#/help/inspector">«Scene panel»</a> section). Any photo of the project — the hero's portrait, tries, places, a scene's first and last frame — opens big on a click: ← → leaf through them all, Esc closes.</p>
 <dl>
-<dt data-term="Показать">Show</dt><dd>Above the scenes: «Grid» — all the scenes as cards by episode (opens first); «Frame» — the selected scene big, its take playing; «Script» — all the scenes as text, with search and filters; «Graph» — the same scenes as nodes on a canvas.</dd>
+<dt data-term="Показать">Show</dt><dd>Above the scenes: «Sentences» (opens first) — the scenes as phrases; «Grid» — cards by episode; «Frame» — the selected scene big, its take playing; «Script» — all the scenes as text, with search and filters; «Graph» — the same scenes as nodes on a canvas.</dd>
 <dt data-term="Эпизод">Episode</dt><dd>A row of the grid is one chain: a new scene and the continuations after it, shot as one piece, frame after frame. In the margin — the episode's number, what it is about (from the Writer's plan), its time and how many of its scenes are shot; a click on the margin picks all its scenes.</dd>
 <dt data-term="Почему в клипе сцены списком">Why a clip's scenes form a list</dt><dd>In a clip the Writer cuts the scenes on the song's beats, and nearly every one starts from a frame of its own: a new angle, a cut on the beat. Then every scene is a chain of its own, an episode of one scene, and the grid reads as a list: a number in the margin and one card beside it. In a storyboard with continuations, where a scene goes on from the last frame of the one before, a chain's scenes stand in a row. For example, a clip of 12 scenes is 12 episodes of one card, while the storyboard «A walk among blue flowers» of 6 scenes is 2 episodes of three. It is not a fault: this is how the grid shows the scenes are shot apart.</dd>
 <dt data-term="Новая сцена">New scene</dt><dd>Shot from text, in its own place; opens a chain. Between chains — an ordinary edit cut.</dd>
@@ -486,7 +521,7 @@ ${ex('In a continuation: «She walks into a different room.» — the model will
 <dt data-term="Несколько сцен">Several scenes</dt><dd>More than one picked (Ctrl, Shift or a click on an episode's margin) — a shared panel on the right: length, camera and model for all, «Improve» and «Another version» for all, pin, delete.</dd>
 <dt data-term="Улучшить">Improve</dt><dd>On «Scene in detail» and in the shared panel of several scenes: the Writer makes the scene more concrete and more visual, keeping the meaning.</dd>
 <dt data-term="Склейки внутри сцены">Cuts inside the scene</dt><dd>A checkbox on the scene panel's «Scene» tab (when it has 2–3 actions): each action a shot of its own with a hard cut, wide → medium → close-up, starting from the scene’s framing. H3 makes the cut itself from the shot markup in the prompt; in 5 s you usually get one cut and a push-in for the rest, in 10–15 s scenes more. H3 only, and only without spoken lines. The scene is shot again; the clip check doesn’t count such a cut as a fault.</dd>
-<dt data-term="Ветка">Branch</dt><dd>A button on the «Shooting» tab, next to the title: a copy of the video to try another take, model or edit without losing this one. The shot scenes come as they are — nothing shot again, nearly no disk space; the built video doesn’t. Under the branch’s title: where it came from and what differs — which scenes, settings, its own montage.</dd>
+<dt data-term="Ветка">Branch</dt><dd>A button in the video's line at the top: a copy of the video to try another take, model or edit without losing this one. The shot scenes come as they are — nothing shot again, nearly no disk space; the built video doesn’t. Under the branch’s title: where it came from and what differs — which scenes, settings, its own montage.</dd>
 <dt data-term="Граф для ComfyUI">Graph for ComfyUI</dt><dd>A folded block on the scene panel's «Shooting» tab: the graph a new shot sends to the worker, without shooting. For debugging recipes: which nodes, which input files and from where, the scene’s key, «Copy JSON».</dd>
 <dt data-term="Другой вариант">Another version</dt><dd>In the same places: a different action and angle that still fit the video.</dd>
 <dt data-term="Обновить сюжет от этой сцены">Update the story from this scene</dt><dd>On the scene panel's «Frame» tab, the «Story» block. You changed a scene: say the heroine now walks away, while later in the storyboard they embrace. The Writer reads the whole video, names the scenes that no longer agree with this one (people, place, an object, what came before or after) with a reason for each, and rewrites only them: at most 6, locked scenes and scenes with your own prompt are left alone. The rewritten ones get a «from scene N» tag (the reason in its tooltip) and will be shot again. «Put them back» restores their texts. The heroes’ spoken lines don’t change: check them yourself. About 30 s.</dd>
@@ -503,7 +538,45 @@ ${ex('In a continuation: «She walks into a different room.» — the model will
 <dt data-term="Что происходит">What happens</dt><dd>The scene in your words. If you change it, «Update prompt from text» appears: the Writer rewrites the English to match your text and leaves your text as it is.</dd>
 <dt data-term="Кто написал">Who wrote it</dt><dd>Under the text: «you» — the scene is yours, «writer» — the Writer's, «empty» — not written yet. Your scene pins itself: the Writer leaves it alone when it rewrites other scenes («Update the story», «Write the rest»). «In my own words» puts the cursor in the text — write it yourself. «Rewrite» hands the scene to the Writer: it writes it anew and the lock comes off.</dd>
 <dt data-term="Камера">Camera</dt><dd>Static, push in, pull out, side tracking, camera backing away in front of the hero, following from behind, orbit, pan, rise, handheld close to the face. Calm movements are more reliable; a static camera is gentlest on the face. «Handheld» is for an LTX singing scene from its first frame: with a static camera it comes out almost a still. In new clips the singing scenes in close-up and medium shot get it themselves.</dd>
-<dt data-term="План">Shot</dt><dd>Wide, medium, close-up. A close-up shows the face better, a wide shot shows the place.</dd>
+<dt data-term="План">Shot</dt><dd>How big the person is in the frame.<ul>
+<li>Extreme wide — the whole place, the person small and far.</li>
+<li>Wide — the person and the place around them.</li>
+<li>Full shot — the figure head to toe.</li>
+<li>Medium — waist up.</li>
+<li>Medium close-up — chest up.</li>
+<li>Close-up — the face.</li>
+<li>Detail — one thing or a hand filling the frame.</li></ul>
+A close-up shows the face better, a wide shot shows the place. The scene's frame is drawn for this size: what falls below its edge (shoes, legs) is not drawn.</dd>
+<dt data-term="Объектив">Lens</dt><dd>Words about the lens in the scene's prompt. «Not set» by default — nothing is added.<ul>
+<li>Wide 24 mm — space around the hero, more of the place.</li>
+<li>35 and 50 mm — a natural view, like the eye's.</li>
+<li>Portrait 85 mm — a crisp face, the background closer and softer.</li>
+<li>Long 135 mm — the background pressed close behind the hero.</li>
+<li>Macro — a small thing large, its texture visible.</li></ul>
+A scene from a picture and a continuation: the picture already sets the lens, the words go into the frame prompt — redraw the frame. No film words and no «anamorphic» here: the first freeze grain, the second makes LTX 2.5 draw black bars.</dd>
+<dt data-term="Диафрагма">Aperture</dt><dd>How sharp the background is. «Not set» by default.<ul>
+<li>All in focus — from the foreground to the horizon.</li>
+<li>Normal — the hero sharp, the background a little softer.</li>
+<li>Softly blurred background — the hero stands apart from it.</li>
+<li>Bokeh — the background melts into circles of light.</li></ul>
+Drawn looks get no blur words. A scene from a picture — as with the lens: into the frame prompt.</dd>
+<dt data-term="Кадр по камере">Camera frame</dt><dd>When a scene has a shot size or a lens chosen and no first frame, the studio draws the first frame with these settings before shooting and shoots the scene from it.<ul>
+<li>Why — from text alone the video models shoot nearly one framing; from a drawn frame the sizes differ.</li>
+<li>Who draws — FLUX.2 Klein from the heroes' photos, like «Draw a frame»; a «Detail» is drawn as a macro: the thing filling the frame, no face.</li>
+<li>When it is redrawn — only when the size, lens, aperture, emotion, first action or place change.</li>
+<li>The scene's prompt — asks to keep this framing and not pull back (unless the camera is «Pull back»); the place is not described in words: the frame shows it.</li>
+<li>Time — about 5 s a frame, the queue counts it.</li>
+<li>Replace — your own frame, «Redraw the frame» or another photo; a continuation stays in its chain.</li>
+<li>Off — untick «Draw the first frame from the camera»: the scene is shot from the text.</li></ul></dd>
+<dt data-term="Эмоция">Emotion</dt><dd>A short line about the face and the mood in the scene's and the frame's prompt. «Not set» by default.<ul>
+<li>Joy, tenderness, calm, surprise, resolve, sadness, anxiety, rage.</li>
+<li>Not added to a scene without people.</li>
+<li>How a line is said stays separate, at the line itself.</li></ul></dd>
+<dt data-term="6 ракурсов">6 angles</dt><dd>The same moment of the first frame from other viewpoints. FLUX.2 Klein draws them from the picture itself, about 5 s each; the GPU works only after the button.<ul>
+<li>From the side, from behind, from above, from below, close, wide — pick two to six.</li>
+<li>«As first frame» — the angle becomes the scene's start.</li>
+<li>«As a new scene» — a scene with the same text appears after this one, starting from the angle.</li>
+<li>On the canvas, at a «Picture»: «Instead of the picture» — a «Photo» node with the angle takes all its links; «As a separate photo» — just next to it.</li></ul></dd>
 <dt data-term="Начало">Start</dt><dd>A new scene (from text, its own place) or a continuation — from the last frame of the previous scene or of any earlier one («Continuation — from the last frame of scene N»). The latter is a cutaway: you showed something else and came back to the moment where scene N ended. Such a scene opens its own chain (with a change of shot before it), and face drift is counted by frames: «from the frame of scene 2» is the third continuation if scene 2 is itself the second. The card says «from frame N».</dd>
 <dt data-term="Модель сцены">Scene model</dt><dd>Which model shoots the scene and its continuations: «same as the video» or its own. That way, in one video, story scenes with faces are shot by H3, landscapes and action by LTX 2.5 (three times faster), singing to a track by LTX 2.3. Frame sizes differ between models: in the video, a scene is fitted to the video's frame. Shooting goes model by model — each loads once. A continuation has no model of its own: it is shot by its chain's model, because it starts from that model's frame.</dd>
 <dt data-term="Длина сцены">Scene length</dt><dd>5, 10 or 15 seconds — as much as the scene's model shoots: LTX up to 10 s, H3 up to 15 s, WAN only 5. A storyboard on LTX is written in 10 s scenes from the start: 30 s is 3 scenes, 15 s is 10 + 5. In such a scene the actions share all 10 seconds, and the lines can be twice as long — about 20 words. Length is part of the key: change it and the scene and the continuations after it are reshot, the scenes after it shift.</dd>
@@ -524,7 +597,7 @@ ${ex('<code>She turns, then smiles and waves.</code>', '<code>She turns to the c
 <dt data-term="Свой промт">Own prompt</dt><dd>«Write the prompt myself» moves the built prompt into the «Prompt for the model, as is» field, where you can rewrite it completely. H3 gets it word for word, LTX and WAN without the H3 markup (the «How to write a prompt» section); the Writer no longer touches the scene. «Preset» inserts a sample. «Restore the Writer's prompt» builds it from the fields again.
 <pre class="ex-code">Continue seamlessly from &lt;Picture 1&gt;.
 
-Realistic live-action cinematic look, soft natural light, film grain.
+Realistic live-action cinematic look, soft natural light.
 
 Scene: the same rooftop at dusk.
 
@@ -564,4 +637,28 @@ The first line is needed only by a continuation or a scene from a photo: that's 
 <li>Adults only.</li>
 </ul>
 <p><b>In the clip: …</b> — after shooting, every new scene is also checked by the clip itself (about a second): black frames, «frozen», a jump inside the scene, a smear or a sharp change, the face not matching the start, in a clip from a song — «not singing» (the lips are still while the voice sounds). When the scene has one hero with a photo, the face is checked against their portrait: the median over five frames of the shot, below 0.3 in a close-up or medium shot is «the face is not the hero's» (a wide shot isn't judged: the face is small). «Almost still» is a scene with people whose picture barely changes. The serious ones — black, frozen, jump, long smear, «not singing», «the face is not the hero's» — are reshot once with another seed, and the take with fewer problems goes into the video, with equal ones the face closer to the hero. A singing scene of a new clip that is almost still is reshot once handheld, and the livelier take is kept. The rest is a line on the card, «In the clip: frozen for 2.5 s»: look at that spot yourself.</p>` },
+
+  { id: 'storyboard', group: 'Storyboard', title: 'Storyboard before the shoot', html: `
+<p class="lead">Every first frame on one screen, before shooting: redrawing a frame is quicker than reshooting a scene.</p>
+<dl>
+<dt data-term="Как открыть">How to open it</dt><dd><ul>
+<li>the «Storyboard» button on the video's «Frames» step;</li>
+<li>the studio's stop before shooting leads here too.</li></ul></dd>
+<dt data-term="Отметки">Marks</dt><dd><p>Marks start nothing; the work runs on «Apply».</p><ul>
+<li><b>Keep</b> (<kbd>1</kbd>) — the frame will do;</li>
+<li><b>Another frame</b> (<kbd>2</kbd>) — variants appear beside it, yours stays until you take another;</li>
+<li><b>In words</b> (<kbd>3</kbd>) — write what to change and the writer rewrites the scene;</li>
+<li><b>Remove</b> (<kbd>X</kbd>) — the scene leaves the storyboard and cannot be brought back from here.</li></ul></dd>
+<dt data-term="Посмотреть с музыкой">Watch with the music</dt><dd>The frames in order and in the video's rhythm: it shows order and rhythm, not motion. For videos up to 10 minutes.</dd>
+<dt data-term="Студия заметила">The studio noticed</dt><dd><p>Advice; you can shoot without following it:</p><ul>
+<li>the face on a frame is unlike the hero, or a frame is stale;</li>
+<li>several scenes in a row in one place or one shot size;</li>
+<li>one outfit for the whole video, the same action in neighbouring scenes.</li></ul></dd>
+<dt data-term="Съёмка">Shooting</dt><dd><p>Here too, before «Shoot»:</p><ul>
+<li>quality and video model;</li>
+<li>how many times the studio reshoots a faulty scene by itself;</li>
+<li>the shooting time and the hour it will be ready;</li>
+<li>a trial: shoot one scene and see what comes out.</li></ul></dd>
+<dt data-term="Клавиши">Keys</dt><dd><kbd>←</kbd> <kbd>→</kbd> — scenes, <kbd>↑</kbd> <kbd>↓</kbd> — variants, Space — with the music, <kbd>Z</kbd> — undo a mark, <kbd>?</kbd> — all keys.</dd>
+</dl>` },
 ]

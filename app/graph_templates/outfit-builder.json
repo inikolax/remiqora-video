@@ -1,0 +1,412 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 50,
+ "name": "Примерка",
+ "about": "Человек, вещи по отдельности и место: FLUX.2 Klein собирает образ и ставит человека в место; две сцены и склейка.",
+ "nodes": [
+  {
+   "id": "g-give",
+   "type": "group",
+   "position": {
+    "x": -30,
+    "y": -70
+   },
+   "data": {
+    "title": "Что даю",
+    "w": 320,
+    "h": 1880
+   }
+  },
+  {
+   "id": "g-script",
+   "type": "group",
+   "position": {
+    "x": 330,
+    "y": 90
+   },
+   "data": {
+    "title": "Сценарий",
+    "w": 320,
+    "h": 1020
+   }
+  },
+  {
+   "id": "g-frames",
+   "type": "group",
+   "position": {
+    "x": 690,
+    "y": 90
+   },
+   "data": {
+    "title": "Кадры",
+    "w": 680,
+    "h": 1020
+   }
+  },
+  {
+   "id": "g-shoot",
+   "type": "group",
+   "position": {
+    "x": 1410,
+    "y": 90
+   },
+   "data": {
+    "title": "Съёмка",
+    "w": 320,
+    "h": 1020
+   }
+  },
+  {
+   "id": "g-build",
+   "type": "group",
+   "position": {
+    "x": 1770,
+    "y": 410
+   },
+   "data": {
+    "title": "Сборка",
+    "w": 680,
+    "h": 380
+   }
+  },
+  {
+   "id": "ph1",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Человек"
+   }
+  },
+  {
+   "id": "ph2",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 300
+   },
+   "data": {
+    "title": "Верх"
+   }
+  },
+  {
+   "id": "ph3",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 600
+   },
+   "data": {
+    "title": "Низ"
+   }
+  },
+  {
+   "id": "ph4",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 900
+   },
+   "data": {
+    "title": "Обувь"
+   }
+  },
+  {
+   "id": "ph5",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 1200
+   },
+   "data": {
+    "title": "Аксессуар"
+   }
+  },
+  {
+   "id": "ph6",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 1500
+   },
+   "data": {
+    "title": "Место"
+   }
+  },
+  {
+   "id": "look",
+   "type": "picture",
+   "position": {
+    "x": 720,
+    "y": 480
+   },
+   "data": {
+    "title": "Образ",
+    "model": "flux2",
+    "outfit": true,
+    "seed": 51,
+    "prompt": ""
+   }
+  },
+  {
+   "id": "k1",
+   "type": "picture",
+   "position": {
+    "x": 1080,
+    "y": 160
+   },
+   "data": {
+    "title": "Кадр 1",
+    "model": "flux2",
+    "seed": 52,
+    "prompt": "The person from the first image, exactly as in it: the same face, hair and body and the same clothes, shoes and accessories, nothing changed. A new photograph of them in the place from the second image (the same background, light and time of day), full body, head to toe, looking into the camera. Natural skin, sharp focus. No text, no logos."
+   }
+  },
+  {
+   "id": "k2",
+   "type": "picture",
+   "position": {
+    "x": 1080,
+    "y": 800
+   },
+   "data": {
+    "title": "Кадр 2",
+    "model": "flux2",
+    "seed": 53,
+    "prompt": "The person from the first image, exactly as in it: the same face, hair and body and the same clothes, shoes and accessories, nothing changed. A new photograph of them in the place from the second image (the same light and time of day), seen from a different side: a three-quarter turn, mid-stride, knee-up, a calm look past the camera. Natural skin, sharp focus. No text, no logos."
+   }
+  },
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 160
+   },
+   "data": {
+    "title": "Кадр 1",
+    "text": "Continue seamlessly from the start frame. Everything stays as in it: the same person, clothes, place, light, colours and framing. The person is the one in <Picture 1>: exactly the same face, hair and clothes.\n\nCamera: static camera, a slight handheld feel.\n\nTimeline:\n[0s-2s] They stand still and look into the camera; a light breeze moves the hair and the fabric.\n[2s-5s] A slow half-turn, a calm half-smile, one hand lightly adjusts the clothes.\n\nAudio: the quiet sound of the place, no music.\n\nKeep the face, hair and every piece of the outfit exactly as in the frame. No new people. No text, subtitles, logos or watermarks."
+   }
+  },
+  {
+   "id": "p2",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 800
+   },
+   "data": {
+    "title": "Кадр 2",
+    "text": "Continue seamlessly from the start frame. Everything stays as in it: the same person, clothes, place, light, colours and framing. The person is the one in <Picture 1>: exactly the same face, hair and clothes.\n\nCamera: static camera, slowly drifting closer.\n\nTimeline:\n[0s-2s] They take a slow step forward, the clothes move with the stride.\n[2s-5s] They turn their head toward the camera and hold a calm, steady gaze.\n\nAudio: footsteps and the quiet sound of the place, no music.\n\nKeep the face, hair and every piece of the outfit exactly as in the frame. No new people. No text, subtitles, logos or watermarks."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 1440,
+    "y": 160
+   },
+   "data": {
+    "title": "Кадр 1",
+    "seconds": 5,
+    "role": "hero",
+    "takes": [
+     4001
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "s2",
+   "type": "scene",
+   "position": {
+    "x": 1440,
+    "y": 800
+   },
+   "data": {
+    "title": "Кадр 2",
+    "seconds": 5,
+    "role": "close",
+    "takes": [
+     4002
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "j",
+   "type": "join",
+   "position": {
+    "x": 1800,
+    "y": 480
+   },
+   "data": {
+    "order": [
+     "s1",
+     "s2"
+    ]
+   }
+  },
+  {
+   "id": "o1",
+   "type": "output",
+   "position": {
+    "x": 2160,
+    "y": 480
+   },
+   "data": {
+    "title": "Ролик",
+    "output": {
+     "size": "1080p",
+     "hdr": false,
+     "fps48": false
+    },
+    "phone": true,
+    "cover": true
+   }
+  },
+  {
+   "id": "note",
+   "type": "note",
+   "position": {
+    "x": -30,
+    "y": -310
+   },
+   "data": {
+    "text": "Сначала фото «Человек», хотя бы одну вещь и «Место»; пустые слоты вещей пропускаются. Одна целая вещь — положите её в «Верх» и переименуйте слот в «Платье». Двое в кадре — кусок «Двое в кадре»."
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "source": "ph1",
+   "sourceHandle": "image",
+   "target": "look",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e2",
+   "source": "ph2",
+   "sourceHandle": "image",
+   "target": "look",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e3",
+   "source": "ph3",
+   "sourceHandle": "image",
+   "target": "look",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e4",
+   "source": "ph4",
+   "sourceHandle": "image",
+   "target": "look",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e5",
+   "source": "ph5",
+   "sourceHandle": "image",
+   "target": "look",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e6",
+   "source": "look",
+   "sourceHandle": "image",
+   "target": "k1",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e7",
+   "source": "ph6",
+   "sourceHandle": "image",
+   "target": "k1",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e8",
+   "source": "look",
+   "sourceHandle": "image",
+   "target": "k2",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e9",
+   "source": "ph6",
+   "sourceHandle": "image",
+   "target": "k2",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "e10",
+   "source": "k1",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "start"
+  },
+  {
+   "id": "e11",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "e12",
+   "source": "look",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "e13",
+   "source": "s1",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "e14",
+   "source": "k2",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "start"
+  },
+  {
+   "id": "e15",
+   "source": "p2",
+   "sourceHandle": "text",
+   "target": "s2",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "e16",
+   "source": "look",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "e17",
+   "source": "s2",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "e18",
+   "source": "j",
+   "sourceHandle": "video",
+   "target": "o1",
+   "targetHandle": "video"
+  }
+ ]
+}

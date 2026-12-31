@@ -9,17 +9,17 @@ import LoraChip from './LoraChip.vue'
 import LoraAdd, { type Lib } from './LoraAdd.vue'
 import type { PicLoras, Pick } from './LoraSet.vue'
 import { P, scheduleSave } from '../lib/project'
-import { S, loadKreaLoras, lorasFor } from '../lib/store'
+import { catalogLib, loadCatalog } from '../lib/loraCatalog'
 
-type Model = 'krea' | 'flux2'
+type Model = 'krea' | 'moss' | 'flux2'
 const { t } = useI18n()
 const props = defineProps<{ models: Model[]; pics?: PicLoras; hint?: string }>()
 const emit = defineEmits<{ 'update:pics': [v: PicLoras] }>()
-onMounted(loadKreaLoras)
+onMounted(() => loadCatalog())
 
 const pics = computed<PicLoras>(() => props.pics || ((P.proj?.settings.pic_loras || {}) as PicLoras))
 const chips = computed(() => props.models.flatMap((m) => (pics.value[m] || []).map((x) => ({ m, x }))))
-const lib = (m: Model): Lib[] => (m === 'krea' ? S.kreaLoras : lorasFor('flux2')).filter((l) => l.verdict !== 'blocked')
+const lib = (m: Model): Lib[] => catalogLib(m, t)   // the LoRA catalogue: this picture model's, with their types and triggers
 const groups = computed(() => props.models.map((m) => ({
   key: m, label: props.models.length > 1 ? t(`loraset.${m}`) : undefined, total: lib(m).length,
   items: lib(m).filter((l) => !(pics.value[m] || []).some((u) => u.id === l.id)),

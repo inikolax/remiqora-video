@@ -15,6 +15,9 @@ loaders, the LoRA chain and that end are graphs.py's; the LTX graphs share their
 """
 from __future__ import annotations
 
+import re
+from typing import Optional
+
 from .. import config
 from . import graphs
 from .graphs import FPS, lora_chain, tail, text_encoder, unet, vae
@@ -52,15 +55,29 @@ def _ltx25_loaders() -> dict:
             "clip": text_encoder(config.LTX25_CLIP, "ltxv")}
 
 
+def ltx23_lora() -> str | None:
+    """The LoRA that gives LTX 2.3 dev its 8 + 3 steps; None for a checkpoint with the speed-up inside («distilled» in
+    its name: the header does not say it)."""
+    return None if "distilled" in config.LTX23_CKPT.lower() else config.LTX23_LORA
+
+
 def _ltx23_loaders(te: str) -> dict:
     """LTX 2.3: the dev checkpoint (model, VAE and audio VAE in one file), Gemma 3 under node id `te`, the distilled
-    LoRA at LTX23_LORA_STRENGTH on the model (node lora_distilled)."""
+    LoRA at LTX23_LORA_STRENGTH on the model (node lora_distilled) - a checkpoint already distilled goes without it.
+    The model to take further: _ltx23_model."""
     ck = config.LTX23_CKPT
-    return {"ckpt": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ck}},
+    g = {"ckpt": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ck}},
             te: {"class_type": "LTXAVTextEncoderLoader", "inputs": {"text_encoder": config.LTX23_CLIP, "ckpt_name": ck, "device": "default"}},
-            "avae": {"class_type": "LTXVAudioVAELoader", "inputs": {"ckpt_name": ck}},
-            "lora_distilled": {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["ckpt", 0], "lora_name": config.LTX23_LORA,
-                                                                              "strength_model": LTX23_LORA_STRENGTH}}}
+            "avae": {"class_type": "LTXVAudioVAELoader", "inputs": {"ckpt_name": ck}}}
+    if ltx23_lora():
+        g["lora_distilled"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["ckpt", 0], "lora_name": config.LTX23_LORA,
+                                                                              "strength_model": LTX23_LORA_STRENGTH}}
+    return g
+
+
+def _ltx23_model(g: dict) -> list:
+    """The model output of _ltx23_loaders: after the distilled LoRA, or the checkpoint's own."""
+    return ["lora_distilled" if "lora_distilled" in g else "ckpt", 0]
 
 
 def _ltx_prompt(g: dict, prompt: str, clip: str) -> None:
@@ -69,8 +86,10 @@ def _ltx_prompt(g: dict, prompt: str, clip: str) -> None:
     g["neg"] = {"class_type": "CLIPTextEncode", "inputs": {"text": LTX_NEGATIVE, "clip": [clip, 0]}}
 
 
-def _ltx_cond(g: dict, pos: list, neg: list) -> None:
-    g["cond"] = {"class_type": "LTXVConditioning", "inputs": {"positive": pos, "negative": neg, "frame_rate": float(FPS)}}
+def _ltx_cond(g: dict, pos: list, neg: list, speed: float = 1.0) -> None:
+    """`speed` (the Slow-Motion-Control LoRA): the conditioning's frame rate is FPS / speed (0.2 -> 120.0) while the video
+    is still made and saved at FPS; without it that LoRA does nothing."""
+    g["cond"] = {"class_type": "LTXVConditioning", "inputs": {"positive": pos, "negative": neg, "frame_rate": round(FPS / speed, 4) if speed != 1.0 else float(FPS)}}
 
 
 def _ltx_silence(g: dict, length: int) -> None:
@@ -165,13 +184,14 @@ def _ltx_stages(g: dict, model: list, vae: list, avae: list, upscaler: list, gui
 
 
 def ltx25(prompt: str, width: int, height: int, length: int, seed: int, prefix: str,
-          loras: list[tuple[str, float]] = (), first_frame: str | None = None, last_frame: str | None = None) -> dict:
+          loras: list[tuple[str, float]] = (), first_frame: str | None = None, last_frame: str | None = None,
+          speed: float = 1.0) -> dict:
     """LTX 2.5 distilled, text or a start frame -> video with its own sound (templates video_ltx2_5_t2v / i2v).
     width and height: the full size, multiples of 64 (the first stage is half of it)."""
     g: dict = {**_ltx25_loaders(), "up": {"class_type": "LatentUpscaleModelLoader", "inputs": {"model_name": config.LTX25_UPSCALER}}}
     model = lora_chain(g, ["unet", 0], loras)
     _ltx_prompt(g, prompt, "clip")
-    _ltx_cond(g, ["pos", 0], ["neg", 0])
+    _ltx_cond(g, ["pos", 0], ["neg", 0], speed)
     _ltx_silence(g, length)
     video = _ltx_stages(g, model, ["vae", 0], ["avae", 0], ["up", 0], "dual", "euler_ancestral", width, height, length, seed, first_frame,
                         ["alat", 0], last_frame=last_frame)
@@ -180,22 +200,59 @@ def ltx25(prompt: str, width: int, height: int, length: int, seed: int, prefix: 
     return g
 
 
+# LTX 2.5 sometimes ends a scene with no sound at all: the same prompt and start frame gave -25 dB RMS on one seed and a
+# silent track (peak -78 dB) on another (GPU test 2026-12-11). The sound alone is made again for the picture that is
+# already shot: the shot's frames encoded and held by a zero noise mask (as LTX 2.3 holds a track, the other way round),
+# only the audio latent sampled. At half the size: the sound follows what is seen, not its pixels.
+PHASES.update(shot="loading", shot_enc="encoding", save_sound="saving")
+
+
+def ltx25_sound(prompt: str, width: int, height: int, length: int, seed: int, prefix: str, video: str,
+                loras: list[tuple[str, float]] = ()) -> dict:
+    """LTX 2.5: the sound for a shot that has its picture (`video`, a file in COMFY_INPUT of `length` frames, 8n+1) ->
+    a FLAC (SaveAudio). width and height: the shot's size; the picture goes in at half of it, held as it is."""
+    g: dict = _ltx25_loaders()
+    model = lora_chain(g, ["unet", 0], loras)
+    _ltx_prompt(g, prompt, "clip")
+    _ltx_cond(g, ["pos", 0], ["neg", 0])
+    _ltx_silence(g, length)
+    w, h = width // 2, height // 2
+    g["shot"] = {"class_type": "LoadVideo", "inputs": {"file": video}}
+    g["shot_parts"] = {"class_type": "GetVideoComponents", "inputs": {"video": ["shot", 0]}}
+    g["shot_small"] = {"class_type": "ImageScale", "inputs": {"image": ["shot_parts", 0], "upscale_method": "bilinear", "width": w, "height": h, "crop": "disabled"}}
+    g["shot_enc"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["shot_small", 0], "vae": ["vae", 0]}}
+    g["shot_mask"] = {"class_type": "SolidMask", "inputs": {"value": 0.0, "width": w, "height": h}}
+    g["shot_held"] = {"class_type": "SetLatentNoiseMask", "inputs": {"samples": ["shot_enc", 0], "mask": ["shot_mask", 0]}}
+    g["av1"] = {"class_type": "LTXVConcatAVLatent", "inputs": {"video_latent": ["shot_held", 0], "audio_latent": ["alat", 0]}}
+    g["guide1"] = {"class_type": "LTXVDualCFGGuider", "inputs": {"model": model, "positive": ["cond", 0], "negative": ["cond", 1], "video_cfg": 1.0, "audio_cfg": 1.0}}
+    g["noise1"] = {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}}
+    g["sampler1"] = {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler_ancestral"}}
+    g["sigmas1"] = {"class_type": "ManualSigmas", "inputs": {"sigmas": LTX_SIGMAS_1}}
+    g["sample1"] = {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["noise1", 0], "guider": ["guide1", 0], "sampler": ["sampler1", 0],
+                                                                     "sigmas": ["sigmas1", 0], "latent_image": ["av1", 0]}}
+    g["sep1"] = {"class_type": "LTXVSeparateAVLatent", "inputs": {"av_latent": ["sample1", 0]}}
+    g["adecode"] = {"class_type": "LTXVAudioVAEDecode", "inputs": {"samples": ["sep1", 1], "audio_vae": ["avae", 0]}}
+    g["save_sound"] = {"class_type": "SaveAudio", "inputs": {"audio": ["adecode", 0], "filename_prefix": prefix}}
+    return g
+
+
 def ltx_ic(version: str, prompt: str, width: int, height: int, length: int, seed: int, prefix: str, video: str,
-           loras: list[tuple[str, float]], guide: float = 1.0, stages: int = 1) -> dict:
+           loras: list[tuple[str, float]], guide: float = 1.0, stages: int = 1, look: str | None = None) -> dict:
     """LTX with an IC-LoRA (`version` "ltx25" or "ltx23"): a clip (`video`, a file in COMFY_INPUT of exactly width x
     height and `length` frames, 8n+1) -> that clip made again (template video_ltx2_3_ic_lora on our distilled sigmas;
     2.5: its distilled transformer, 2.3: dev + the distilled LoRA as its scenes shoot). The IC-LoRA is the last of
     `loras`: GetICLoRAParameters reads its metadata (reference_downscale_factor: LTXVAddGuide takes the clip at 1/n of
     the size, so the size must divide by 32 * n). The clip is a guide in every stage, so the result keeps its frames;
     one stage at the full size (Alpha-Gen's card: the reference stays attached for the whole denoise), or two - half
-    size, the latent x2, full size again. Only the picture is saved: the sound is the clip's (v2v.py)."""
+    size, the latent x2, full size again. `look` (a file in COMFY_INPUT; Layout-To-Render, Restore): a picture that goes in
+    after the clip's guide in every stage, as a guide just before the clip (RemiqoraLTXRefImage, frame -1). Only the picture is saved: the sound is the clip's (v2v.py)."""
     v25 = version == "ltx25"
     if v25:
         g: dict = _ltx25_loaders()
         model, vae = lora_chain(g, ["unet", 0], loras), ["vae", 0]
     else:
         g = _ltx23_loaders("clip")
-        model, vae = lora_chain(g, ["lora_distilled", 0], loras), ["ckpt", 2]
+        model, vae = lora_chain(g, _ltx23_model(g), loras), ["ckpt", 2]
     g["ref"] = {"class_type": "LoadVideo", "inputs": {"file": video}}
     g["iclora"] = {"class_type": "GetICLoRAParameters", "inputs": {"iclora_model": model}}
     g["ref_parts"] = {"class_type": "GetVideoComponents", "inputs": {"video": ["ref", 0]}}
@@ -208,16 +265,23 @@ def ltx_ic(version: str, prompt: str, width: int, height: int, length: int, seed
     g["lat1"] = {"class_type": "EmptyLTXVLatentVideo", "inputs": {"width": width // 2 if two else width, "height": height // 2 if two else height,
                                                                   "length": length, "batch_size": 1}}
 
+    if look:
+        g["look"] = {"class_type": "LoadImage", "inputs": {"image": look}}
+
     def stage(k: int, pos: list, neg: list, latent: list, audio: list, sigmas: str) -> None:
         g[f"guide{k}"] = {"class_type": "LTXVAddGuide", "inputs": {"positive": pos, "negative": neg, "vae": vae, "latent": latent,
                                                                      "image": ["ref_parts", 0], "frame_idx": 0, "strength": guide,
                                                                      "iclora_parameters": ["iclora", 0]}}
-        g[f"av{k}"] = {"class_type": "LTXVConcatAVLatent", "inputs": {"video_latent": [f"guide{k}", 2], "audio_latent": audio}}
+        last = f"look{k}" if look else f"guide{k}"   # the node whose outputs go on: positive, negative, latent
+        if look:
+            g[last] = {"class_type": "RemiqoraLTXRefImage", "inputs": {"positive": [f"guide{k}", 0], "negative": [f"guide{k}", 1], "vae": vae,
+                                                                      "latent": [f"guide{k}", 2], "image": ["look", 0], "strength": 1.0}}
+        g[f"av{k}"] = {"class_type": "LTXVConcatAVLatent", "inputs": {"video_latent": [last, 2], "audio_latent": audio}}
         if v25:
-            g[f"cfg{k}"] = {"class_type": "LTXVDualCFGGuider", "inputs": {"model": model, "positive": [f"guide{k}", 0], "negative": [f"guide{k}", 1],
+            g[f"cfg{k}"] = {"class_type": "LTXVDualCFGGuider", "inputs": {"model": model, "positive": [last, 0], "negative": [last, 1],
                                                                            "video_cfg": 1.0, "audio_cfg": 1.0}}
         else:
-            g[f"cfg{k}"] = {"class_type": "CFGGuider", "inputs": {"model": model, "positive": [f"guide{k}", 0], "negative": [f"guide{k}", 1], "cfg": 1.0}}
+            g[f"cfg{k}"] = {"class_type": "CFGGuider", "inputs": {"model": model, "positive": [last, 0], "negative": [last, 1], "cfg": 1.0}}
         g[f"noise{k}"] = {"class_type": "RandomNoise", "inputs": {"noise_seed": seed + k - 1}}
         g[f"sampler{k}"] = {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler_ancestral" if v25 else "euler"}}
         g[f"sigmas{k}"] = {"class_type": "ManualSigmas", "inputs": {"sigmas": sigmas}}
@@ -225,7 +289,7 @@ def ltx_ic(version: str, prompt: str, width: int, height: int, length: int, seed
                                                                              "sampler": [f"sampler{k}", 0], "sigmas": [f"sigmas{k}", 0],
                                                                              "latent_image": [f"av{k}", 0]}}
         g[f"sep{k}"] = {"class_type": "LTXVSeparateAVLatent", "inputs": {"av_latent": [f"sample{k}", 0]}}
-        g[f"crop{k}"] = {"class_type": "LTXVCropGuides", "inputs": {"positive": [f"guide{k}", 0], "negative": [f"guide{k}", 1], "latent": [f"sep{k}", 0]}}
+        g[f"crop{k}"] = {"class_type": "LTXVCropGuides", "inputs": {"positive": [last, 0], "negative": [last, 1], "latent": [f"sep{k}", 0]}}
 
     stage(1, ["cond", 0], ["cond", 1], ["lat1", 0], ["alat", 0], LTX_SIGMAS_1)
     last = 1
@@ -238,6 +302,49 @@ def ltx_ic(version: str, prompt: str, width: int, height: int, length: int, seed
     return g
 
 
+# ---------- SDR -> HDR: Lightricks' LTX-2.5-22b-IC-LoRA-SDR-To-HDR in our own graph (v2v.py, app/hdr.py) ----------
+# From their pipeline (ltx_pipelines hdr_ic_lora.py) and Comfy workflow (LTX-2.5_ICLoRA_SDR_to_HDR_Distilled): the SDR
+# clip in ACEScct as the IC guide (downscale 1, strength 1), the target from pure noise, 8 Euler steps without CFG on
+# the distilled sigmas, a video-only latent, the fixed scene embedding instead of a prompt, the VAE in float32 both
+# ways. The float32 decode is where their pipeline runs out of memory: their workflow's temporal tiles (64 frames,
+# overlap 8), spatial tiles smaller than the bf16 scenes' 512 (LTX25_TILES) - 384² is ~0.56 of the area, about what
+# float32 doubles back.
+HDR_TILES = {"tile_size": 384, "overlap": 64, "temporal_size": 64, "temporal_overlap": 8}
+PHASES.update(aces="encoding", emb="encoding")
+
+
+def ltx_hdr(width: int, height: int, length: int, seed: int, prefix: str, video: str, loras: list[tuple[str, float]],
+            scene_emb: str, guide: float = 1.0) -> dict:
+    """LTX 2.5 with the SDR-To-HDR IC-LoRA (the last of `loras`): an SDR clip (`video` in COMFY_INPUT, exactly width x
+    height, `length` frames of 8n+1) -> its HDR version as ACEScct, saved as 16-bit codes (h3nodes.RemiqoraSaveACEScct,
+    a .npy) for app/hdr.py to make the HLG master - no 8-bit save. `scene_emb`: the scene embedding's name in the LoRA
+    folders (h3nodes.RemiqoraLoraSceneEmb). Our distilled int8 transformer (_ltx25_loaders' unet); no text encoder, no
+    audio VAE: the latent is video only, as in Lightricks' workflow."""
+    g: dict = {"unet": unet(config.LTX25_UNET), "vae": {"class_type": "RemiqoraVAELoaderFloat32", "inputs": {"vae_name": config.LTX25_VAE}}}
+    model, vae = lora_chain(g, ["unet", 0], loras), ["vae", 0]
+    g["ref"] = {"class_type": "LoadVideo", "inputs": {"file": video}}
+    g["ref_parts"] = {"class_type": "GetVideoComponents", "inputs": {"video": ["ref", 0]}}
+    g["aces"] = {"class_type": "RemiqoraSRGBToACEScct", "inputs": {"image": ["ref_parts", 0]}}
+    g["iclora"] = {"class_type": "GetICLoRAParameters", "inputs": {"iclora_model": model}}
+    g["emb"] = {"class_type": "RemiqoraLoraSceneEmb", "inputs": {"lora_name": scene_emb}}
+    _ltx_cond(g, ["emb", 0], ["emb", 0])   # the workflow wires the embedding to both; CFG 1 never runs the negative
+    g["lat1"] = {"class_type": "EmptyLTXVLatentVideo", "inputs": {"width": width, "height": height, "length": length, "batch_size": 1}}
+    g["guide1"] = {"class_type": "LTXVAddGuide", "inputs": {"positive": ["cond", 0], "negative": ["cond", 1], "vae": vae, "latent": ["lat1", 0],
+                                                           "image": ["aces", 0], "frame_idx": 0, "strength": guide,
+                                                           "iclora_parameters": ["iclora", 0]}}
+    g["cfg1"] = {"class_type": "CFGGuider", "inputs": {"model": model, "positive": ["guide1", 0], "negative": ["guide1", 1], "cfg": 1.0}}
+    g["noise1"] = {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}}
+    g["sampler1"] = {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}}
+    g["sigmas1"] = {"class_type": "ManualSigmas", "inputs": {"sigmas": LTX_SIGMAS_1}}
+    g["sample1"] = {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["noise1", 0], "guider": ["cfg1", 0], "sampler": ["sampler1", 0],
+                                                                     "sigmas": ["sigmas1", 0], "latent_image": ["guide1", 2]}}
+    g["crop1"] = {"class_type": "LTXVCropGuides", "inputs": {"positive": ["guide1", 0], "negative": ["guide1", 1], "latent": ["sample1", 0]}}
+    g["free"] = {"class_type": "RemiqoraFreeModels", "inputs": {"samples": ["crop1", 2]}}   # the fp32 decode needs the VRAM
+    g["decode"] = {"class_type": "VAEDecodeTiled", "inputs": {"samples": ["free", 0], "vae": vae, **HDR_TILES}}
+    g["save"] = {"class_type": "RemiqoraSaveACEScct", "inputs": {"images": ["decode", 0], "filename_prefix": prefix}}
+    return g
+
+
 def ltx23(prompt: str, width: int, height: int, length: int, seed: int, prefix: str,
           loras: list[tuple[str, float]] = (), first_frame: str | None = None,
           track: str | None = None, track_start: float = 0.0, voice: dict | None = None, last_frame: str | None = None) -> dict:
@@ -247,7 +354,7 @@ def ltx23(prompt: str, width: int, height: int, length: int, seed: int, prefix: 
     ({lora: its ComfyUI name, strength, voice: a file in COMFY_INPUT, from, secs, identity}) and LTXVReferenceAudio hold
     the voice of that sample's piece in the first stage; the second refines without them, as the template does."""
     g: dict = {**_ltx23_loaders("te"), "up": {"class_type": "LatentUpscaleModelLoader", "inputs": {"model_name": config.LTX23_UPSCALER}}}
-    model = lora_chain(g, ["lora_distilled", 0], loras)
+    model = lora_chain(g, _ltx23_model(g), loras)
     _ltx_prompt(g, prompt, "te")
     pos, neg, model1 = ["pos", 0], ["neg", 0], None
     if voice:
@@ -326,6 +433,22 @@ def krea2_img2img(prompt: str, image: str, seed: int, prefix: str, denoise: floa
     return g
 
 
+# ---------- MOSS Image: a picture from words, krea2's job ----------
+def moss(prompt: str, width: int, height: int, seed: int, prefix: str, unet: str = "moss_image_sft_int8_convrot.safetensors",
+         clip: str = "qwen3.5_9b_int8_convrot.safetensors", vae: str = "flux2-vae.safetensors",
+         loras: list[tuple[str, float]] = ()) -> dict:
+    """One MOSS Image picture (PNG): krea2's graph and node ids (so its phases too) with Qwen3.5 9B through CLIPLoader type
+    "moss_image", FLUX.2's latent and VAE, config.MOSS_STEPS / MOSS_CFG. With CFG 1 nothing negative is computed; above it the
+    negative is an empty prompt. `loras`: MOSS's own (config.MOSS_LORA_DIRS)."""
+    g = krea2(prompt, width, height, seed, prefix, loras, unet, clip, vae)
+    g["kclip"]["inputs"]["type"] = "moss_image"
+    g["klatent"] = {"class_type": "EmptyFlux2LatentImage", "inputs": {"width": width, "height": height, "batch_size": 1}}
+    if config.MOSS_CFG > 1:
+        g["kneg"] = {"class_type": "CLIPTextEncode", "inputs": {"clip": ["kclip", 0], "text": ""}}
+    g["ksample"]["inputs"].update(steps=config.MOSS_STEPS, cfg=config.MOSS_CFG)
+    return g
+
+
 # ---------- FLUX.2 Klein 4B: a picture from reference pictures ----------
 # From the official template image_flux2_klein_image_edit_4b_distilled: UNETLoader -> CFGGuider 1; Qwen3 4B through
 # CLIPLoader type "flux2"; every reference (scaled to 1 Mp) VAE-encoded and hung on both the prompt and its zeroed-out
@@ -364,6 +487,43 @@ def flux2_edit(prompt: str, refs: list[str], width: int, height: int, seed: int,
     return g
 
 
+# ---------- FLUX.3 Image Klein: the same job as flux2_edit ----------
+# From the official templates image_flux3_klein_distilled_(image_edit | t2i): CLIPLoader type "flux3" (Qwen3-VL 4B), KSampler
+# without CFG, scheduler simple - euler with references, er_sde from the words alone; the references hang on the prompt as
+# FLUX.2's do. The studio's prompts say "the first image"; this model knows its references as <ref_image_0>, <ref_image_1>...
+_REF_ORD = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh")
+_REF_PAIR = re.compile(r"\b(?:the )?(" + "|".join(_REF_ORD) + r") and (?:the )?(" + "|".join(_REF_ORD) + r") (?:reference )?(?:images?|pictures?)\b", re.I)
+_REF_ONE = re.compile(r"\b(?:the )?(" + "|".join(_REF_ORD) + r") (?:reference )?(?:image|picture)\b", re.I)
+
+
+def flux3_prompt(prompt: str, refs: int) -> str:
+    """The prompt with "the first image" said as <ref_image_0> - only for the `refs` pictures really given."""
+    def tag(word: str) -> Optional[str]:
+        k = _REF_ORD.index(word.lower())
+        return f"<ref_image_{k}>" if k < refs else None
+
+    def pair(m) -> str:
+        a, b = tag(m[1]), tag(m[2])
+        return f"{a} and {b}" if a and b else m[0]
+
+    return _REF_ONE.sub(lambda m: tag(m[1]) or m[0], _REF_PAIR.sub(pair, prompt))
+
+
+def flux3_edit(prompt: str, refs: list[str], width: int, height: int, seed: int, prefix: str,
+               unet: str = "flux3-image-klein-int8-convrot.safetensors", clip: str = "qwen3vl_4b_fp8_scaled.safetensors",
+               vae: str = "flux2-vae.safetensors") -> dict:
+    """One FLUX.3 Klein picture (PNG): flux2_edit's arguments, without LoRA (FLUX.2's do not fit it)."""
+    g = flux2_edit(flux3_prompt(prompt, len(refs)), refs, width, height, seed, prefix, unet, clip, vae)
+    g["fclip"]["inputs"]["type"] = "flux3"
+    cond = g["fguider"]["inputs"]
+    for k in ("fguider", "fnoise", "fsampler", "fsigmas"):
+        del g[k]
+    g["fsample"] = {"class_type": "KSampler", "inputs": {
+        "model": ["funet", 0], "seed": seed, "steps": config.FLUX3_STEPS, "cfg": 1.0, "sampler_name": "euler" if refs else "er_sde",
+        "scheduler": "simple", "positive": cond["positive"], "negative": cond["negative"], "latent_image": ["flatent", 0], "denoise": 1.0}}
+    return g
+
+
 # ---------- LTX 2.3 as video-to-video on a face's crop (facefix.py) ----------
 def ltx_facefix(prompt: str, width: int, height: int, length: int, seed: int, prefix: str, video: str,
                 anchors: list[tuple[str, int]], guide: float, sigmas: str) -> dict:
@@ -372,7 +532,7 @@ def ltx_facefix(prompt: str, width: int, height: int, length: int, seed: int, pr
     frame index - never 8n+1) held as guides at `guide` (LTXVAddGuide, as the start frame of a scene). One stage at
     the full size, dev fp8 + the distilled LoRA as the scenes; the sound an empty latent, only the picture saved."""
     g: dict = _ltx23_loaders("clip")
-    model, vae = ["lora_distilled", 0], ["ckpt", 2]
+    model, vae = _ltx23_model(g), ["ckpt", 2]
     g["ref"] = {"class_type": "LoadVideo", "inputs": {"file": video}}
     g["ref_parts"] = {"class_type": "GetVideoComponents", "inputs": {"video": ["ref", 0]}}
     g["enc"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["ref_parts", 0], "vae": vae}}

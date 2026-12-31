@@ -48,7 +48,7 @@ LIGHT_OF = {"animal": "Soft natural light, sharp focus on the eyes.", "creature"
 
 # The beat clip's hero (kind "faceless"): a figure whose face is hidden for good - a mask, a
 # visor, a hood - so no face drifts from shot to shot. Every picture of it carries the preset's line word for word (the
-# hand-made clips' HERO lines: spec54, c55, c56). The face detector is OFF for it as for any non-person hero
+# hand-made clips' HERO lines). The face detector is OFF for it as for any non-person hero
 # (prompts.is_nonperson: the kind is in KIND_KEEP); the picture check is the opposite one - a face found on it is a redraw
 # (picture_checks.face_on_faceless). id: (Russian label, English label, the hero's line)
 FACELESS_PRESETS = {
@@ -70,7 +70,7 @@ FACELESS_PRESETS = {
                    "visible at all, only the outline of the head and body"),
 }
 FACELESS_DEFAULT = "chrome"
-# the same hero in a close-up / macro: the head only, no body (spec54 / c55 / c56's mask_macro words)
+# the same hero in a close-up / macro: the head only, no body (the hand-made clips' mask_macro words)
 FACELESS_HEAD = {
     "chrome": "a seamless mirror-polished chrome full-face mask with no features, a smooth reflective chrome oval instead of a face, framed by a black hood",
     "visor": "a black full-face motorcycle helmet with a mirror-chrome visor that hides the face completely",
@@ -183,8 +183,9 @@ def prompt_of(plan: dict, i: int) -> str:
     """Krea's prompt for character i: a photo of them alone, facing the camera, in the video's look and the place of
     their first scene."""
     c = (plan.get("cast") or [])[i]
-    place = next((s.get("place_en") for s in plan.get("scenes") or [] if s.get("place_en") and (i + 1) in (s.get("who") or [1])), "")
-    style = (plan.get("style_en") or "").strip().rstrip(".")
+    first = next((s for s in plan.get("scenes") or [] if s.get("place_en") and (i + 1) in (s.get("who") or [1])), None)
+    place = (first or {}).get("place_en", "")
+    style = prompts.style_in(plan, first).strip().rstrip(".")
     outfit = re.sub(r"^\s*(wearing|dressed in)\s+", "", (c.get("outfit_en") or "").strip(), flags=re.I).rstrip(".")
     # «Вид»: the portrait's framing and medium (a live look: waist-up, «Photo of a real woman, natural skin texture»);
     # an older plan keeps «A medium close-up photo of»
@@ -195,7 +196,7 @@ def prompt_of(plan: dict, i: int) -> str:
               "No text, no watermark.")
     return " ".join(x for x in (
         f"{style}." if style else "",
-        f"{opening}, facing the camera: {c.get('en', '').strip().rstrip('.')}.",
+        f"{opening}, facing the camera: {prompts.ungrain_for(plan, c.get('en', '')).strip().rstrip('.')}.",
         anchor,
         f"Wearing {outfit}." if outfit else "",
         f"Behind them: {place.strip().rstrip('.')}." if place else "",
@@ -251,8 +252,13 @@ def _set_photo(p: dict, i: int, name: str) -> None:
     the singing scenes start from it)."""
     c = p["cast"][i]
     old = c.get("photo")
+    if old and old != name:   # the frames drawn with the portrait before are old now (the ribbon's «Кадры» устарели)
+        from .flow import mark_frames
+        mark_frames(p, i)
     c.update(photo=name, drawn=True)
     c.pop("photo_stale", None)   # the picture is the look as it is now
+    if old != name:
+        c.pop("face", None)   # a library actor's face panel was of the photo before
     clip = p.get("clip")
     if clip and i == 0 and (not clip.get("photo") or clip.get("photo") == old):
         from .llm import writer
@@ -264,6 +270,20 @@ def _set_photo(p: dict, i: int, name: str) -> None:
             writer.clip_shot(p, s, s.get("shot"))
 
 
+PORTRAIT_STRONG, PORTRAIT_WEAK = 0.85, 0.8   # a portrait's face: a score at least STRONG; weaker ones beside it are not faces
+
+
+def portrait_faces(img) -> list:
+    """The faces a portrait really has. The detector's 0.6 floor lets a clock dial or a mask in the background through
+    (2026-12-10: every try of an old watchmaker counted «2 faces», the second at score 0.69-0.71 and a tenth of the
+    height); beside a confident face (>= PORTRAIT_STRONG) only a detection of at least PORTRAIT_WEAK is a second face."""
+    from . import checks
+    faces = checks._confident_faces(img)
+    if any(f[-1] >= PORTRAIT_STRONG for f in faces):
+        faces = [f for f in faces if f[-1] >= PORTRAIT_WEAK]
+    return faces
+
+
 def faces_on(path, c: Optional[dict] = None) -> int:
     """How many confident faces the detector finds on a picture (-1: it could not tell; always for a hero that is not a
     person - an animal or a robot has no face to find, and no fault is shown for it)."""
@@ -273,7 +293,7 @@ def faces_on(path, c: Optional[dict] = None) -> int:
         import cv2
         from . import checks
         img = checks.imread(path)
-        return len(checks._confident_faces(img)) if img is not None else -1
+        return len(portrait_faces(img)) if img is not None else -1
     except Exception:  # noqa: BLE001 - a check is a bonus, never a blocker
         return -1
 
@@ -288,7 +308,7 @@ def one_face(pid: str, i: int, name: str) -> dict | None:
         from . import checks
         folder = projects.folder(pid)
         img = checks.imread(folder / name)
-        faces = checks._confident_faces(img) if img is not None else []
+        faces = portrait_faces(img) if img is not None else []
         if not faces:
             return None
         h, w = img.shape[:2]
@@ -296,7 +316,7 @@ def one_face(pid: str, i: int, name: str) -> dict | None:
         side = min(w, round(h * 0.8))
         x0 = int(max(0, min(w - side, x + fw / 2 - side / 2)))
         cut = img[:, x0:x0 + side]
-        if len(checks._confident_faces(cut)) != 1:
+        if len(portrait_faces(cut)) != 1:
             return None
         out = f"cast_{uuid.uuid4().hex[:8]}.png"
         checks.imwrite(folder / out, cut)
@@ -333,7 +353,7 @@ async def tries(job: jobs.Job, pid: str, i: int, n: int = 4, tweak: str | None =
         name = f"cast_{uuid.uuid4().hex[:8]}.png"
         job.progress["stage"] = "drawing"
         job.progress["message"] = i18n.L(f"проба {k + 1} из {n}", f"try {k + 1} of {n}")
-        await picture.generate(job, prompt, seed, w, h, folder / name, picture.project_loras(proj["settings"], "krea"))
+        await picture.generate(job, prompt, seed, w, h, folder / name, picture.project_loras(proj, "krea"))
         cur = projects.load(pid)   # the user may have edited meanwhile: only the try goes in
         if i >= len(cur["plan"].get("cast") or []):   # the hero was removed meanwhile
             (folder / name).unlink(missing_ok=True)
@@ -370,6 +390,14 @@ def change_of(t: dict) -> tuple[str, str]:
     own = (t.get("change_en") or "").strip().rstrip(".")
     en = " ".join([TWEAKS[k][1] for k in keys] + ([f"{own[:1].upper()}{own[1:]}."] if own else []))
     return ru, en
+
+
+def face_path(proj: dict, i: int):
+    """The picture character i's face is judged against (SFace): their own close-up (`face`, a library actor's face
+    panel) when there is one, else the approved picture (portrait_path)."""
+    c = proj["plan"]["cast"][i]
+    p = projects.folder(proj["id"]) / c["face"] if c.get("face") else None
+    return p if p and p.exists() else portrait_path(proj, i)
 
 
 def portrait_path(proj: dict, i: int):
@@ -417,10 +445,10 @@ async def adjust(job: jobs.Job, pid: str, i: int, keys: list[str], text: str = "
                     else f"The same {prompts.kind_of(plan['cast'][i])} as in the first image: exactly the same {prompts.KIND_KEEP[prompts.kind_of(plan['cast'][i])]}")
             await picture.edit(job, same + ", the same "
                                f"framing, pose and background. Change only this: {change} Photorealistic portrait, sharp focus on the eyes. "
-                               "No text, no watermark.", [src], seed, w, h, folder / name, picture.project_loras(proj["settings"], "flux2"))
+                               "No text, no watermark.", [src], seed, w, h, folder / name, picture.project_loras(proj, "flux2"))
         else:
             prompt = prompt_of(plan, i).replace(" Natural light", f" {change} Natural light", 1).replace(" Soft natural light", f" {change} Soft natural light", 1).replace(" Soft even light", f" {change} Soft even light", 1)
-            await picture.generate(job, prompt, seed, w, h, folder / name, picture.project_loras(proj["settings"], "krea"))
+            await picture.generate(job, prompt, seed, w, h, folder / name, picture.project_loras(proj, "krea"))
         cur = projects.load(pid)
         if i >= len(cur["plan"].get("cast") or []):   # the hero was removed meanwhile
             (folder / name).unlink(missing_ok=True)
@@ -453,7 +481,7 @@ async def photo_tries(job: jobs.Job, pid: str, i: int, n: int = 3) -> dict:
         name = f"cast_{uuid.uuid4().hex[:8]}.png"
         job.progress["stage"] = "drawing"
         job.progress["message"] = i18n.L(f"проба {k + 1} из {n}", f"try {k + 1} of {n}")
-        await picture.edit(job, prompt, [src], seed, w, h, folder / name, picture.project_loras(proj["settings"], "flux2"))
+        await picture.edit(job, prompt, [src], seed, w, h, folder / name, picture.project_loras(proj, "flux2"))
         sim = frames.similarity(folder / name, src)
         cur = projects.load(pid)
         if i >= len(cur["plan"].get("cast") or []):   # the hero was removed meanwhile
@@ -487,14 +515,14 @@ async def redraw(job: jobs.Job, pid: str, i: int, n: int = 4) -> dict:
 
 def faces(proj: dict, i: int) -> list[dict]:
     """How close the face on each shot scene of character i is to their photo: [{index, sim}] (sim None - no single
-    face to judge on the scene's last frame)."""
+    face to judge on the scene's last frame: none, several, or turned away)."""
     from . import frames
     p = proj["plan"]
     c = p["cast"][i]
     if not c.get("photo") or prompts.is_nonperson(c):   # no face to compare on an animal, a robot or a creature
         return []
     folder = projects.folder(proj["id"])
-    photo = folder / c["photo"]
+    photo = face_path(proj, i) or folder / c["photo"]
     r = (proj.get("renders") or {}).get(proj["settings"].get("quality") or "draft") or {}
     # a render's shots by the scene's id (by its place for a render made before the ids: a deleted scene shifts those)
     shots = r.get("shots") or []
@@ -507,7 +535,7 @@ def faces(proj: dict, i: int) -> list[dict]:
             continue   # no_cast: a landscape or a stranger is not the hero's likeness
         png = by_id.get(render.sid(s)) if by_id else by_index.get(s["index"])
         if png and (folder / png).exists():
-            sim = frames.similarity(folder / png, photo)
+            sim = frames.similarity(folder / png, photo, of_shot=True)
             out.append({"index": s["index"], "sim": None if sim is None else round(sim, 3)})
     return out
 
@@ -527,7 +555,7 @@ async def draw(job: jobs.Job, pid: str, i: int, seed: int | None = None) -> dict
     dest = projects.folder(pid) / name
     job.progress["stage"] = "drawing"
     await picture.generate(job, prompt_of(plan, i), seed if seed is not None else random.randrange(1, 2**31 - 1), w, h, dest,
-                           picture.project_loras(proj["settings"], "krea"))
+                           picture.project_loras(proj, "krea"))
     cur = projects.load(pid)   # the user may have edited meanwhile: only the photo goes in
     p = cur["plan"]
     c = p["cast"][i]

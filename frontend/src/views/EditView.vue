@@ -23,6 +23,8 @@ import { S, banner, onJobEnd } from '../lib/store'
 import { QL } from '../lib/consts'
 import { dur, mins } from '../lib/format'
 import { BUILD_SAY, build, buildEst, buildState } from '../lib/editBuild'
+import { cueOf, splitCue } from '../lib/captions'
+import '../styles/captions.css'
 import '../styles/edit.css'
 
 const props = defineProps<{ id: string; node?: string }>()   // node: a graph's «Монтаж» (#/g/<id>/edit/<node>)
@@ -47,7 +49,7 @@ async function soundUp(e: Event) {
   fd.append('file', f)
   try { addSound(await api(`/api/projects/${props.id}/sounds`, { method: 'POST', body: fd })) } catch (err) { banner((err as Error).message) }
 }
-const nothing = (what: string) => banner(what)
+const nothing = (what: string) => banner(what, 'info')
 
 // the border of the viewer and the timeline: dragged, the viewer's height (remembered); null - the timeline takes
 // what it needs, the viewer the rest
@@ -89,7 +91,13 @@ function onKey(e: KeyboardEvent) {
   }
   const step = e.shiftKey ? 1 : FRAME
   if (e.code === 'Space') { e.preventDefault(); player.value?.toggle() }
-  else if (e.code === 'KeyS') { e.preventDefault(); player.value?.pause(); if (!split()) nothing(t('edit.cantSplit')) }
+  else if (e.code === 'KeyS') {
+    e.preventDefault()
+    player.value?.pause()
+    const line = cueOf(ED.sel)   // a selected line of «Слова» is the thing S cuts
+    if (line) { if (!splitCue(line)) nothing(t('captions.cantSplit')) }
+    else if (!split()) nothing(t('edit.cantSplit'))
+  }
   else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); player.value?.pause(); remove() }
   else if (e.key === 'ArrowLeft') { e.preventDefault(); player.value?.pause(); ED.t = Math.max(0, ED.t - step) }
   else if (e.key === 'ArrowRight') { e.preventDefault(); player.value?.pause(); ED.t = Math.min(ED.duration, ED.t + step) }
@@ -102,30 +110,38 @@ function onKey(e: KeyboardEvent) {
 }
 
 let off: (() => void) | undefined
+let alive = true   // false once the screen is left: a late answer is not for it
+const leave = () => { flushEdit() }   // the tab closing: the last edit goes out (a small PUT is a keepalive one)
 onMounted(async () => {
   ED.sel = null
   ED.t = 0
   ED.playing = false
+  // listeners and the job hook first: leaving during the load must not leave them behind (onUnmounted removes them)
+  addEventListener('keydown', onKey)
+  addEventListener('beforeunload', leave)
+  addEventListener('pagehide', leave)
+  // a render of this project ended: the shots and the built video are new
+  off = onJobEnd((j) => { if (alive && loaded.value && j.params?.project === props.id) { reloadProject(); loadEdit(props.id, props.node || '').catch((e) => banner((e as Error).message)) } })
   try {
     await openProject(props.id)
+    if (!alive) return
     if (!props.node && !P.proj!.plan) { router.replace(`/p/${props.id}`); return }
     await loadEdit(props.id, props.node || '')
+    if (!alive) return
     loadBeats()
-  } catch (e) { banner((e as Error).message); router.push('/'); return }
+  } catch (e) { if (alive) { banner((e as Error).message); router.push('/') } return }
   loaded.value = true
-  addEventListener('keydown', onKey)
-  // a render of this project ended: the shots and the built video are new
-  off = onJobEnd((j) => { if (j.params?.project === props.id) { reloadProject(); loadEdit(props.id, props.node || '') } })
 })
-onUnmounted(() => { removeEventListener('keydown', onKey); off?.(); flushEdit() })
+onUnmounted(() => { alive = false; removeEventListener('keydown', onKey); removeEventListener('beforeunload', leave); removeEventListener('pagehide', leave); off?.(); flushEdit() })
 </script>
 
 <template>
   <div v-if="loaded && P.proj && ED.view" class="edit-screen" :class="{ sized: topH !== null }" :style="topH !== null ? { '--top': `${topH}px` } : {}">
     <!-- the bar: where it came from, what it is, whether the video is built by it -->
     <header class="edit-bar">
-      <router-link class="ghost eb-back" :to="node ? `/g/${id}` : `/p/${id}`" :title="node ? t('edit.toGraph') : t('edit.toBoard')"><Icon name="back" />{{ node ? t('edit.graph') : t('edit.board') }}</router-link>
+      <router-link class="ghost eb-back" :to="node ? `/g/${id}` : `/p/${id}`" :title="node ? t('edit.toGraph') : t('edit.toBoard')"><Icon name="back" />{{ node ? t('edit.graph') : t('flow5.backSteps') }}</router-link>
       <div class="eb-name">
+        <span v-if="!node" class="eb-step">{{ t('flow5.stepOf', { n: 6, all: 6 }) }} · {{ t('flow.step.edit') }}</span>
         <h1>{{ node ? ED.view.title || t('edit.montage') : P.proj.name }}</h1>
         <span class="eb-facts"><b>{{ dur(ED.duration) }}</b><span>{{ t('edit.clips', ED.clips.length) }}</span><span>{{ QL[ED.view.quality] }}</span>
           <span class="eb-save" :class="{ on: ED.saving }">{{ ED.saving ? t('edit.saving') : t('edit.saved') }}</span></span>

@@ -12,7 +12,7 @@ from .. import i18n
 from . import client, translate
 
 MODES = ("video", "picture", "script", "think")
-# added to the still's system prompt when the user asks for a picture prompt from an idea: the owner's habits for pictures
+# added to the still's system prompt when the user asks for a picture prompt from an idea: the habits for pictures
 PICTURE_EXTRA = """
 
 Also, for this prompt:

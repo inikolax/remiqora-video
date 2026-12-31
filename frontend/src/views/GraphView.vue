@@ -23,7 +23,9 @@ import { api, post } from '../lib/api'
 import { banner, onJobEnd } from '../lib/store'
 import { P, file, openProject, outLabel, reloadProject, scheduleSave } from '../lib/project'
 import { useShots } from '../lib/shots'
-import { PORT_COLOR, WHO_COLOR, WHO_NAME, build, neighbours, type InfoData, type SceneLink } from '../lib/graph'
+import { PORT_COLOR, WHO_COLOR, WHO_NAME, build, neighbours, type GraphExtra, type InfoData, type SceneLink } from '../lib/graph'
+import { FLOW_IDS } from '../lib/flow'
+import { lookName } from '../lib/looks'
 import { CAMERAS, FRAMINGS, QL } from '../lib/consts'
 import { mmss } from '../lib/format'
 
@@ -36,7 +38,10 @@ const shots = useShots(() => props.id)
 const est = computed(() => (P.est && P.est[shots.q.value]) || null)
 const sel = ref<string | null>(null)
 
-const built = computed(() => (P.proj?.plan && links.value ? build(P.proj, links.value) : null))
+// the video's LoRA as the shooting applies them (GET /loras: by hand, from the look, from the actors) and its look's name
+const vloras = ref<GraphExtra['loras']>(undefined)
+const lookLabel = computed(() => { const pl = P.proj?.plan; if (!pl) return ''; const lk = String(pl.look || ''); return pl.look_mine?.name || (lk && lk !== 'auto' ? lookName(lk) : '') })
+const built = computed(() => (P.proj?.plan && links.value ? build(P.proj, links.value, { loras: vloras.value, look: lookLabel.value }) : null))
 const lit = computed(() => (sel.value && built.value ? neighbours(built.value.edges, sel.value) : null))
 const nodes = computed(() => built.value?.nodes || [])
 // the links: lit around the selected node, running into the scene being shot
@@ -127,21 +132,31 @@ async function toGraph() {
   catch (e) { banner((e as Error).message); opening.value = false }
 }
 
+async function loadLoras() {
+  try {
+    const r = await api<{ video: { name: string; strength: number; applies: boolean; origin: { kind: string; name?: string } }[] }>(`/api/projects/${props.id}/loras`)
+    vloras.value = r.video.filter((x) => x.applies).map((x) => ({ name: x.name, strength: x.strength,
+      from: x.origin.kind === 'look' ? t('graph.fromLook', { name: x.origin.name || '' }) : x.origin.kind === 'actor' ? t('graph.fromActor', { name: x.origin.name || '' }) : '' }))
+  } catch { vloras.value = undefined }   // the older list (settings.loras) then
+}
 async function loadLinks() {
   try { links.value = (await api<{ scenes: SceneLink[] }>(`/api/projects/${props.id}/graph`)).scenes }
   catch (e) { banner(t('graph.linksFailed', { e: (e as Error).message })) }
 }
 let off: () => void
+let alive = true   // false once the screen is left: a late answer is not for it
 onMounted(async () => {
-  try { await openProject(props.id) } catch (e) { banner((e as Error).message); router.push('/'); return }
+  off = onJobEnd((j) => { if (alive && loaded.value && j.params?.project === props.id) reloadProject() })
+  try { await openProject(props.id) } catch (e) { if (alive) { banner((e as Error).message); router.push('/') } return }
+  if (!alive || P.proj?.id !== props.id) return
   if (!P.proj!.plan) { router.replace(`/p/${props.id}`); return }
-  await loadLinks()
+  await Promise.all([loadLinks(), loadLoras()])
+  if (!alive) return
   loaded.value = true
-  off = onJobEnd((j) => { if (j.params?.project === props.id) reloadProject() })
 })
-onUnmounted(() => off?.())
+onUnmounted(() => { alive = false; off?.() })
 // a new plan (the writer finished, another project): the links again
-watch(() => P.proj?.updated, (a, b) => { if (loaded.value && a !== b) loadLinks() })
+watch(() => P.proj?.updated, (a, b) => { if (loaded.value && a !== b) { loadLinks(); loadLoras() } })
 </script>
 
 <template>
@@ -154,7 +169,7 @@ watch(() => P.proj?.updated, (a, b) => { if (loaded.value && a !== b) loadLinks(
         <template #node-info="n"><InfoNode :id="n.id" :data="n.data" /></template>
       </VueFlow>
       <div class="graph-tools">
-        <nav class="seg bh-view" :aria-label="t('graph.boardView')"><router-link :to="`/p/${id}`" :title="t('graph.cardsTitle')"><Icon name="film" />{{ t('graph.cards') }}</router-link>
+        <nav class="seg bh-view" :aria-label="t('graph.boardView')"><router-link :to="`/p/${id}`" :title="t('flow.backTitle')"><Icon name="film" />{{ t('flow.backToVideo') }}</router-link>
           <span class="on" aria-current="page"><Icon name="layers" />{{ t('graph.graph') }}</span></nav>
         <span class="sep" />
         <button type="button" class="ghost" :title="t('graph.wholeGraph')" @click="fit"><Icon name="expand" />{{ t('graph.wholeGraph') }}</button>
@@ -210,7 +225,9 @@ watch(() => P.proj?.updated, (a, b) => { if (loaded.value && a !== b) loadLinks(
         </div>
         <p class="gs-ru">{{ t('graph.about') }}</p>
         <div class="legend">
-          <span class="lbl">{{ t('graph.legendWho') }}</span>
+          <span class="lbl">{{ t('flow.legend') }}</span>
+          <span class="fl-legend"><span v-for="f in FLOW_IDS" :key="f" :data-step="f"><i />{{ t(`flow.step.${f}`) }}</span></span>
+          <span class="lbl" style="margin-top:8px">{{ t('graph.legendWho') }}</span>
           <span v-for="(c, k) in WHO_COLOR" :key="k" class="who-line"><i :style="{ background: c }" />{{ WHO_NAME[k] }}</span>
           <span class="lbl" style="margin-top:8px">{{ t('graph.links') }}</span>
           <span class="who-line"><i class="ln" :style="{ background: 'var(--accent)' }" />{{ t('graph.lnChain') }}</span>

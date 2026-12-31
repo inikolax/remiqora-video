@@ -19,6 +19,11 @@ Version 3 (new plans since 2026-10-30, the same audit, items 9 and «руки»)
 singing close and medium scenes get the handheld camera (clip.vary_cameras; LTX from a frame with a static camera
 was an almost still picture), the writer is told one body movement in time, hands below the shoulders and empty
 (waving arms and a pair of shoes in the hands smeared), and hand_problems sends such beats back.
+Version 4 (new plans since 2026-12-10, the night tests of that day): the formula of 3, and
+  - the things a person carries (a wand, a satchel: split_outfit) are said as that person's own, apart from the clothes,
+    and with several people in a scene each keeps only their own (test 05: a wand in the other hero's hand);
+  - a scene with people in the background (a crowded market, passers-by: crowd_line) says they are strangers with their
+    own faces, not the hero (test 04: two passers-by with the hero's face).
 """
 from __future__ import annotations
 
@@ -29,7 +34,115 @@ from .. import looks
 from ..i18n import LANGS, L, plan_lang_name, text_name
 from .grid import SCENE_SECONDS
 
-FRAMING = {"wide": "Wide shot", "medium": "Medium shot", "close": "Close-up"}
+# The shot sizes, wide to tight (writer._hold_framing reads the order). The three first ones (wide, medium, close) are
+# every plan's; the other four (2026-12-11, «шесть крупностей») the user's pick in the inspector and the writer's from
+# rules_v 9 (writer.framings). A size's words for the old three stay word for word: they are in the shots' keys.
+FRAMING = {"extreme_wide": "Extreme wide establishing shot", "wide": "Wide shot", "full": "Full shot, the whole figure head to toe",
+           "medium": "Medium shot", "medium_close": "Medium close-up, from the chest up", "close": "Close-up",
+           "detail": "Extreme close-up detail shot"}
+# the three sizes the older code reads a framing as (shots_timeline's turn, checks' lines): each size's nearest
+BASE_FRAMING = {"extreme_wide": "wide", "wide": "wide", "full": "wide", "medium": "medium", "medium_close": "close",
+                "close": "close", "detail": "close"}
+
+
+def base_framing(framing: Optional[str]) -> str:
+    return BASE_FRAMING.get(framing or "", "medium")
+
+
+# «Объектив» and «Диафрагма» of a scene (optional): words only when chosen - nothing
+# by default, so no scene's prompt (and key) changes. No film stock, no «16mm» / «35mm film» (looks.ungrain: a start frame's
+# grain freezes in the video) and no «anamorphic» (black bars inside LTX 2.5's frame). The depth words avoid the bare
+# «shallow depth of field» (a writer's rule keeps blur words out of the beats): the subject sharp, the background soft.
+LENSES = {
+    "wide_24": "24mm wide-angle lens, the space opening wide around the subject",
+    "lens_35": "35mm lens, a natural, slightly wide view",
+    "lens_50": "50mm lens, a natural perspective like the eye's",
+    "portrait_85": "85mm portrait lens, gentle compression, the face crisp",
+    "tele_135": "135mm telephoto lens, the background pulled close behind the subject",
+    "macro": "macro lens, a small detail large and razor-sharp, fine texture visible",
+}
+APERTURES = {
+    "deep": "deep focus, everything sharp from the foreground to the far background",
+    "normal": "the subject sharp, the background slightly soft but readable",
+    "shallow": "the subject in crisp focus against a softly blurred background",
+    "bokeh": "the subject in crisp focus, the background melting into soft round bokeh lights",
+}
+# «Эмоция сцены»: a short line of the face and the mood; none by default (a scene's key stays)
+EMOTIONS = {
+    "joy": "a warm genuine smile, bright eyes, a joyful expression",
+    "anxiety": "an anxious expression, tense brows, a restless glance",
+    "tenderness": "a tender expression, soft eyes, a faint gentle smile",
+    "sadness": "a sad expression, lowered eyes, a quiet heaviness in the face",
+    "resolve": "a determined expression, a steady gaze, the jaw set",
+    "surprise": "a surprised expression, the eyes widening, the brows raised",
+    "calm": "a calm, relaxed expression, easy steady breathing",
+    "rage": "a furious expression, a hard glare, the jaw clenched",
+}
+
+
+def optics(plan: dict, scene: dict, frame: bool = False) -> str:
+    """The scene's lens and depth words ("" when neither is chosen). A drawn or stylised look gets no depth words (bokeh is
+    a photograph's). In a video prompt only for a scene that starts from its words (`frame` False): a scene from a picture
+    or a continuation has its lens in the picture already - the words go into the frame's prompt (frames.py) instead."""
+    if not frame and (is_raw(scene) or scene.get("kind") == "continue" or starts_from_photo(scene)):
+        return ""
+    lens = LENSES.get(scene.get("lens") or "")
+    ap = APERTURES.get(scene.get("aperture") or "")
+    if ap and (looks.stylised(plan) or looks.needs_frame(plan)):
+        ap = None
+    return ", ".join(x for x in (lens, ap) if x)
+
+
+def camera_asked(scene: dict) -> bool:
+    """The user asked this scene for a camera of its own: a lens picked («Объектив»), or the shot size picked by hand in
+    the inspector (`framing_set`; the writer's own size is every scene's and does not count). Such a scene shot from its
+    words alone came out in one framing (GPU test 2026-12-11): its first frame is drawn by these settings (frames.cam_due)."""
+    return scene.get("lens") in LENSES or (bool(scene.get("framing_set")) and scene.get("framing") in FRAMING)
+
+
+def cam_frame(scene: dict) -> bool:
+    """A new scene that starts from a frame drawn by its camera settings (frames.draw_one marks it `frame.cam`)."""
+    return starts_from_photo(scene) and str(scene.get("start_photo") or "").startswith("frame_") \
+        and bool((scene.get("frame") or {}).get("cam"))
+
+
+# The video holds the framing of a frame drawn by the camera settings: from a drawn close-up or detail, H3 and LTX 2.5
+# drifted back to a medium shot within 1-2 s (GPU test 2026-12-11). Each model's own wording (model_prompts.py): H3's
+# Camera line, LTX's flowing sentences, WAN's short tags. A pull-back asks for the move: no line. A push-in only tightens.
+KEEP_FRAMING = {
+    "h3": {"hold": "the shot size of <Picture 1> holds to the last frame, the camera does not zoom out or widen",
+           "push": "the camera only moves closer, it never zooms out or widens",
+           "detail": "the detail fills the frame to the last frame, no face or figure comes into view"},
+    "ltx": {"hold": "The shot size stays exactly as in the picture until the end; the camera never zooms out or reveals more of the scene.",
+            "push": "The camera only moves closer; it never zooms out or reveals more of the scene.",
+            "detail": "The small detail keeps filling the whole frame; no face or body comes into view."},
+    "wan": {"hold": "Fixed framing, the same shot size to the end, no zoom out.",
+            "push": "No zoom out, the frame only tightens.",
+            "detail": "The detail fills the frame throughout."},
+}
+
+
+def keep_framing(scene: dict, family: str) -> str:
+    """The `family`'s (h3 / ltx / wan) words that keep a camera frame's shot size ("" for any other scene, or one whose
+    camera pulls back)."""
+    if not cam_frame(scene):
+        return ""
+    cam = scene.get("camera") if scene.get("camera") in HOLD_CAMERAS else "push_in"   # as hold_camera says it
+    if cam == "pull_back":
+        return ""
+    w = KEEP_FRAMING[family]
+    out = [w["push" if cam == "push_in" else "hold"]]
+    if scene.get("framing") == "detail":
+        out.append(w["detail"])
+    return ("; " if family == "h3" else " ").join(out)
+
+
+def emotion_text(plan: dict, scene: dict) -> str:
+    """The scene's chosen emotion as words of the face ("" when none, or nobody is in the scene)."""
+    em = EMOTIONS.get(scene.get("emotion") or "")
+    if not em or plan.get("mode") == "none" or no_cast(plan, scene) or nobody(plan, scene):
+        return ""
+    return em
 CAMERAS = {
     "static": "static camera",
     "push_in": "slow push-in",
@@ -44,6 +157,19 @@ CAMERAS = {
     # clip's singing scenes moved 1.8-5.2 against H3's 3.6-11.9)
     "handheld": "handheld camera close to the face, a gentle natural sway",
 }
+HAND_FREE = "handheld camera, a gentle natural sway"   # the handheld words of a size that is not a face's
+
+
+def camera_words(scene: dict) -> str:
+    """The scene's camera in words. The handheld one stays «close to the face» for the sizes of a face (close, medium_close,
+    medium and a scene without a size: the words as they were); a wide, full, extreme wide or detail shot keeps its own size
+    and only sways."""
+    cam = scene.get("camera")
+    if cam == "handheld" and scene.get("framing") in ("extreme_wide", "wide", "full", "detail"):
+        return HAND_FREE
+    return CAMERAS.get(cam, CAMERAS["static"])
+
+
 CYRILLIC_LANGS = ("Russian", "Ukrainian", "Belarusian", "Kazakh")   # the languages written in Cyrillic
 TAIL_PEOPLE = "Keep {who} face, hair and outfit exactly the same. No text, subtitles, logos or watermarks."
 TAIL_NONPERSON = "Keep its {keep} exactly the same. No text, subtitles, logos or watermarks."
@@ -52,15 +178,50 @@ TAIL_EMPTY = "There are no people and no faces anywhere in this shot. No text, s
 # the hero not in the scene, yet someone else is (no_cast: a memory's woman, a passer-by): nothing of the hero's to keep
 TAIL_PLAIN = "No text, subtitles, logos or watermarks."
 FRAME_HOLD = "Everything stays as in <Picture 1>: the same people, place, light, colours and framing."
+FRAME_HOLD_EMPTY = "Everything stays as in <Picture 1>: the same place, light, colours and framing."
 # from a picture the camera only eases in or across: a tracking or orbiting move makes H3 invent what the picture lacks
 HOLD_CAMERAS = ("static", "push_in", "pull_back", "pan", "handheld")
 MIN_AGE = 21
-PROMPT_V = 3   # the formula of new plans (formula())
+PROMPT_V = 4   # the formula of new plans (formula())
 
 
 def _v5(plan: dict) -> bool:
     """rules_v 5 (writer.RULES_V): the cleaner grain stripping and the non-person cast check."""
     return int(plan.get("rules_v") or 0) >= 5
+
+
+def _v6(plan: dict) -> bool:
+    """rules_v 6 (writer.RULES_V): no film grain and no «shot on film» in the words an image or a video model reads."""
+    return int((plan or {}).get("rules_v") or 0) >= 6
+
+
+def _v8(plan: dict) -> bool:
+    """rules_v 8 (writer.RULES_V): a clip's singer sings where the voice is strong, in varied framings (test 04)."""
+    return int((plan or {}).get("rules_v") or 0) >= 8
+
+
+def style_of(plan: dict) -> str:
+    """The plan's style_en as the models read it: a plan of rules_v 6 loses a film grain the writer (or the user) put in
+    it - an image-to-video scene freezes the grain the image model drew. An older plan: as it is (its shots' keys)."""
+    st = plan.get("style_en", "") or ""
+    return looks.ungrain(st) if _v6(plan) else st
+
+
+def style_in(plan: dict, scene: Optional[dict]) -> str:
+    """style_of for one scene: from rules_v 13 an indoor scene says the look's weather outside the windows
+    (looks.indoors). Where it happens: its own place, else its chain's; a scene that moves on (`to_en`) out of the
+    room keeps the look's words. An older plan: as style_of (its shots' keys)."""
+    st = style_of(plan)
+    if int((plan or {}).get("rules_v") or 0) < 13 or not scene:
+        return st
+    place = scene.get("place_en") or (opener_of(plan, scene) or {}).get("place_en") or ""
+    to = scene.get("to_en") or ""
+    return looks.indoors(st) if looks.is_indoor(place) and (not to or looks.is_indoor(to)) else st
+
+
+def ungrain_for(plan: dict, text: str) -> str:
+    """`text` (a hero's look) without film grain for a plan of rules_v 6; as it is for an older one."""
+    return looks.ungrain(text) if _v6(plan) else text
 
 
 def formula(plan: dict) -> int:
@@ -101,6 +262,7 @@ HOW = {"": "says", "calm": "says calmly", "soft": "says softly", "whisper": "whi
        "shout": "shouts", "laugh": "says with a laugh", "smile": "says with a smile", "angry": "says angrily",
        "sad": "says sadly", "scared": "says fearfully", "thoughtful": "says thoughtfully", "tender": "says tenderly",
        "sing": "sings"}   # phase 10: a line sung (H3 and LTX make the voice themselves; LTX 2.3 to a track - the song's own)
+HOW_SUNG = {**HOW, "sing": "sings the words, the lips moving with them"}   # rules_v 8, a clip's sung line (scene_timeline)
 LINE_WORDS = 10          # what fits a 5 s scene with a moment for a look: about 10 words, 2-3 a second
 WORDS_PER_SECOND = 2.5
 
@@ -134,8 +296,11 @@ def scene_timeline(plan: dict, scene: dict, seconds: Optional[int] = None) -> st
     lines = lines_of(plan, scene)
     if not lines:
         return beats_timeline(scene.get("beats_en") or [], seconds, bool(plan.get("scene_seconds")))
+    # rules_v 8: a clip's sung line says the lips move with the words - a singer walking toward the camera was shot
+    # walking with a closed mouth (2026-12-10, test 04)
+    how = HOW_SUNG if plan.get("clip") and _v8(plan) else None
     return lines_timeline(scene.get("beats_en") or [], [(speaker(plan, ln["who"]), ln["how"], ln["text"]) for ln in lines], seconds,
-                          spoken_lang_name(plan, lines))
+                          spoken_lang_name(plan, lines), how)
 
 
 def spoken_lang_name(plan: dict, lines: list[dict]) -> str:
@@ -147,10 +312,12 @@ def spoken_lang_name(plan: dict, lines: list[dict]) -> str:
     return plan_lang_name(plan)
 
 
-def lines_timeline(beats: list[str], lines: list[tuple[str, str, str]], seconds: int, spoken: str = "Russian") -> str:
+def lines_timeline(beats: list[str], lines: list[tuple[str, str, str]], seconds: int, spoken: str = "Russian",
+                   how_words: Optional[dict] = None) -> str:
     """Beats with spoken lines [(who, how, text)]: the first beat, the lines, the rest of the beats. A line gets the
     seconds its words need (2.5 words a second, at least 2); the beats share what is left, at least a second each
-    (beats past two are dropped to make room)."""
+    (beats past two are dropped to make room). `how_words`: the words for each how (HOW when not given)."""
+    words_of = how_words or HOW
     beats = [b.strip() for b in beats if b and b.strip()][:3]
     need = [max(2, -(-len(text.split()) * 2 // 5)) for _, _, text in lines]   # ceil(words / 2.5)
     while beats and sum(need) + len(beats) > seconds and len(beats) > 1:
@@ -165,7 +332,7 @@ def lines_timeline(beats: list[str], lines: list[tuple[str, str, str]], seconds:
     if beats:
         items.append((beats[0], beat_secs[0]))
     for (who, how, text), sec in zip(lines, need):
-        items.append((f"{who} {HOW.get(how, 'says')}, in {spoken}: \"{text}\"", sec))   # spoken: the video's language (i18n.plan_lang)
+        items.append((f"{who} {words_of.get(how, 'says')}, in {spoken}: \"{text}\"", sec))   # spoken: the video's language (i18n.plan_lang)
     items += list(zip(beats[1:], beat_secs[1:]))
     out, t = [], 0
     for text, sec in items:
@@ -192,11 +359,14 @@ def shots_timeline(plan: dict, scene: dict) -> str:
     n = len(beats)
     fixed = n == 3 and not (plan.get("scene_seconds") and seconds != SCENE_SECONDS)
     at = [0] + [(2, 4, 5)[i] if fixed else round(seconds * (i + 1) / n) for i in range(n)]
-    k0 = SHOT_ORDER.index(scene.get("framing")) if scene.get("framing") in SHOT_ORDER else 1
-    cam = CAMERAS.get(scene.get("camera"), CAMERAS["static"])
+    k0 = SHOT_ORDER.index(base_framing(scene.get("framing"))) if scene.get("framing") in FRAMING else 1
+    cam = camera_words(scene)
+    if opt := optics(plan, scene):   # the lens of the first shot (the cuts after it are the model's)
+        cam = f"{cam}, {opt}"
     out = []
     for i, b in enumerate(beats):
-        framing = FRAMING[SHOT_ORDER[(k0 + i) % 3]].lower()
+        # the first shot at the scene's own size (any of the seven), the cuts after it turning wide -> medium -> close
+        framing = (FRAMING.get(scene.get("framing")) or FRAMING["medium"] if i == 0 else FRAMING[SHOT_ORDER[(k0 + i) % 3]]).lower()
         how = f"{framing}, {cam}" if i == 0 else f"hard cut to a {framing}, static camera"
         out.append(f"[Shot {i + 1}] 00:{at[i]:02d}.000 - {how}: {b}")
     return "\n".join(out)
@@ -335,6 +505,72 @@ def _wearing(c: dict) -> str:
     return f" Wearing {_sentence(_lower_first(c['outfit_en']))}" if c.get("outfit_en") else ""
 
 
+# Formula 4: the things a person carries, told apart from what they wear. An actor's card lists them in the outfit
+# («a worn leather coat, leather gloves, a satchel, a pale bone wand»); pasted as one «Wearing ...» line next to another
+# person's, H3 handed a wand to whoever had free hands (2026-12-10, test 05). A piece is a carried thing when it says
+# so («holding a wand») or names one and nothing worn («a satchel»); «a belt with a dagger» stays clothing.
+CARRY_VERB = re.compile(r"^(?:and\s+)?(?:holding|holds|carrying|carries|clutching|gripping)\s+(?:(?:her|his|their)\s+)?", re.I)
+PROPS = re.compile(r"\b(wands?|staffs?|swords?|sabres?|sabers?|daggers?|knives|knife|blades?|guns?|pistols?|revolvers?|rifles?|"
+                   r"arrows|quiver|spears?|axes?|hammers?|shields?|umbrellas?|parasols?|canes?|walking sticks?|sticks?|"
+                   r"books?|notebooks?|journals?|diary|phones?|smartphones?|cameras?|guitars?|violins?|ukuleles?|microphones?|"
+                   r"cups?|mugs?|glass|bottles?|flasks?|bouquets?|flowers|lanterns?|torch|torches|flashlights?|candles?|"
+                   r"suitcases?|briefcases?|satchels?|backpacks?|rucksacks?|handbags?|purses?|tote bags?|bags?|baskets?|"
+                   r"boxes|box|maps?|scrolls?|letters?|envelopes?|keys?|leash|skateboards?|surfboards?|balls?|balloons?|"
+                   r"brooms?|orbs?|crystal balls?|lutes?|drums?|tablets?|laptops?|folders?)\b", re.I)
+WORN = re.compile(r"\b(dressed|clad|coats?|jackets?|blazers?|dress(es)?|gowns?|skirts?|shirts?|blouses?|"
+                  r"t-shirts?|tops?|hoodies?|sweaters?|jumpers?|cardigans?|trousers|pants|jeans|shorts|"
+                  r"leggings|boots|shoes|sneakers|heels|sandals|socks|tights|stockings|fleece|waders|uniform|suit|"
+                  r"robes?|bikini|lingerie|scarf|scarves|hat|cap|hood|cloak|cape|mantle|corset|vest|apron|tie|"
+                  r"belt|gloves?|pendant|necklace|choker|earrings?|bracelets?|rings?|watch|glasses|sunglasses|"
+                  r"mask|crown|tiara|veil|headband|harness|holster|sheath|scabbard|strap)\b", re.I)
+
+
+def _outfit_pieces(text: str) -> list[str]:
+    return [p.strip(" .") for p in re.split(r",\s*|;\s*|\s+and\s+(?=(?:a|an|the|her|his|their)\b)", text or "") if p and p.strip(" .")]
+
+
+def split_outfit(text: str) -> tuple[str, list[str]]:
+    """An outfit -> (what is worn, [the things carried]); nothing carried: the text as it is and []."""
+    pieces = _outfit_pieces(text)
+    worn, items = [], []
+    for p in pieces:
+        bare = CARRY_VERB.sub("", p).strip()
+        if (bare != p and bare) or (PROPS.search(p) and not WORN.search(p)):
+            items.append(re.sub(r"^with\s+", "", bare, flags=re.I) or p)
+        else:
+            worn.append(p)
+    if not items:
+        return (text or "").strip(), []
+    return ", ".join(worn), items
+
+
+def _and(xs: list[str]) -> str:
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def own_items_line(who: str, items: list[str]) -> str:
+    """«Character 2's own items: a slim dark wooden wand.» / «Her own items: ...» (who: a possessive or a name)."""
+    whose = who if who.lower() in ("her", "his", "their", "its") else f"{who}'s"
+    whose = whose[:1].upper() + whose[1:]
+    return f"{whose} own items: {_sentence(_and([_lower_first(x) for x in items]))}"
+
+
+EACH_OWN = "Each person keeps only their own items; nobody holds another person's things."
+
+
+def _wearing4(c: dict, who: str) -> str:
+    """Formula 4's outfit of one character: the clothes as «Wearing ...», the things carried as their own items."""
+    worn, items = split_outfit(c.get("outfit_en") or "")
+    if not items:
+        return _wearing(c)
+    out = f" Wearing {_sentence(_lower_first(worn))}" if worn else ""
+    return out + " " + own_items_line(who, items)
+
+
+def _pos(c: dict) -> str:
+    return "its" if is_nonperson(c) else {"female": "her", "male": "his"}.get(c.get("gender"), "their")
+
+
 def from_of(plan: dict, scene: dict) -> Optional[dict]:
     """The scene whose last frame a continuation starts from: its `from` (the id of any earlier scene), else the
     scene just before it. None for a new scene."""
@@ -444,6 +680,10 @@ def uses_refs(plan: dict, scene: dict) -> bool:
     the graph shoots it."""
     if not plan.get("ref_photo") or plan["mode"] == "none" or not photo_people(plan, scene) or not has_people(scene, plan):
         return False
+    if cam_frame(scene) and scene.get("faces") is None:
+        # a frame drawn by the camera settings: its face is drawn from the photo already, and Ref2VA on top of it (`ref_all`)
+        # left the frame - an extreme wide started as a medium shot, a detail cut to another place (GPU test 2026-12-11)
+        return False
     return bool(plan.get("ref_all")) or scene.get("faces") is not None or (scene["kind"] == "new" and not starts_from_photo(scene))
 
 
@@ -452,13 +692,20 @@ def lock_text(plan: dict, scene: Optional[dict] = None) -> str:
     if plan["mode"] == "none":
         return _sentence(plan.get("world", {}).get("en", ""))
     cast = plan.get("cast") or []
+    v4 = formula(plan) >= 4   # the things carried are the person's own (_wearing4)
     if len(cast) == 1:
         c = cast[0]
         who = "The heroine" if c.get("gender") == "female" else "The hero" if c.get("gender") == "male" else "The main character"
-        out = f"{who} (the same {kind_of(c)} in every shot): {_sentence(c['en'])}{_wearing(c)}"
+        out = f"{who} (the same {kind_of(c)} in every shot): {_sentence(c['en'])}{_wearing4(c, _pos(c)) if v4 else _wearing(c)}"
+        out = looks.ungrain(out) if _v6(plan) else out
         return looks.unphoto(out, _v5(plan)) if looks.stylised(plan) else out
     people = scene_cast(plan, scene)
-    text = " ".join(f"Character {i + 1} (the same in every shot): {_sentence(c['en'])}{_wearing(c)}" for i, c in people)
+    text = " ".join(f"Character {i + 1} (the same in every shot): {_sentence(c['en'])}"
+                    f"{_wearing4(c, f'Character {i + 1}') if v4 else _wearing(c)}" for i, c in people)
+    if v4 and len(people) > 1 and any(split_outfit(c.get("outfit_en") or "")[1] for _, c in people):
+        text += " " + EACH_OWN
+    if _v6(plan):
+        text = looks.ungrain(text)
     if looks.stylised(plan):
         text = looks.unphoto(text, _v5(plan))
     if len(people) < len(cast):
@@ -474,6 +721,47 @@ def _whose(plan: dict, scene: Optional[dict] = None) -> str:
     if is_nonperson(people[0][1]):
         return "its"
     return {"female": "her", "male": "his"}.get(people[0][1].get("gender"), "their")
+
+
+# Formula 4: people in the background who are not the cast - a crowd, passers-by, a market's vendors. With the hero's
+# face as the only face in the prompt (and in Ref2VA's pictures) the video model gave it to them too (2026-12-10, test 04:
+# two passers-by with the hero's beard and hair). Said only where the scene has such people.
+CROWD = re.compile(r"\b(crowd\w*|throngs?|passers?-?by|passersby|bystanders?|onlookers?|pedestrians?|commuters?|shoppers?|"
+                   r"customers?|vendors?|merchants?|stallholders?|street sellers?|audience|spectators?|guests?|revell?ers?|"
+                   r"partygoers?|strangers?|(?:other|many|several|some|few|more) (?:people|men|women|faces|figures|dancers|"
+                   r"travell?ers|passengers|guests)|people (?:walk|pass|hurr|mill|danc|sit|stand|gather|mov|queue|chat)\w*|"
+                   r"bustl\w*|packed|busy (?:street|market|square|station|platform|caf\w*|road|crossing|sidewalk|pavement))\b", re.I)
+CROWD_PLACES = re.compile(r"\b(market\w*|bazaars?|festivals?|fairgrounds?|carnivals?|nightclubs?|dance floors?|concerts?|parade|"
+                          r"rush hour)\b", re.I)
+NOBODY_AROUND = re.compile(r"\b(empty|deserted|abandoned|nobody|no one|no other people|alone|lonely|closed)\b", re.I)
+
+
+def has_crowd(text: str) -> bool:
+    """Other people around in these words: named (a crowd, passers-by, vendors), or a crowded kind of place (a market, a
+    festival) that nothing says is empty."""
+    return bool(CROWD.search(text or "") or (CROWD_PLACES.search(text or "") and not NOBODY_AROUND.search(text or "")))
+
+
+def crowd_line(plan: dict, scene: dict) -> str:
+    """Formula 4: «The people in the background are strangers with their own different faces, not the hero.» for a
+    scene of the cast with other people around (CROWD in its words, or a crowded kind of place that nothing says is
+    empty); "" otherwise (an older plan, nobody of the cast in it, no one else around)."""
+    if formula(plan) < 4 or plan.get("mode") == "none":
+        return ""
+    place = scene.get("place_en") or (opener_of(plan, scene) or {}).get("place_en") or ""
+    if not has_crowd(" ".join([*(b for b in scene.get("beats_en") or [] if b), place, scene.get("sound_en") or "", scene.get("start_en") or ""])):
+        return ""
+    cast = plan.get("cast") or []
+    if len(cast) == 1:
+        if is_nonperson(cast[0]):
+            return ""
+        who = "the heroine" if cast[0].get("gender") == "female" else "the hero" if cast[0].get("gender") == "male" else "the main character"
+    else:
+        people = [i for i, c in scene_cast(plan, scene) if not is_nonperson(c)]
+        if not people:
+            return ""
+        who = " or ".join(f"Character {i + 1}" for i in people)
+    return f"The people in the background are strangers with their own different faces and hair; none of them looks like {who}."
 
 
 def place_line(plan: dict, scene: dict) -> str:
@@ -527,6 +815,10 @@ def nobody(plan: dict, scene: dict, steps: int = 0) -> bool:
         return False
     if no_cast(plan, scene):
         return True
+    # rules_v 10: an insert / detail shows objects only. GPU trial 2026-12-12 on the canvas (its frames carry no `empty`
+    # flag): the insert's prompt got the heroine's outfit and «her lips stay closed», and LTX put a stranger in the puddle
+    if int(plan.get("rules_v") or 0) >= 10 and _insert_scene(scene):
+        return True
     if scene.get("kind") == "continue":
         src = from_of(plan, scene)
         return src is None or (steps <= len(plan["scenes"]) and nobody(plan, src, steps + 1))
@@ -549,7 +841,7 @@ def held(plan: dict, scene: dict) -> bool:
 def hold_camera(scene: dict) -> str:
     """The camera of a scene held on its picture: the scene's own when it is calm, else a slow push-in."""
     cam = scene.get("camera") if scene.get("camera") in HOLD_CAMERAS else "push_in"
-    return CAMERAS[cam]
+    return camera_words({**scene, "camera": cam})
 
 
 def is_written(scene: dict) -> bool:
@@ -559,7 +851,7 @@ def is_written(scene: dict) -> bool:
 def compose(plan: dict, scene: dict) -> str:
     if is_raw(scene):
         return scene["raw"].strip()
-    cam = CAMERAS.get(scene.get("camera"), CAMERAS["static"])
+    cam = camera_words(scene)
     framing = FRAMING.get(scene.get("framing"), "Medium shot")
     parts = []
     refs = uses_refs(plan, scene)
@@ -572,9 +864,9 @@ def compose(plan: dict, scene: dict) -> str:
         parts.append("Continue seamlessly from <Picture 1>.")
     if hold:
         # the picture is the style, the people and the place: their words again made H3 cut to the described place
-        # (2026-10-28, a café instead of the street of the picture)
-        parts.append(FRAME_HOLD)
-        if looks.stylised(plan) and not looks.needs_frame(plan) and (st := looks.unphoto(plan.get("style_en", ""), _v5(plan))):
+        # (2026-10-28, a café instead of the street of the picture); a shot with nobody holds only its place (rules_v 12)
+        parts.append(FRAME_HOLD_EMPTY if int(plan.get("rules_v") or 0) >= 12 and nobody(plan, scene) else FRAME_HOLD)
+        if looks.stylised(plan) and not looks.needs_frame(plan) and (st := looks.unphoto(style_of(plan), _v5(plan))):
             parts.append(_sentence(st))   # a stylised look says its style in the frame scene too
         if tech := looks.tech(plan):   # a look drawn by every frame: one phrase of the technique, nothing more
             parts.append(tech)
@@ -582,8 +874,12 @@ def compose(plan: dict, scene: dict) -> str:
             parts.append(lock)   # a frame drawn empty that the scene's people come into: only the look shows them
         elif not empty and not bare and any(is_nonperson(x) for _, x in scene_cast(plan, scene)) and (lock := lock_text(plan, scene)):
             parts.append(lock)   # an animal, a robot, a creature has no face reference: its look stays in the words
+        if not empty and not bare:
+            parts.append(crowd_line(plan, scene))   # formula 4: the people around are not the hero (no place words)
+            if not any(p_ and "Wearing" in p_ for p_ in parts):
+                parts.append(outfit_hold(plan, scene))   # rules_v 11: the outfit's words, the feet the frame may not show
     else:
-        parts.append(_sentence(looks.unphoto(plan.get("style_en", ""), _v5(plan)) if looks.stylised(plan) else plan.get("style_en", "")))
+        parts.append(_sentence(looks.unphoto(style_of(plan), _v5(plan)) if looks.stylised(plan) else style_in(plan, scene)))
         if refs:
             # Ref2VA (render.py gives the photos as <Picture 1>, <Picture 2>... in this order): name who each photo is,
             # in the words of the lock below
@@ -597,12 +893,21 @@ def compose(plan: dict, scene: dict) -> str:
                 parts.append(f"{who} is the person in <Picture {k + 1}>: exactly the same face and hair as in <Picture {k + 1}>.")
         if not empty and not bare and (lock := lock_text(plan, scene)):
             parts.append(lock)
-        parts.append(place_line(plan, scene))
+        if not empty and not bare:
+            parts.append(crowd_line(plan, scene))   # formula 4: the people around are not the hero
+        if not cam_frame(scene):   # a camera frame (Ref2VA on top of it, `ref_all`): its place is the picture's, not words
+            parts.append(place_line(plan, scene))
     if shots := shots_timeline(plan, scene):
         parts.append("Shots:\n" + shots)
     else:
-        parts.append(f"Camera: the framing of <Picture 1>, {hold_camera(scene)}." if hold else f"Camera: {framing.lower()}, {cam}.")
+        opt = optics(plan, scene)   # the lens and the depth, when chosen and the scene starts from its words
+        keep = keep_framing(scene, "h3")   # a frame drawn by the camera settings: its size held ("" otherwise: keys stay)
+        keep = f"; {keep}" if keep else ""
+        parts.append(f"Camera: the framing of <Picture 1>, {hold_camera(scene)}{keep}." if hold
+                     else f"Camera: {framing.lower()}, {cam}{', ' + opt if opt else ''}{keep}.")
         parts.append("Timeline:\n" + scene_timeline(plan, scene))
+    if mood := emotion_text(plan, scene):   # «Эмоция сцены», when chosen
+        parts.append(f"Mood: {mood}.")
     if audio := audio_text(plan, scene):
         parts.append("Audio: " + audio)
     if anchor := looks.medium_anchor(plan):
@@ -716,6 +1021,404 @@ def hand_problems(plan: dict, scene: dict) -> list[str]:
     return out
 
 
+def insert_problem(plan: dict, scene: dict) -> Optional[str]:
+    """rules_v 7: a clip with someone in the cast shows them in at least two scenes of three - an insert the writer chose
+    (not one fixed beforehand, shot_user) that comes right after or before another insert, or past one scene in three
+    (or past the inserts fixed beforehand, when there are more of those), is sent back (2026-12-10, tests 06 and 09p:
+    the singer in 5 scenes of 11, three inserts in a row at the start)."""
+    if int(plan.get("rules_v") or 0) < 7 or not plan.get("clip") or plan.get("mode") == "none" or not plan.get("cast"):
+        return None
+    if scene.get("shot") != "insert" or scene.get("shot_user") or scene.get("source") == "user" or scene.get("locked"):
+        return None
+    scenes = plan.get("scenes") or []
+    i = scene.get("index", 0)
+    prev = scenes[i - 1] if 0 < i <= len(scenes) else None
+    nxt = scenes[i + 1] if 0 <= i < len(scenes) - 1 else None
+    # after any insert; before one fixed beforehand (that one stays where it is)
+    if (prev and prev.get("shot") == "insert") or (nxt and nxt.get("shot") == "insert" and nxt.get("shot_user")):
+        return ("two inserts in a row: show character 1 in this scene - shot \"sing\" where the voice is, else \"perform\" "
+                "(at most one scene in three is an insert)")
+    fixed = sum(1 for x in scenes if x.get("shot") == "insert" and x.get("shot_user"))
+    mine = [x for x in scenes if x.get("shot") == "insert" and not x.get("shot_user") and x.get("source") != "user" and not x.get("locked")]
+    allowed = max(0, max(fixed, len(scenes) // 3) - fixed)
+    if any(x is scene for x in mine[allowed:]):
+        return ("too many inserts: show character 1 in this scene - shot \"sing\" where the voice is, else \"perform\" "
+                "(at most one scene in three is an insert)")
+    return None
+
+
+# rules_v 10 (a trial): an insert / detail shot shows objects and surroundings only. «Close-up of her high
+# heels stepping on wet pavement» drew a HAND holding the shoe on the asphalt, «her hands adjust the dress strap» drew
+# strangers' hands: the video model breaks anatomy in a body-part close-up. The writer is told (writer.CLIP_INSERT_V10) and
+# a scene that still names a body part is sent back (insert_body_problem); what the round leaves is decided in code
+# (insert_object, writer._settle_inserts).
+BODY_PARTS = re.compile(r"\b(hands?|fingers?|fingertips?|thumbs?|palms?|wrists?|arms?|elbows?|shoulders?|feet|foot|toes?|ankles?|"
+                        r"legs?|knees?|thighs?|lips?|mouth|eyes?|eyelashes|skin|heels?|stilettos?|"
+                        # GPU trial 2026-12-12 (a clip trial): «a lock of her short, dark hair catches the light» - an
+                        # insert on the heroine's hair framed her waist with no face
+                        r"hair(?!\s*-?(?:clip|pin|tie|band|brush|dryer|spray))|strands? of|face|neck|cheeks?|chin|fists?|braids?|ponytail)\b", re.I)
+_SHOE = re.compile(r"\b(shoes?|boots?|sneakers?|sandals?|loafers?|pumps?|slippers?)\b", re.I)
+_SHOE_WORN = re.compile(r"\b(her|his|their|bare|worn|wearing)\b(?:\s+\w+){0,2}\s*$|"
+                        r"^(?:\s+\w+){0,3}?\s*\b(stepp\w+|walk\w+|stomp\w+|click\w+|tapp\w+|tread\w+|strid\w+|pacing|pound\w*|on (?:her|his) feet)\b", re.I)
+# an object that only has the word: «the hands of the clock», «table legs», a pair of heels dropped on the floor
+_BODY_OBJECT_BEFORE = re.compile(r"\b(clock|watch|table|chair|piano|stool|bench|sofa|doll|statue|tripod|bed|desk|compass)\W*$", re.I)
+_BODY_OBJECT_AFTER = re.compile(r"^\W*(?:of|on)\s+(?:the|a|an)\s+(?:\w+\s+)?(clock|watch|table|chair|piano|stool|bench|sofa|statue|tripod|bed|desk)\b", re.I)
+_LEFT_BEHIND = re.compile(r"\b(dropped|abandoned|discarded|forgotten|lost|lone|empty|lying|left|kicked off)\b(?:\s+\w+){0,3}\s*$", re.I)
+_LEFT_AFTER = re.compile(r"^(?:\s+\w+){0,2}?\s+(dropped|abandoned|discarded|forgotten|lost|lying|left|kicked off)\b", re.I)
+
+
+def body_part_in(text: str) -> Optional[str]:
+    """The first body part (or a shoe being worn) the text names - not an object that only has the word (the hands of a
+    clock, a table's legs, a shoe dropped on the floor)."""
+    for m in BODY_PARTS.finditer(text or ""):
+        w = m.group(0).lower()
+        before, after = text[:m.start()], text[m.end():]
+        if _BODY_OBJECT_BEFORE.search(before[-30:]) or _BODY_OBJECT_AFTER.search(after[:40]):
+            continue
+        if w.startswith(("heel", "stiletto")) and (_LEFT_BEHIND.search(before[-40:]) or _LEFT_AFTER.search(after[:30])):
+            continue
+        return m.group(0)
+    for m in _SHOE.finditer(text or ""):
+        if _SHOE_WORN.search(text[max(0, m.start() - 25):m.start()]) or _SHOE_WORN.search(text[m.end():m.end() + 40]):
+            return m.group(0)
+    return None
+
+
+def _insert_scene(scene: dict) -> bool:
+    """An insert of a clip, or a detail shot of a story: a close shot of a thing, no face."""
+    return scene.get("shot") == "insert" or scene.get("framing") == "detail"
+
+
+def insert_body_problem(plan: dict, scene: dict) -> Optional[str]:
+    """rules_v 10: the beats of an insert / detail scene name a body part (the word found), a shoe being worn or a
+    person partly in frame. Scenes of the user's own words or locked are never touched. None for an older plan."""
+    if int(plan.get("rules_v") or 0) < 10 or not _insert_scene(scene) or scene.get("source") == "user" or scene.get("locked"):
+        return None
+    beats = [b for b in scene.get("beats_en") or [] if b.strip()]
+    if not (w := body_part_in(" ".join([*beats, scene.get("to_en") or ""]))):
+        return None
+    return (f"an insert or detail shows only objects and the surroundings, never a body part ('{w}'): the video model breaks "
+            "anatomy there - show a thing instead (a neon sign in a puddle, rain on glass, a cup, the city from above, a "
+            "dropped earring on the wet ground, headlights), no hands, feet, shoes being worn or lips")
+
+
+# (a word of the scene's place, the insert in Russian, the insert in English): the code's last word, a thing of the place
+_INSERT_OBJECTS = [
+    (re.compile(r"neon|street|city|town|road|night|club|bar|avenue|alley|pavement", re.I), "Неоновая вывеска отражается в луже на мостовой",
+     "A neon sign glows and reflects in a puddle on the wet pavement, ripples slowly crossing the light."),
+    (re.compile(r"rain|wet|puddle|storm|drizzle", re.I), "Дождь стучит по стеклу, огни города расплываются за ним",
+     "Rain runs down a window pane, the city lights blurred and glowing behind the glass."),
+    (re.compile(r"sea|beach|ocean|shore|coast|lake|river|water", re.I), "Волна накатывает на песок и уходит, пена блестит на солнце",
+     "A gentle wave rolls onto the sand and slides back, the foam glittering in the light."),
+    (re.compile(r"forest|wood|field|meadow|garden|park|mountain|hill|trees?", re.I), "Ветер качает листья и траву, свет скользит по ним",
+     "The wind sways leaves and tall grass, soft light sliding across them."),
+    (re.compile(r"room|home|house|kitchen|apartment|studio|cafe|café|office|bedroom|hall", re.I), "Чашка с горячим напитком на столе у окна, пар поднимается в свете",
+     "A cup of hot coffee on a table by the window, steam rising slowly in the soft light."),
+]
+_INSERT_DEFAULT = ("Свет медленно скользит по пустому месту, в нём плывёт пыль",
+                   "Soft light moves slowly across the empty place, dust drifting through the beams.")
+
+
+def insert_object(scene: dict) -> tuple[str, str]:
+    """(ru, en): an object insert for a scene whose own named a body part - a thing of the scene's place (by the words of
+    its place_en), else a plain light on the place."""
+    place = scene.get("place_en") or ""
+    for rx, ru, en in _INSERT_OBJECTS:
+        if rx.search(place):
+            return ru, en
+    return _INSERT_DEFAULT
+
+# rules_v 10's insert: the writer's fixing round may rewrite the English of an insert and hand the Russian back as it was -
+# the board said «Снимок снизу на ноги в туфлях на каблуках» over a puddle (2026-12-11, autopilot trial). The Russian of
+# an insert must not name a body part either (insert_ru_problem); what stays is replaced with the object's pair
+BODY_PARTS_RU = re.compile(r"(?<![А-Яа-яЁё])(рук[аиеуо]?|руками|ладон\w*|пальц\w*|пальч\w*|ног[аиеуо]?|ногами|ножк\w*|ступн\w*|"
+                           r"пят(?:к\w*|ки)|колен\w*|бедр\w*|губ[аыуе]?|губами|глаз[аау]?|глазами|запяст\w*|плеч\w*|"
+                           r"волос\w*|прядь|пряд[иья]\w*|лиц[оае]|лицом|ше[яиюе]|щек\w*|щёк\w*|подбород\w*|кулак\w*|"
+                           r"туфл\w*|каблук\w*|шпильк\w*|ботин\w*|сапог\w*|сапож\w*|кроссовк\w*|кед[ыа]?|босонож\w*|босиком)(?![А-Яа-яЁё])", re.I)
+
+
+def insert_ru_problem(plan: dict, scene: dict) -> Optional[str]:
+    """rules_v 10: an insert / detail scene whose English is clean but whose Russian still names a body part (the word)."""
+    if int(plan.get("rules_v") or 0) < 10 or not _insert_scene(scene) or scene.get("source") == "user" or scene.get("locked"):
+        return None
+    if insert_body_problem(plan, scene) or not (m := BODY_PARTS_RU.search(scene.get("ru") or "")):
+        return None
+    return (f"ru still names a body part ('{m.group(0)}') that the insert does not show: ru must tell the same thing as "
+            "beats_en - the object or the place only")
+
+
+# rules_v 11 (2026-12-11, two GPU trials): heels in one scene, barefoot in the next; a jacket «on her shoulders» became a
+# flapping cape; a brown dress instead of the blue one. One wardrobe for the whole video (writer.WARDROBE_RULE): the
+# outfit has no loose or flying pieces (outfit_problem) and the beats of a scene with the hero never dress them again
+# (wardrobe_problem); what the round leaves is cut from the beats in code (writer._settle_wardrobe)
+_GARMENT = r"(?:jackets?|coats?|blazers?|cardigans?|hoodies?|shirts?|sweaters?|jumpers?|capes?|cloaks?|shawls?|wraps?|robes?|scarf|scarves|stoles?|ponchos?|blankets?|veils?)"
+LOOSE_GARMENT = re.compile(
+    r"\b(" + _GARMENT + r"\s+(?:[\w-]+\s+){0,3}?(?:over|on|around|across)\s+(?:her|his|their|one|the)\s+shoulders?"
+    r"|(?:draped|slung|thrown|tossed|hanging|resting)\s+(?:loosely\s+)?(?:over|on|around|across)\s+(?:her|his|their|one|the)\s+shoulders?"
+    r"|capes?|cloaks?|shawls?|ponchos?|stoles?"
+    r"|(?:flapping|billowing|fluttering|flying|streaming|blowing|whipping|trailing|flowing|windblown|wind-blown)\s+(?:[\w-]+\s+){0,2}?"
+    r"(?:scarf|scarves|coat|jacket|veil|fabric|cloth|cape|cloak|shawl|coattails|tails)"
+    r"|(?:scarf|scarves|coat|jacket|veil|cape|cloak|shawl|coattails)\s+(?:[\w-]+\s+){0,2}?"
+    r"(?:flaps?|flapping|billows?|billowing|flutters?|fluttering|flies|flying|streams?|streaming|blows?|blowing|whips?|whipping|trails?|trailing)"
+    r"(?:\s+(?:in|behind)\b)?)\b", re.I)
+BAREFOOT = re.compile(r"\b(barefoot(?:ed)?|bare[- ]footed|bare feet|shoeless|no shoes|without (?:her|his|their|any) shoes|"
+                      r"kicks? off (?:her|his|their) shoes)\b", re.I)
+BAREFOOT_ASKED = re.compile(r"(barefoot|bare feet|босик|босая|босой|босые|без обуви)", re.I)
+_COLOURS = (r"(?:red|blue|light blue|pale blue|navy|green|yellow|orange|pink|purple|violet|lilac|white|black|grey|gray|brown|"
+            r"beige|cream|golden|gold|silver|crimson|scarlet|burgundy|maroon|teal|turquoise|emerald|olive|khaki|ivory|tan|"
+            r"coral|magenta|lavender)")
+_WORN = (r"(?:dress|gown|sundress|skirt|jacket|coat|blazer|shirt|blouse|top|sweater|hoodie|trousers|pants|jeans|shorts|"
+         r"heels|stilettos|shoes|boots|sneakers|trainers|sandals|loafers|pumps)")
+COLOURED_GARMENT = re.compile(r"\b(" + _COLOURS + r")\s+(?:[\w-]+\s+){0,2}?(" + _WORN + r")\b", re.I)
+FOOTWEAR = re.compile(r"\b(heels|stilettos|pumps|shoes|boots|sneakers|trainers|sandals|loafers|flats|slippers|flip-flops)\b", re.I)
+_FOOT_FAMILY = {"heels": "heel", "stilettos": "heel", "pumps": "heel", "shoes": "", "boots": "boot", "sneakers": "sneak",
+                "trainers": "sneak", "sandals": "sandal", "loafers": "loaf", "flats": "flat", "slippers": "slipper", "flip-flops": "flip"}
+_FOOT_IN = {"heel": r"heel|stiletto|pump", "boot": r"boot", "sneak": r"sneaker|trainer", "sandal": r"sandal", "loaf": r"loafer",
+            "flat": r"flats|ballet", "slipper": r"slipper", "flip": r"flip-flop"}
+
+
+def _v11(plan: dict) -> bool:
+    return int((plan or {}).get("rules_v") or 0) >= 11
+
+
+def _own_outfit(c: dict) -> bool:
+    """The user's own outfit (their photo, their words, a library actor): never sent back."""
+    return bool(c.get("from_photo") or c.get("from_user") or c.get("from_actor"))
+
+
+def outfit_problem(plan: dict) -> list[str]:
+    """rules_v 11: a person's outfit with a loose or flying piece (a jacket over the shoulders, a cape, a shawl)."""
+    if not _v11(plan) or plan.get("mode") == "none":
+        return []
+    out = []
+    for i, c in enumerate(plan.get("cast") or []):
+        if _own_outfit(c) or is_nonperson(c):
+            continue
+        if m := LOOSE_GARMENT.search(c.get("outfit_en") or ""):
+            out.append(f"character {i + 1}: outfit_en has a loose or flying garment ('{m.group(0)}'): fitted clothes worn "
+                       "properly - the video model turns a jacket over the shoulders, a cape or a scarf into a flapping cape")
+        elif int(plan.get("rules_v") or 0) >= 12 and (c.get("outfit_en") or "").strip() and not BOTTOM.search(c["outfit_en"]):
+            # night trial 2026-12-12: «a white button-down shirt and ankle boots» - each scene's model chose the legs
+            # itself: black trousers in one, white shorts in the next
+            out.append(f"character {i + 1}: outfit_en names no bottom: name the trousers, jeans, skirt or shorts (with "
+                       "their colour), or a one-piece such as a dress or a jumpsuit - else every scene invents its own")
+    return out
+
+
+# what covers the legs: a bottom or a one-piece (outfit_problem, rules_v 12)
+BOTTOM = re.compile(r"\b(trousers|pants|jeans|skirt|shorts|slacks|leggings|chinos|joggers|overalls|dungarees|culottes|"
+                    r"dress|gown|jumpsuit|romper|playsuit|robe|kimono|sari|hanbok|qipao|cheongsam|kilt|tracksuit|suit|"
+                    r"uniform|wetsuit|bodysuit|swimsuit|leotard|habit|cassock|toga)\b", re.I)
+
+
+def _hero_scene(plan: dict, scene: dict) -> bool:
+    """A scene the cast's people are in, written by the writer (not an insert, not the user's)."""
+    return (plan.get("mode") != "none" and not nonperson_cast(plan) and not _insert_scene(scene)
+            and scene.get("source") != "user" and not scene.get("locked") and not nobody(plan, scene))
+
+
+def wardrobe_problem(plan: dict, scene: dict) -> Optional[str]:
+    """rules_v 11: the beats of a scene with the hero dress them again - a loose or flying garment, bare feet the idea
+    did not ask for, a garment of a colour or a footwear the outfit does not have."""
+    if not _v11(plan) or not _hero_scene(plan, scene):
+        return None
+    text = " ".join([*(b for b in scene.get("beats_en") or [] if b.strip()), scene.get("to_en") or ""])
+    outfits = " ".join(c.get("outfit_en") or "" for _, c in scene_cast(plan, scene))
+    tail = " - the outfit is pasted into every scene by code; the beats never dress the hero again"
+    if m := LOOSE_GARMENT.search(text):
+        return f"no loose or flying garments ('{m.group(0)}'): one fitted outfit for the whole video" + tail
+    asked = (plan.get("idea") or "") + " " + outfits
+    if (m := BAREFOOT.search(text)) and not BAREFOOT_ASKED.search(asked):
+        return f"the hero is not barefoot ('{m.group(0)}'): the same footwear as the outfit in every scene" + tail
+    for m in COLOURED_GARMENT.finditer(text):
+        if outfits and not re.search(r"\b" + re.escape(m.group(1)) + r"\b", outfits, re.I):
+            return f"the outfit has no {m.group(1).lower()} {m.group(2).lower()} ('{m.group(0)}'): the same clothes as the outfit" + tail
+    worn = FOOTWEAR.findall(outfits)
+    for m in FOOTWEAR.finditer(text):
+        fam = _FOOT_FAMILY.get(m.group(1).lower(), "")
+        if worn and fam and not re.search(_FOOT_IN[fam], outfits, re.I):
+            return f"the outfit's footwear is not {m.group(1).lower()} ('{m.group(0)}'): the same footwear in every scene" + tail
+    return None
+
+
+def wardrobe_cut(text: str, ru: bool = False) -> str:
+    """The text without its sentences that dress the hero again (writer._settle_wardrobe): a loose or flying garment,
+    bare feet. `ru`: the Russian of the scene (its own words)."""
+    rx = WARDROBE_RU if ru else re.compile(LOOSE_GARMENT.pattern + "|" + BAREFOOT.pattern, re.I)
+    parts = re.split(r"(?<=[.!?])\s+", (text or "").strip())
+    return " ".join(x for x in parts if x and not rx.search(x))
+
+
+WARDROBE_RU = re.compile(r"(на плеч\w*|наброш\w*|накинут\w*|накидк\w*|плащ\w*|мантию|мантия|шал[ьи]\w*|палантин\w*|пончо|"
+                         r"развева\w*|трепещ\w*|босиком|босая|босой|без обуви)", re.I)
+
+
+# rules_v 11 (2026-12-11, graph trial): a singer framed from the waist up who «walks briskly toward the camera» in a 2 s
+# scene: the model pulls the camera back to fit the walk and she shrinks to half her size in a second - a jump inside
+# the shot that no cut detector sees (it is not a cut). A slow step, a sway, a turn of the head instead
+FAST_WALK = re.compile(r"\b((?:walks?|walking|strides?|striding|marches|marching)\s+(?:[\w-]+\s+){0,1}?(?:briskly|quickly|fast|rapidly|"
+                       r"hurriedly|purposefully|confidently|energetically|swiftly)|strides?|striding|hurr(?:y|ies|ying)|runs?|running|"
+                       r"rush(?:es|ing)?|jogs?|jogging|sprints?|sprinting|marches|marching|dashes|dashing)\b", re.I)
+ANY_WALK = re.compile(r"\b(walks?|walking|strolls?|strolling)\b", re.I)
+WALK_SHORT = 3.0   # s: a scene shorter than this has no time to walk
+
+
+def walk_problem(plan: dict, scene: dict) -> Optional[str]:
+    """rules_v 11: a clip's "sing" scene framed medium or closer walks fast (or walks at all in a scene under WALK_SHORT)."""
+    if not _v11(plan) or not _singer_clip(plan) or nonperson_cast(plan) or scene.get("shot") != "sing":
+        return None
+    if scene.get("framing") not in ("close", "medium_close", "medium") or scene.get("source") == "user" or scene.get("locked"):
+        return None
+    beats = " ".join(b for b in scene.get("beats_en") or [] if b.strip())
+    m = FAST_WALK.search(beats) or (ANY_WALK.search(beats) if float(scene.get("seconds") or 9) < WALK_SHORT else None)
+    if not m:
+        return None
+    return (f"a singer framed {scene.get('framing')} does not walk fast or, in a short scene, at all ('{m.group(0)}'): the "
+            "video model pulls the camera back to fit the walk and the face shrinks - a slow step, a sway or a turn of the "
+            "head instead")
+
+
+def walk_calm(beat: str) -> str:
+    """A singer's beat with its walk made a slow step (writer._settle_walk)."""
+    out = re.sub(r"\b(?:walks?|walking|strides?|striding|marches|marching|hurr(?:y|ies|ying)|runs?|running|rush(?:es|ing)?|"
+                 r"jogs?|jogging|sprints?|sprinting|dashes|dashing|strolls?|strolling)(?:\s+(?:briskly|quickly|fast|rapidly|hurriedly|"
+                 r"purposefully|confidently|energetically|swiftly|slowly|steadily|calmly))?\b", "takes a slow step", beat, count=1, flags=re.I)
+    return re.sub(r",?\s*with (?:a|her|his|their) (?:\w+\s+)?stride\b", "", out, flags=re.I)
+
+
+# rules_v 11: a scene held on its picture said only «keep her outfit»: a frame cropped at the waist has no shoes, and a
+# shot that then showed the feet got white boots, bare feet, another dress. The outfit's words go with it (outfit_hold)
+def outfit_hold(plan: dict, scene: dict) -> str:
+    """rules_v 11: the outfit of the people in a scene held on its picture, word for word ("" before, or nobody)."""
+    if not _v11(plan) or plan.get("mode") == "none":
+        return ""
+    people = [(i, c) for i, c in scene_cast(plan, scene) if (c.get("outfit_en") or "").strip() and not is_nonperson(c)]
+    if not people:
+        return ""
+    cast = plan.get("cast") or []
+    rows = []
+    for i, c in people:
+        who = (("The heroine" if c.get("gender") == "female" else "The hero" if c.get("gender") == "male" else "The main character")
+               if len(cast) == 1 else f"Character {i + 1}")
+        outfit = _outfit_in_frame(c["outfit_en"], scene.get("framing"))
+        if outfit:
+            rows.append(f"{who} wears the same outfit in the whole shot: {_lower_first(_sentence(outfit))}")
+    out = " ".join(rows)
+    return looks.ungrain(out) if _v6(plan) else out
+
+
+# GPU trial 2026-12-12: the footwear's words in a waist-up / close scene made LTX tilt the camera down to the feet (two
+# scenes of only legs in boots, the head cut off) - the same pull frames.visible_outfit keeps out of the pictures. A scene
+# framed from the waist up names the outfit without its footwear; full and wide shots keep it.
+NO_FEET_FRAMINGS = ("close", "medium_close", "medium")
+
+
+def _outfit_in_frame(outfit: str, framing: Optional[str]) -> str:
+    """The outfit's words a scene of this framing may say: without the footwear from the waist up (sentence by sentence,
+    then piece by piece as frames.visible_outfit drops shoes)."""
+    if framing not in NO_FEET_FRAMINGS:
+        return outfit
+    from ..frames import visible_outfit   # lazy: frames imports this module
+    # GPU night trial 2026-12-12: «dark khaki trousers, and scuffed, sturdy leather work boots» in a medium close-up left
+    # «trousers, and scuffed.» - LTX tilted from the face down to the trousers in 3 s. A close-up drops the bottom too
+    # (as its picture does), and a piece left dangling before a dropped one («and scuffed») goes with it.
+    level = framing if framing in ("close", "medium_close") else "medium"
+    kept = []
+    for s in (x.strip().rstrip(".") for x in re.split(r"(?<=\.)\s+", outfit.strip())):
+        if not s:
+            continue
+        pieces = [x.strip() for x in s.split(",") if x.strip()]
+        shown = [visible_outfit(x, level) for x in pieces]
+        changed = any(a != b for a, b in zip(pieces, shown))
+        out = []
+        for i, v in enumerate(shown):
+            gone_next = i + 1 < len(shown) and not shown[i + 1]
+            if not v or (changed and _FEET_LEFT.search(v)):
+                continue
+            if gone_next and _DANGLING.match(v) and len(v.split()) <= 3:   # «and scuffed» before the boots
+                continue
+            out.append(v)
+        if out:
+            out[-1] = _DANGLING.sub("", out[-1]) if len(out) > 1 else out[-1]
+            kept.append(", ".join(out))
+    return ". ".join(kept)
+
+
+_DANGLING = re.compile(r"^(and|or|with|plus)\s+", re.I)
+
+
+_FEET_LEFT = re.compile(r"\b(ankles?|heels?|laces?|laced|soles?|toes?|feet|foot|calf|calves|knee-high|platform)\b", re.I)
+
+
+# rules_v 8 (2026-12-10, test 04): rules 7's «"sing" where the voice is, "perform" in the instrumental parts» next to
+# «"perform": ... walking toward the camera» let the writer make walking scenes "perform" over a fully sung piece - the
+# singer sang in 1 scene of 6, the rest walked with closed lips (a "perform" scene's prompt closes them). A scene sung
+# through most of the shot (song.singing's «through most of the shot») is "sing" unless it is an insert.
+SING_STRONG = 0.6
+PERFORMER_SHOTS = ("sing", "perform")
+SING_FRAMINGS = ("close", "medium")   # the face big enough for the lips (CLIP_RULES' "sing")
+SING_FRAMINGS_V9 = ("close", "medium_close", "medium")   # rules_v 9: the seven sizes, the chest-up one between
+
+
+def sing_framings(plan: dict) -> tuple[str, ...]:
+    """The framings a singing scene may have: close or medium; from rules_v 9 the medium close-up too."""
+    return SING_FRAMINGS_V9 if int((plan or {}).get("rules_v") or 0) >= 9 else SING_FRAMINGS
+
+
+def _writers(scene: dict) -> bool:
+    """The writer chose this scene's shot (not fixed beforehand, not the user's)."""
+    return not (scene.get("shot_user") or scene.get("source") == "user" or scene.get("locked"))
+
+
+def _singer_clip(plan: dict) -> bool:
+    return _v8(plan) and bool(plan.get("clip")) and plan.get("mode") != "none" and bool(plan.get("cast"))
+
+
+def sing_problem(plan: dict, scene: dict) -> Optional[str]:
+    """rules_v 8: a "perform" scene the voice sings through (voice >= SING_STRONG, words sung in it) - the singer would
+    walk or dance with closed lips over her own words. A cast that is not a person sings in its own way: not asked."""
+    if not _singer_clip(plan) or nonperson_cast(plan) or scene.get("shot") != "perform" or not _writers(scene):
+        return None
+    if float(scene.get("voice") or 0) < SING_STRONG or not any((x.get("text") or "").strip() for x in scene.get("sung") or []):
+        return None
+    return ("the voice sings through this scene: make it shot \"sing\" - character 1 sings the words, the lips moving "
+            "with them, the face clear (framing close or medium); walking or dancing while singing is still \"sing\"")
+
+
+def _performers_around(plan: dict, scene: dict) -> tuple[Optional[dict], Optional[dict]]:
+    """The scenes of the singer before and after this one (inserts between them skipped)."""
+    scenes = plan.get("scenes") or []
+    i = scene.get("index", 0)
+    prev = next((x for x in reversed(scenes[:i]) if x.get("shot") in PERFORMER_SHOTS), None)
+    nxt = next((x for x in scenes[i + 1:] if x.get("shot") in PERFORMER_SHOTS), None)
+    return prev, nxt
+
+
+def framing_problem(plan: dict, scene: dict) -> Optional[str]:
+    """rules_v 8: two scenes of the singer in a row (inserts between them don't count) with the same framing - test 04's
+    clip was one medium-wide walking shot after another. Only a new scene (a continuation keeps its source's framing)."""
+    if not _singer_clip(plan) or scene.get("shot") not in PERFORMER_SHOTS or scene.get("kind") != "new" or not _writers(scene):
+        return None
+    prev, _ = _performers_around(plan, scene)
+    if prev is None or not scene.get("framing") or prev.get("framing") != scene.get("framing"):
+        return None
+    return (f"the same framing as scene {prev['index'] + 1} before it ('{scene['framing']}'): the singer's scenes in a row "
+            "change the framing - a close-up after a medium shot, a medium or wide shot after a close-up - and the angle "
+            "(low angle, from the side, eye level) or the spot of the place")
+
+
+def other_framing(plan: dict, scene: dict) -> str:
+    """A framing for a scene of the singer that differs from the singer's scenes around it: a close or medium one for
+    "sing", any for "perform" (wide first). The scene's own when nothing else fits."""
+    prev, nxt = _performers_around(plan, scene)
+    order = sing_framings(plan) if scene.get("shot") == "sing" else ("wide", "medium", "close")
+    around = [x.get("framing") for x in (prev, nxt) if x is not None]
+    for f in order:
+        if f not in around:
+            return f
+    return next((f for f in order if f != (prev or {}).get("framing")), scene.get("framing") or order[0])
+
+
 def _words(s: str) -> int:
     return len(re.findall(r"[A-Za-z']+", s or ""))
 
@@ -827,6 +1530,20 @@ def scene_problems(plan: dict, scene: dict) -> list[str]:
     if m := MINOR.search(en):
         out.append(f"only adults ('{m.group(0)}')")
     out += hand_problems(plan, scene)
+    if p := insert_problem(plan, scene):
+        out.append(p)
+    if p := insert_body_problem(plan, scene):
+        out.append(p)
+    if p := insert_ru_problem(plan, scene):
+        out.append(p)
+    if p := wardrobe_problem(plan, scene):
+        out.append(p)
+    if p := walk_problem(plan, scene):
+        out.append(p)
+    if p := sing_problem(plan, scene):
+        out.append(p)
+    if p := framing_problem(plan, scene):
+        out.append(p)
     ru, lang = scene.get("ru", ""), plan_lang_name(plan)   # ru: the scene told in the video's language (i18n.plan_lang)
     short = len(ru.strip()) < 12 if lang in ("Chinese", "Japanese", "Korean") else len(ru.split()) < 5
     script = bool(CYRILLIC.search(ru)) == (lang in CYRILLIC_LANGS)   # written in the alphabet of its language
@@ -856,7 +1573,8 @@ def line_problems(plan: dict, scene: dict) -> list[str]:
 
 def style_problems(plan: dict) -> list[str]:
     w = _words(plan.get("style_en", ""))
-    return [] if 12 <= w <= 50 else [f"style_en has {w} words: write 15-40 words about the look (realism or genre, light, lens, colour, grain)"]
+    hint = "light, lens, colour; no film grain, no \"shot on film\" words" if _v6(plan) else "light, lens, colour, grain"
+    return [] if 12 <= w <= 50 else [f"style_en has {w} words: write 15-40 words about the look (realism or genre, {hint})"]
 
 
 def cast_problems(plan: dict) -> list[str]:
@@ -864,7 +1582,7 @@ def cast_problems(plan: dict) -> list[str]:
         return [] if _words(plan.get("world", {}).get("en", "")) >= 8 else ["world.en must describe the place and look in a sentence or two"]
     out = []
     for i, c in enumerate(plan.get("cast") or []):
-        if c.get("from_photo"):
+        if c.get("from_photo") or (c.get("from_actor") and (c.get("en") or "").strip()):   # a library actor's look is theirs
             continue
         if _words(c.get("en", "")) < 15:
             out.append(f"character {i + 1}: describe the look in more detail ("
@@ -874,7 +1592,7 @@ def cast_problems(plan: dict) -> list[str]:
             out.append(f"character {i + 1}: en is the body and face only, clothing goes to outfit_en ('{m.group(0)}')")
         if (m := MINOR.search(c.get("en", ""))) and not is_nonperson(c):   # a kitten, a baby bird: not a minor
             out.append(f"character {i + 1}: only adults ('{m.group(0)}')")
-    return out
+    return out + outfit_problem(plan)
 
 
 NOUN = {"female": "woman", "male": "man", "other": "person"}
@@ -885,6 +1603,8 @@ def fix_cast(plan: dict) -> None:
     """Fixed parts of the formula, not filters: "a <age>-year-old <woman / man>" at the start of every description,
     the age 21 or more; a "wearing ..." clause that slipped into the look is cut (the outfit has its own field)."""
     for c in plan.get("cast") or []:
+        if c.get("from_actor"):   # a library actor's look stays word for word (actors.cast_member)
+            continue
         if is_nonperson(c):   # no age, no «woman with»: the species / the kind of machine is in the look; only a «wearing» clause is cut
             c["age"] = 0
             c["en"] = re.sub(r",?\s*(?<![a-z])(wearing|dressed in|clad in)(?![a-z])[^.]*", "", c.get("en", ""), flags=re.I).strip()
@@ -927,6 +1647,39 @@ _RU = [
      "пустые и ниже плеч: без взмахов, без рук над головой, без предметов в руках, без кружения (руки и предмет поплывут)",
      r"Action \1: «\2» — a singing or performing heroine keeps her hands empty and below the shoulders: no waving, no "
      "arms above the head, nothing in the hands, no spinning (the hands and the thing will smear)"),
+    (r"^two inserts in a row: show character 1", "Две вставки подряд — здесь лучше показать исполнителя (не больше одной вставки на три сцены)",
+     "Two inserts in a row: better show the performer here (at most one insert in three scenes)"),
+    (r"^an insert or detail shows only objects.*\('(.+?)'\)", r"Во вставке или детали есть часть тела («\1») — видеомодель ломает анатомию: "
+     "покажите предмет или место (вывеска в луже, дождь на стекле, чашка, город сверху)",
+     r"The insert or detail names a body part («\1»): the video model breaks anatomy - show an object or the place "
+     "(a sign in a puddle, rain on glass, a cup, the city from above)"),
+    (r"^ru still names a body part \('(.+?)'\)", r"Русский текст вставки ещё называет часть тела («\1»), а в кадре её нет: "
+     "опишите тот же предмет или место, что и в английском", r"The insert's text still names a body part («\1») the shot does not show: "
+     "tell the same object or place as the English"),
+    (r"^character (\d+): outfit_en has a loose or flying garment \('(.+?)'\)", r"Персонаж \1: в одежде свободная или летящая вещь («\2») — "
+     "видеомодель превращает её в развевающийся плащ: нужна облегающая одежда, надетая как следует",
+     r"Character \1: the outfit has a loose or flying piece («\2») - the video model turns it into a flapping cape: fitted clothes, worn properly"),
+    (r"^no loose or flying garments \('(.+?)'\)", r"Свободная или летящая одежда («\1»): одна облегающая одежда на весь ролик",
+     r"A loose or flying garment («\1»): one fitted outfit for the whole video"),
+    (r"^the hero is not barefoot \('(.+?)'\)", r"Герой не босиком («\1»): во всех сценах та же обувь, что в образе",
+     r"The hero is not barefoot («\1»): the same footwear as the outfit in every scene"),
+    (r"^the outfit has no .+? \('(.+?)'\)", r"В образе нет такой вещи («\1»): во всех сценах та же одежда",
+     r"The outfit has no such piece («\1»): the same clothes in every scene"),
+    (r"^the outfit's footwear is not .+? \('(.+?)'\)", r"Обувь не та, что в образе («\1»): во всех сценах та же обувь",
+     r"Not the outfit's footwear («\1»): the same footwear in every scene"),
+    (r"^a singer framed \w+ does not walk fast.*?\('(.+?)'\)", r"Поющая героиня крупно не идёт быстро («\1»): модель отъезжает камерой "
+     "и лицо резко уменьшается — лучше медленный шаг, покачивание, поворот головы",
+     r"A singer close up does not walk fast («\1»): the model pulls the camera back and the face shrinks - a slow step, a sway, a turn of the head"),
+    (r"^too many inserts: show character 1", "Слишком много вставок — здесь лучше показать исполнителя (не больше одной вставки на три сцены)",
+     "Too many inserts: better show the performer here (at most one insert in three scenes)"),
+    (r"^the voice sings through this scene: make it shot \"sing\"", "Здесь звучит голос, а в кадре не поют — сделайте сцену "
+     "«поёт»: исполнитель поёт слова, губы двигаются (можно на ходу или в танце)",
+     "The voice is heard here, but nobody sings in the frame: make the scene «sings»: the performer sings the words, the "
+     "lips move (walking or dancing is fine)"),
+    (r"^the same framing as scene (\d+) before it", r"Тот же план, что в сцене \1 перед ней — смените план, ракурс или "
+     r"место, чтобы сцены исполнителя не были одинаковыми",
+     r"The same framing as scene \1 before it: change the framing, the angle or the spot so the performer's scenes don't "
+     r"look alike"),
     (r"^beats (\d+) and (\d+) walk toward the camera and away", r"Действия \1 и \2: к камере и от камеры в одной сцене — получится ходьба назад",
      r"Actions \1 and \2: toward the camera and away in one scene, that gives walking backwards"),
     (r"^the beats show character (\d+) \('(.+?)'\)", r"В действиях есть герой \1 («\2»), а в составе сцены его нет — его не будет в кадре",

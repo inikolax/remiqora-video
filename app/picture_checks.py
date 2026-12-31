@@ -1,6 +1,6 @@
 """Checks of a start PICTURE of the beat clip, before it becomes a scene:
 
-  diptych(path)          two pictures in one frame (Krea gives a collage when a macro's style names a place: spec54, 2026-11-06)
+  diptych(path)          two pictures in one frame (Krea gives a collage when a macro's style names a place)
   face_on_faceless(path) a face on a hero that has none (a mask, a visor): the hero's face drifts from shot to shot
   check_picture(...)     both, as problems; draw_checked(...) the re-seed policy (up to TRIES draws, like frames.draw_one)
 
@@ -175,7 +175,7 @@ def faces_in_frame(img: np.ndarray) -> list[tuple[float, float, float, float, fl
 def _video_frames(video: Path, n: int, skip: float) -> list[tuple[float, np.ndarray]]:
     """[(t, BGR frame)] at `n` times spread over the video after its first `skip` seconds, decoded at the video's own size."""
     import subprocess
-    r = subprocess.run([checks.config.FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration",
+    r = checks.proc.run([checks.config.FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration",
                         "-of", "csv=p=0:s=,", str(video)], capture_output=True, text=True, creationflags=checks.NO_WINDOW)
     rows = [x.split(",") for x in r.stdout.split() if x.strip()]
     w, h = int(rows[0][0]), int(rows[0][1])
@@ -184,7 +184,7 @@ def _video_frames(video: Path, n: int, skip: float) -> list[tuple[float, np.ndar
     out = []
     for i in range(n):
         t = lo + (hi - lo) * (i + 0.5) / n
-        p = subprocess.run([checks.config.FFMPEG, "-v", "error", "-ss", f"{t:.3f}", "-i", str(video), "-frames:v", "1", "-f", "rawvideo",
+        p = checks.proc.run([checks.config.FFMPEG, "-v", "error", "-ss", f"{t:.3f}", "-i", str(video), "-frames:v", "1", "-f", "rawvideo",
                             "-pix_fmt", "bgr24", "-"], capture_output=True, creationflags=checks.NO_WINDOW)
         if len(p.stdout) == w * h * 3:
             out.append((t, np.frombuffer(p.stdout, np.uint8).reshape(h, w, 3).copy()))
@@ -278,3 +278,49 @@ async def draw_checked(draw: Callable[[int, str], Awaitable[Path]], seed: int, f
     best["ok"] = not is_bad(best["problems"])
     del best["_score"]
     return best
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# A start frame's face, as remiqora-video's pick.py measured it (lessons of 2026-10-08/09): a face smaller than
+# ~45 px between the eyes in the video frame drifts in the video model whatever the prompt; a singer is shot best from
+# an open mouth. The canvas's «Картинка» variants (graph._draw_variants) rank by it after the SFace likeness.
+# ---------------------------------------------------------------------------------------------------------------
+MIN_EYES_PX = 45   # between the eyes, in the video frame: below this the face drifts
+
+
+def _mouth_open(img: np.ndarray, face) -> float:
+    """The share of dark pixels between the mouth corners (an open mouth is a dark cavity), 0..1."""
+    import cv2
+    right, left = np.array(face[10:12], dtype=np.float32), np.array(face[12:14], dtype=np.float32)
+    d = float(np.linalg.norm(left - right))
+    if d < 4:
+        return 0.0
+    mx, my = (right + left) / 2
+    g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    fx, fy, fw, fh = (max(int(v), 0) for v in face[:4])
+    skin = float(np.median(g[fy:fy + fh, fx:fx + fw])) if fw and fh else float(g.mean())
+    mouth = g[max(int(my - 0.3 * d), 0):int(my + 0.5 * d), max(int(mx - 0.4 * d), 0):int(mx + 0.4 * d)]
+    return float((mouth < 0.5 * skin).mean()) if mouth.size else 0.0
+
+
+def face_measure(path: Path, video_w: int) -> dict:
+    """A drawn frame's faces: how many, the biggest one's eye distance in px of the video frame (`video_w` wide),
+    whether that is big enough (MIN_EYES_PX) and its open-mouth share. Never raises: unreadable - no faces."""
+    out = {"faces": 0, "eyes": 0.0, "big": False, "mouth": 0.0}
+    img = _read(path)
+    if img is None:
+        return out
+    try:
+        with _FACE_LOCK:
+            detector = checks._still_detector()
+            detector.setInputSize((img.shape[1], img.shape[0]))
+            _, rows = detector.detect(img)
+    except Exception:  # noqa: BLE001 - YuNet downloads on the first call: no net, no check
+        return out
+    rows = [r for r in (rows if rows is not None else []) if r[-1] >= checks.FACE_MIN_SCORE]
+    if not rows:
+        return out
+    face = max(rows, key=lambda f: f[2] * f[3])
+    eyes = float(np.linalg.norm(np.array(face[4:6]) - np.array(face[6:8]))) * (video_w / img.shape[1] if video_w else 1.0)
+    out.update(faces=len(rows), eyes=round(eyes, 1), big=eyes >= MIN_EYES_PX, mouth=round(_mouth_open(img, face), 3))
+    return out

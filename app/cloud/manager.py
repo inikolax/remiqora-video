@@ -68,14 +68,15 @@ def provider(d: Optional[dict] = None) -> Provider:
     d = d or state.load()
     key = keys.load(d["provider"])
     if not key:
-        raise ProviderError("key", i18n.L("Нет ключа провайдера: вставьте его на странице «Модели» → «Облако»",
-                                          "No provider key: paste it on the Models page → «Cloud»"))
+        raise ProviderError("key", i18n.L("Нет ключа провайдера: вставьте его в «Настройки» → «Где работают модели»",
+                                          "No provider key: paste it in «Settings» → «Where the models run»"))
     return PROVIDERS[d["provider"]](key)
 
 
 # ----- what the page and the header see -----
 DEPLOY: dict = {"running": False, "step": None, "error": None, "code": None, "models": None, "started": None, "tries": 0, "cancel": False}
-LIVE: dict = {"status": None, "checked": 0.0, "health": None, "warn": False, "since": None, "dead_since": None, "rt": {}}
+LIVE: dict = {"status": None, "checked": 0.0, "health": None, "warn": False, "since": None, "dead_since": None, "rt": {},
+              "problem": None}   # what keeps the studio from managing the server (a deleted / revoked key), for the header
 _lock = asyncio.Lock()
 
 
@@ -130,8 +131,11 @@ async def refresh() -> dict:
             prov = provider(d)
             LIVE["status"], LIVE["rt"] = await asyncio.to_thread(prov.detail, pod)
             _sync_url(prov, pod)
+            LIVE["problem"] = None
         except ProviderError as e:
             LIVE["status"] = "unknown" if e.code == "net" else LIVE["status"] or "unknown"
+            if e.code == "key":
+                _key_problem(e)
         LIVE["checked"] = time.time()
         if LIVE["status"] == "running" and not pod.get("vram"):   # a server deployed before the card's memory was kept
             try:
@@ -152,6 +156,18 @@ async def refresh() -> dict:
     elif LIVE["status"] == "starting" and LIVE["health"]:
         LIVE.update(status="running", since=LIVE["since"] or time.time())
     return LIVE
+
+
+def _key_problem(e: Exception) -> None:
+    """The provider refuses the key while a server is rented: the auto-stop can't stop it - said in the header and the
+    console (once), never swallowed."""
+    msg = i18n.L(f"Студия не может управлять облачным сервером: ключ провайдера не принят ({e}). Автоостановка не работает — "
+                 "вставьте ключ снова («Настройки» → «Где работают модели») или остановите сервер в кабинете провайдера.",
+                 f"The studio cannot manage the cloud server: the provider's key is refused ({e}). The auto-stop does not work — "
+                 "paste the key again («Settings» → «Where the models run») or stop the server in the provider's console.")
+    if LIVE.get("problem") != msg:
+        console.event("!", "red", msg)
+    LIVE["problem"] = msg
 
 
 def _uptime() -> int:
@@ -183,6 +199,7 @@ def status() -> dict:
     h = LIVE.get("health") or {}
     return {**state.public(d), "has_key": keys.has(d["provider"]), "deploy": DEPLOY,
             "live": {"status": LIVE["status"], "warn": LIVE["warn"], "running_for": _uptime(), "cost": _cost(pod), "vram": vram(pod),
+                     "problem": LIVE.get("problem"),
                      "idle": h.get("idle"), "busy": h.get("busy"), "models": h.get("models"), "fast": h.get("fast"), "version": h.get("version"),
                      "outdated": bool(pod and h.get("version") and h.get("version") not in ("dev", app_version()))},
             "image": image(), "app_version": app_version()}
@@ -240,6 +257,8 @@ def _pull(text: str) -> None:
 
 
 async def _deploy(gpu_id: str, sets: list[str], auto_stop: int, hf_token: str) -> None:
+    prov: Optional[Provider] = None
+    name = f"remiqora-video-{secrets.token_hex(4)}"   # unique: a create whose answer was lost is found by it
     try:
         d = state.load()
         prov = provider(d)
@@ -252,8 +271,12 @@ async def _deploy(gpu_id: str, sets: list[str], auto_stop: int, hf_token: str) -
             env["HF_TOKEN"] = hf_token
         pinned: dict = {}
         env.update(await asyncio.to_thread(_tls_env, prov, pinned))
-        rec = await _create_waiting(prov, gpu_id, sets, env)
-        rec.update(token=token, sets=sets, image=image(), created=time.time(), **pinned)
+        d["creating"] = {"name": name, "provider": d["provider"], "at": time.time()}   # before the call: see _cleanup_creating
+        state.save(d)
+        rec = await _create_waiting(prov, gpu_id, sets, env, name)
+        rec.update(name=name, token=token, sets=sets, image=image(), created=time.time(), **pinned)
+        d = state.load()   # read again: the auto-stop or the provider may have changed while it waited for a card
+        d.pop("creating", None)
         d.update(mode="cloud", pod=rec, auto_stop=auto_stop)
         state.save(d)
         state.apply(d)
@@ -273,9 +296,34 @@ async def _deploy(gpu_id: str, sets: list[str], auto_stop: int, hf_token: str) -
     finally:
         DEPLOY["running"] = False
         LIVE.update(checked=0.0)
+        if prov is not None and state.load().get("creating"):
+            await _cleanup_creating(prov)
 
 
-async def _create_waiting(prov: Provider, gpu_id: str, sets: list[str], env: dict) -> dict:
+async def _cleanup_creating(prov: Optional[Provider] = None) -> None:
+    """A create that did not end with a record (an error, a timeout, the studio closed in the middle): whatever the
+    provider made under its name is removed. The mark stays in cloud.json until that worked - the next start tries
+    again - so a server nobody knows of never bills on."""
+    d = state.load()
+    c = d.get("creating")
+    if not c:
+        return
+    try:
+        prov = prov or PROVIDERS[c.get("provider") or d["provider"]](keys.load(c.get("provider") or d["provider"]) or "")
+        await asyncio.to_thread(prov.cleanup, c["name"])
+    except Exception as e:  # noqa: BLE001 - tried again at the next start
+        console.event("!", "red", i18n.L(f"Не удалось проверить, остался ли у провайдера сервер «{c.get('name')}»: {e}. "
+                                         "Проверьте кабинет провайдера.",
+                                         f"Could not check whether the server «{c.get('name')}» is left at the provider: {e}. "
+                                         "Check the provider's console."))
+        return
+    d = state.load()
+    if (d.get("creating") or {}).get("name") == c["name"]:
+        d.pop("creating", None)
+        state.save(d)
+
+
+async def _create_waiting(prov: Provider, gpu_id: str, sets: list[str], env: dict, name: str = "remiqora-video") -> dict:
     """The server on the card gpu_id. A card the catalog shows can be gone a second later («There are no longer any
     instances available»): the deploy then waits for one (step «wait», a try every WAIT_EVERY s, WAIT_CARD at most)."""
     t0 = time.time()
@@ -285,7 +333,7 @@ async def _create_waiting(prov: Provider, gpu_id: str, sets: list[str], env: dic
             gpu: Optional[Gpu] = next((g for g in await asyncio.to_thread(prov.gpus) if g.id == gpu_id), None)
             if gpu is None:
                 raise ProviderError("capacity", i18n.L("Этой видеокарты сейчас нет у провайдера", "The provider has no such card now"))
-            return await asyncio.to_thread(lambda: prov.create(name="remiqora-video", gpu=gpu, disk_gb=disk_gb(sets), image=image(),
+            return await asyncio.to_thread(lambda: prov.create(name=name, gpu=gpu, disk_gb=disk_gb(sets), image=image(),
                                                                env=env, on_step=_step))
         except ProviderError as e:
             if e.code != "capacity" or time.time() - t0 > WAIT_CARD:
@@ -389,8 +437,8 @@ async def wake(on_status: Callable[[str], None] = lambda s: None) -> None:
     st = await asyncio.to_thread(prov.status, pod)
     _sync_url(prov, pod)
     if st == "missing":
-        raise EngineError(i18n.L("Облачного сервера больше нет у провайдера: разверните его заново («Модели» → «Облако»)",
-                                 "The cloud server is gone at the provider: deploy it again (Models → Cloud)"))
+        raise EngineError(i18n.L("Облачного сервера больше нет у провайдера: разверните его заново («Настройки» → «Где работают модели»)",
+                                 "The cloud server is gone at the provider: deploy it again («Settings» → «Where the models run»)"))
     if st in ("stopped", "error"):
         on_status(i18n.L("Запускаю облачный сервер…", "Starting the cloud server…"))
         try:
@@ -548,7 +596,7 @@ async def keepalive() -> None:
 
 # ----- the auto-stop -----
 async def watch() -> None:
-    """Every 30 s: an idle rented server is warned about, then stopped (the user's limit, «Модели» → «Облако»)."""
+    """Every 30 s: an idle rented server is warned about, then stopped (the user's limit, «Настройки» → «Где работают модели»)."""
     while True:
         await asyncio.sleep(30)
         try:
@@ -574,6 +622,9 @@ async def watch() -> None:
             if idle >= limit:
                 await stop()
                 console.cloud_auto_stop(limit // 60)
+        except ProviderError as e:   # a key deleted or revoked with the server running: said, not swallowed
+            if e.code == "key":
+                _key_problem(e)
         except Exception:  # noqa: BLE001 - the next round tries again
             pass
 
@@ -587,3 +638,5 @@ def install() -> None:
     if d["mode"] == "cloud" and d.get("pod") and not d["pod"].get("ready"):
         DEPLOY.update(running=True, step="boot", error=None, code=None, models=None, started=time.time())
         asyncio.get_running_loop().create_task(_resume())
+    if d.get("creating"):   # the studio closed while a server was being made: what it left is found and removed
+        asyncio.get_running_loop().create_task(_cleanup_creating())

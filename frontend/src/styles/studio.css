@@ -1,4 +1,4 @@
-/* H3 Studio: three screens (idea, storyboard, video) after the mockup, in Remiqora's palette (its src/style.css
+/* H3 Studio: three screens (idea, storyboard, video), in Remiqora's palette (its src/style.css
    @theme): cool dark greys, a purple -> pink accent (the gradient on the main action), yellow / green / red for
    queued / done / failed. Onest when Google Fonts are reachable (the system face otherwise).
    Purple: the selection and chain 1; pink: chain 2. */
@@ -33,15 +33,6 @@ a { color: var(--text); }
 .error { color: var(--bad); font-size: 14px; white-space: pre-wrap; }
 
 /* ---------- header ---------- */
-.top { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 12px 28px; border-bottom: 1px solid var(--rule); background: var(--panel); position: sticky; top: 0; z-index: 10; }
-/* the brand after Remiqora Video's header: the mark as tall as the two lines next to it (24 + 16 px) */
-.brand { display: flex; align-items: center; gap: 10px; flex: none; text-decoration: none; color: var(--text); }
-.brand .mark { display: flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; border-radius: 12px;
-  background: var(--grad); box-shadow: 0 4px 12px rgba(168, 85, 247, .2); }
-.brand-t { display: flex; flex-direction: column; }
-.brand-t b { font: 600 18px/24px var(--ui); }
-.brand-t small { font: 500 12px/16px var(--ui); letter-spacing: .2px; color: var(--soft); }
-@media (max-width: 640px) { .brand-t small { display: none; } }
 .steps { display: flex; gap: 6px; flex-wrap: wrap; }
 .steps a, .steps span { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 18px; color: var(--muted); font-size: 14px; text-decoration: none; }
 .steps i { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--rule-3); display: inline-flex; align-items: center; justify-content: center; font: 600 12px var(--ui); font-style: normal; }
@@ -73,7 +64,7 @@ a { color: var(--text); }
 .foot-dot.bad { background: var(--bad); }
 .foot-lic { color: var(--accent-hi); text-decoration: none; }
 .foot-lic:hover { text-decoration: underline; }
-@media (max-width: 640px) { .foot-in { flex-direction: column; text-align: center; padding: 16px; } .foot-facts { margin: 0; justify-content: center; } }
+@media (max-width: 640px) { .foot-in { flex-direction: column; text-align: center; padding: 16px; } .foot-facts, .foot-links { margin: 0; justify-content: center; } }
 .lic-h { margin: 18px 0 6px; font: 600 14px/1.3 var(--ui); color: var(--text); }
 .lic { width: 100%; border-collapse: collapse; font-size: 13px; overflow-wrap: anywhere; }
 .lic tr { border-bottom: 1px solid var(--rule); }
@@ -158,9 +149,6 @@ select.ghost option { background: var(--panel); color: var(--text); }
 .reel:hover .pic { outline: 2px solid var(--rule-3); }
 .reel .name { font-size: 15px; font-weight: 500; }
 .reel .meta { font-size: 13px; color: var(--faint); }
-.reel .del { position: absolute; right: 8px; top: 8px; z-index: 2; opacity: 0; background: var(--bg); color: var(--muted); border: 0; border-radius: 8px; width: 32px; height: 32px; }
-.reel:hover .del, .reel .del:focus-visible { opacity: 1; }
-.reel .del:hover { color: var(--bad); }
 /* the shelf of videos on the home screen: a count, a search, a filter by kind */
 .shelf { gap: 16px; }
 .shelf-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
@@ -265,10 +253,11 @@ select.ghost option { background: var(--panel); color: var(--text); }
 .seg button { border: 0; border-radius: 8px; padding: 8px 6px; background: transparent; color: var(--muted); font: 500 14px/1.3 var(--ui); }
 .seg button.on { background: var(--grad); color: #fff; }
 .seg button small { display: block; font-size: 12px; font-weight: 400; opacity: .85; }
-.lora { display: grid; grid-template-columns: minmax(0, 1fr) 110px 40px 28px; gap: 8px; align-items: center; font-size: 13px; }
+.lora { display: grid; grid-template-columns: minmax(0, 1fr) 110px 58px 28px; gap: 8px; align-items: center; font-size: 13px; }
 .lora span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lora input[type=range] { accent-color: var(--accent); width: 100%; }
 .lora b { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+.lora .ls-num { width: 100%; min-width: 0; padding: 2px 4px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; text-align: right; }
 .lora button { background: none; border: 0; color: var(--muted); font-size: 18px; padding: 0; }
 /* LoraSet.vue: the video's and the pictures' LoRA */
 .ls { display: flex; flex-direction: column; gap: 12px; }
@@ -291,6 +280,8 @@ select.ghost option { background: var(--panel); color: var(--text); }
 .lc small { color: var(--accent-hi); font-size: 11px; }
 .lc-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lc b { font-weight: 500; color: var(--soft); font-variant-numeric: tabular-nums; }
+.lc.neg b { color: var(--accent-hi); }   /* a slider LoRA below zero: the fill stays empty, the number says it */
+.lc-in { width: 58px; padding: 1px 4px; border: 1px solid var(--accent); border-radius: 6px; background: var(--deep); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; cursor: text; user-select: text; }
 .lc-x { display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .lc-x:hover { background: rgba(0, 0, 0, .35); color: var(--text); }
 /* LoraAdd.vue: «+ добавить» and its list */
@@ -617,6 +608,15 @@ ul.nc-opts ul li { margin: 0 0 2px; font-size: 13.5px; line-height: 1.5; }
 .start-row { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; }
 .start-row img { flex: none; width: 96px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--rule-2); }
 .start-row small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+/* «6 ракурсов» (SceneInspector, NodeInspector): the viewpoints as chips, the pictures two to a row */
+.angle-box { gap: 8px; margin-top: 4px; }
+.angle-keys { display: flex; flex-wrap: wrap; gap: 6px; }
+.angle-keys .chip { min-height: 30px; padding: 0 11px; font-size: 13px; }
+.angle-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.angle-pic { margin: 0; display: flex; flex-direction: column; gap: 3px; }
+.angle-pic img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 8px; border: 1px solid var(--rule-2); }
+.angle-pic figcaption { font-size: 12px; color: var(--muted); }
+.angle-acts { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12.5px; }
 .badge svg { width: 12px; height: 12px; vertical-align: -2px; margin-right: 4px; }
 .link-btn { background: none; border: 0; padding: 0; margin-left: 6px; color: var(--accent-hi); font: 500 13px var(--ui); cursor: pointer; }
 .link-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -653,10 +653,6 @@ ul.nc-opts ul li { margin: 0 0 2px; font-size: 13.5px; line-height: 1.5; }
 .act-pct { display: flex; gap: 10px; align-items: center; flex: none; white-space: nowrap; }
 .act-pct b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .act-pct .q { padding: 1px 8px; border: 1px solid var(--rule-2); border-radius: 10px; }
-.meters { display: flex; gap: 16px; align-items: center; flex: none; padding-left: 16px; border-left: 1px solid var(--rule); }
-.meter { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
-.meter b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
-.meter b small { color: var(--muted); font-size: 13px; font-weight: 400; }
 .bar { display: flex; width: 56px; height: 6px; border-radius: 3px; background: var(--field); overflow: hidden; }
 .bar.big { width: 100%; height: 8px; border-radius: 4px; }
 .bar i { display: block; height: 100%; background: var(--accent); transition: width .5s; }
@@ -678,7 +674,6 @@ ul.nc-opts ul li { margin: 0 0 2px; font-size: 13.5px; line-height: 1.5; }
 .ap-row b { font-weight: 600; }
 .sw { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; }
 @media (max-width: 900px) { .bar:not(.big) { display: none; } .statusbar { padding: 0 16px; } }
-@media (max-width: 640px) { .meters { display: none; } }
 @media (prefers-reduced-motion: reduce) { .act.on .act-dot { animation: none; } .jobline i, .bar i { transition: none; } }
 .act-panel .btn { min-height: 0; height: 32px; padding: 0 12px; font-size: 13px; }
 .ap-acts { align-items: center; }
@@ -770,85 +765,11 @@ ul.nc-opts ul li { margin: 0 0 2px; font-size: 13.5px; line-height: 1.5; }
 .ic { flex: none; vertical-align: -3px; }
 .muted-ic { color: var(--muted); }
 .nav-ic { display: inline-flex; align-items: center; gap: 6px; }
-/* ---- the header, one band (AppHeader.vue): the brand, the video's rail, the card's pill, the pages, RU | EN ---- */
-.top { flex-wrap: nowrap; gap: 20px; padding: 10px 24px; }
-.head .top { position: relative; }   /* the job's line runs along its bottom edge */
-.brand-t small { white-space: nowrap; }
-@media (max-width: 1599px) { .brand-t small { display: none; } }
-/* the rail: which video (a switch to the recent ones), then its stages, each with its state in a small line */
-.rail { display: flex; align-items: center; gap: 14px; min-width: 0; flex: none; }   /* the stages keep their words; the card's pill gives way */
-.rail-who { position: relative; flex: none; }
-.rail-name { display: inline-flex; align-items: center; gap: 8px; height: 40px; max-width: 250px; padding: 0 10px 0 12px; border: 1px solid var(--rule);
-  border-radius: 10px; background: var(--field); color: var(--text); cursor: pointer; }
-.rail-name:hover, .rail-name[aria-expanded="true"] { border-color: var(--rule-3); }
-.rail-name b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px/1.2 var(--ui); }
-.rail-name svg { flex: none; color: var(--muted); }
-.rail-menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 40; width: min(340px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 2px;
-  padding: 8px; border: 1px solid var(--rule-2); border-radius: 12px; background: var(--panel); box-shadow: 0 16px 40px rgba(0, 0, 0, .45); }
-.rail-menu-h { padding: 4px 8px 8px; font-size: 12px; color: var(--muted); }
-.rail-menu a { display: flex; align-items: center; gap: 9px; padding: 8px; border-radius: 8px; color: var(--soft); text-decoration: none; font-size: 14px; }
-.rail-menu a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rail-menu a .ic { flex: none; color: var(--muted); }
-.rail-menu a:hover, .rail-menu a:focus-visible { background: var(--field); color: #fff; outline: none; }
-.rail-menu a.on { background: var(--accent-bg); color: #fff; }
-.rail-menu .rail-all { margin-top: 4px; border-top: 1px solid var(--rule); border-radius: 0 0 8px 8px; padding-top: 10px; color: var(--muted); }
-.rail-stages { display: flex; align-items: stretch; gap: 10px; min-width: 0; }
-.stage { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 1px; min-height: 40px; padding: 4px 12px;
-  border-radius: 10px; overflow: hidden; color: var(--muted); text-decoration: none; white-space: nowrap; }
-.stage + .stage::before { content: ""; position: absolute; left: -9px; top: 50%; width: 8px; height: 1px; background: var(--rule-3); }   /* the way from stage to stage */
-.rail-stages > .stage { overflow: visible; }
-.stage b { display: inline-flex; align-items: center; gap: 5px; font: 500 14px/1.25 var(--ui); color: inherit; }
-.stage small { font-size: 12px; line-height: 1.25; color: var(--muted); font-variant-numeric: tabular-nums; }
-.stage small em { font-style: normal; color: var(--warn); }
-.stage small em.after { margin-left: 6px; }   /* after the text «18 сцен» (:not(:first-child) never saw a text node) */
-.stage.done b { color: var(--soft); }
-.stage.idea b .ic { color: var(--ok); }
-a.stage:hover { background: var(--field); }
-a.stage:hover b { color: #fff; }
-.stage.on { background: var(--accent-bg); }
-.stage.on b { color: #fff; font-weight: 600; }
-.stage.on small { color: var(--soft); }
-.stage.off { opacity: .45; }
-/* how much of the video is shot: a line along the stage's foot */
-.stage-fill { position: absolute; left: 10px; bottom: 3px; height: 2px; max-width: calc(100% - 20px); border-radius: 1px; background: var(--grad); }
-.rail-note { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-/* the right side: the card's pill, the pages, the language */
-.top .status { flex-wrap: nowrap; gap: 16px; min-width: 0; flex: 0 1 auto; }
-.top .statusbar { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; }
-.top .act { flex: 0 1 auto; min-width: 0; }
-.top .act-btn { height: 34px; max-width: 360px; margin: 0; padding: 0 12px; gap: 8px; border: 1px solid var(--rule); border-radius: 17px; background: var(--deep); overflow: hidden; }
-.top .act-text { min-width: 3em; }   /* the words give way first, inside the pill: never over the meters beside it */
-.top .act.on .act-btn { border-color: color-mix(in srgb, var(--c) 45%, var(--rule)); }
-.top .act-btn:hover { background: var(--field); }
-.act-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.top .act-pct { display: inline-flex; gap: 6px; flex: none; }
-.act-left { color: var(--muted); }
-.top .q { flex: none; padding: 0 7px; border-radius: 9px; background: var(--rule-2); color: var(--soft); font-size: 12px; }
-.top .act-panel { left: auto; right: 0; }
-.top .meters { display: none; }
-@media (min-width: 1600px) { .top .meters { display: flex; } }
-/* a project's stages take the room: the meters only where they fit beside them and a job's pill (they overlapped at 1600) */
-@media (max-width: 1799px) { .top:has(.rail-stages) .meters { display: none; } }
-/* the cloud chip takes the room the meters had: they come back only on a very wide window (the panel has them anyway) */
-@media (max-width: 1999px) { .top:has(.cloud-chip) .meters { display: none; } }
-.jobline { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; z-index: 1; }
-.pages { display: flex; align-items: center; gap: 14px; }
 .lang-seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--rule); border-radius: 8px; flex: none; }
 .lang-seg button { border: 0; border-radius: 6px; padding: 5px 8px; background: none; color: var(--muted); font: 600 12px/1 var(--ui); letter-spacing: .3px; cursor: pointer; }
 .lang-seg button:hover { color: var(--text); }
 .lang-seg button.on { background: var(--accent-bg); color: #fff; }
 .lang-seg button:focus-visible, .rail-name:focus-visible, .stage:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
-/* narrower: the pill says less, the pages are their icons only under 1100 px (the name is in the title) */
-@media (max-width: 1599px) { .rail-name { max-width: 190px; } .stage { padding: 4px 10px; } .top { gap: 16px; padding: 10px 20px; } .pages { gap: 12px; } }
-@media (max-width: 1399px) { .act-left { display: none; } .top .act-btn { max-width: 260px; } .stage { padding: 4px 8px; } .rail-name { max-width: 160px; } .top { gap: 14px; padding: 10px 16px; } }
-@media (max-width: 1100px) { .pages .nav-ic > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
-/* a phone or a narrow window: two rows - the brand and the right side, then the rail on its own, scrolling sideways */
-@media (max-width: 900px) {
-  .top { flex-wrap: wrap; row-gap: 10px; }
-  .rail { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
-  .top .act-btn { max-width: 200px; }
-}
-@media (max-width: 640px) { .top .act-text, .top .brand-t { display: none; } .rail-name { max-width: 170px; } }   /* the mark alone: the brand row holds the pill, the pages, the language */
 /* ---- the footer's writer and links (AppFooter.vue) ---- */
 .foot-writer { display: inline-flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; }
 .foot-writer:hover { color: var(--text); }
@@ -1054,6 +975,27 @@ aside.dock-float { z-index: 30; resize: both; overflow: auto; min-width: 300px; 
 div.mp-row.miss { opacity: .75; cursor: default; }
 .mp-none { margin: 0; font-size: 12.5px; color: var(--warn); }
 .mpick.compact .mp-row { padding: 7px 10px; }
+/* 2026-12-11: the grid - a tile a model with its time here and what it is strong at; «Сравнить» opens the rows */
+.mp-about { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); }
+.mp-about > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.mp-about .mp-cmp { flex: none; font-size: 12.5px; }
+.mp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 6px; }
+.mp-tile { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--rule);
+  background: transparent; color: var(--soft); text-align: left; font: inherit; cursor: pointer; }
+.mp-tile:hover { border-color: var(--rule-3); }
+.mp-tile.on { border-color: var(--accent); background: var(--accent-bg); color: var(--text); }
+.mp-tile:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+div.mp-tile.miss { opacity: .75; cursor: default; }
+.mp-th { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
+.mp-th b { font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-time { flex: none; font-size: 12.5px; font-weight: 600; color: var(--accent-hi); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mp-head .mp-time { margin-left: auto; }
+.mp-strong { font-size: 12px; line-height: 1.35; color: var(--muted); }
+.mp-tile.on .mp-strong { color: var(--soft); }
+.mp-fast { display: inline-block; margin-right: 5px; padding: 0 6px; border-radius: 99px; font-style: normal; font-size: 11px; font-weight: 600;
+  background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.mp-tile .mp-miss { margin: 0; flex-wrap: wrap; }
+.mp-cur { margin: 0; font-size: 12px; }
 /* the head's figures: the number large, what it means under it; one row split by rules */
 /* the model's plate: its numbers side by side, under them what it can do and its license - one framed block, the card's
    one strong element */
@@ -1664,40 +1606,6 @@ textarea.si-what:focus { height: calc(9.3em + 22px); }
 .si-calm { color: var(--muted); font-size: 13px; line-height: 1.45; }
 /* no notes: the same height as one, so the panel under it stays where it was */
 .si-notes.none { display: block; background: none; box-shadow: inset 0 0 0 1px var(--rule-2); color: var(--muted); font-size: 13px; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* the song tab (components/board/BoardSong.vue): the player, the strip with its playhead, the cue sheet of scenes */
-.board-song { gap: 14px; }
-.bsg-player { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.bsg-play { flex: none; width: 52px; height: 52px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--grad); color: #fff; box-shadow: 0 6px 20px rgba(168, 85, 247, .3); }
-.bsg-play:hover { filter: brightness(1.1); }
-.bsg-what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.bsg-what > b { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46ch; }
-.bsg-time { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.bsg-time b { color: var(--text); font-weight: 600; }
-.bsg-range.seg { grid-template-columns: none; grid-auto-flow: column; padding: 3px; }
-.bsg-range.seg button { padding: 6px 12px; font-size: 13px; white-space: nowrap; }
-.bsg-strip { position: relative; }
-.bsg-head { position: absolute; top: 0; height: 64px; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 8px rgba(255, 255, 255, .6); pointer-events: none; }
-.bsg-sheet { display: flex; flex-direction: column; gap: 2px; }
-.bsg-row { display: grid; grid-template-columns: 112px 92px 96px 112px minmax(0, 1fr); align-items: center; gap: 14px; padding: 6px 12px 6px 6px; border: 0; border-radius: 12px; background: none; color: var(--soft); text-align: left; font-size: 13.5px; }
-.bsg-row:hover { background: color-mix(in srgb, var(--field) 60%, transparent); }
-.bsg-row.on { background: var(--field); box-shadow: inset 3px 0 0 var(--accent); }
-.bsg-row.now { background: color-mix(in srgb, var(--accent) 16%, var(--field)); }
-.bsg-pic { position: relative; display: block; height: 63px; width: auto; max-width: 112px; justify-self: start; aspect-ratio: var(--ar, 16 / 9); border-radius: 8px; overflow: hidden; background: var(--field); }
-.bsg-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.bsg-pic b { position: absolute; left: 5px; top: 5px; padding: 0 6px; border-radius: 5px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 11.5px; }
-.bsg-t { color: var(--muted); font-variant-numeric: tabular-nums; }
-.bsg-part { color: var(--muted); }
-.bsg-part.loud { color: var(--accent-hi); }
-.bsg-shot { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
-.bsg-shot.sing { color: #f0abfc; }
-.bsg-words { color: var(--text); line-height: 1.45; }
-.bsg-words em { font-style: normal; color: var(--faint); }
-.bsg-row.now .bsg-words span { color: var(--muted); }
-.bsg-row.now .bsg-words span.lit { color: var(--text); }
-.bsg-row.now .bsg-words span.live { color: #fff; text-shadow: 0 0 12px rgba(192, 132, 252, .8); }
-@media (max-width: 1100px) { .bsg-row { grid-template-columns: 88px 80px minmax(0, 1fr); } .bsg-part, .bsg-shot { display: none; } }
-.bsg-words span + span::before { content: " / "; color: var(--faint); }
-
 /* ---------- a clip's skeleton (ClipSkeleton): the scenes along the song, their own text, type and author ---------- */
 .cs { display: flex; flex-direction: column; gap: 4px; }
 .cs-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -1865,7 +1773,16 @@ img.zoomable { cursor: zoom-in; }
 
 /* ---------- «Настройки» → «Общие»: the app's general settings (components/SettingsGeneral.vue) ---------- */
 .settings-general { display: flex; flex-direction: column; gap: 18px; }
+.m-card:has(> .settings-general) { padding: 0; border: 0; background: none; }   /* its own cards are the sections: no card around cards */
+@media (max-width: 640px) {
+  .settings-general .m-card { padding: 16px 14px; }
+  .settings-general .path-row .w-main { flex: 1 1 100%; min-width: 0; }   /* the path gets the whole width, «Выбрать…» goes under it */
+  .settings-general .row2 { grid-template-columns: minmax(0, 1fr); }
+  .m-title h2 { font-size: 20px; }
+}
 .set-field { display: flex; flex-direction: column; gap: 6px; }
+.set-weights { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 14px; }
+.set-defs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px 14px; }   /* «По умолчанию»: five selects, as many in a row as fit */
 .set-h { margin: 6px 0 0; font-size: 15px; font-weight: 600; }
 .settings-general .m-fold { margin: 0; }
 .settings-general .m-fold > summary { cursor: pointer; }

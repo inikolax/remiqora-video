@@ -11,7 +11,7 @@ export default scenario('disk', 'Disk space',
       '<p>«Settings»: at the top, «Models on disk» — all weights in one bar with each model\'s color; on the left, next to each section, how much it takes.</p>'
       + go('/settings/models', 'Settings')),
     step('Open the video\'s folder',
-      `<p>The «Video» screen → «Open folder». Each video is a folder <code>projects\\&lt;date-time-code&gt;</code> in the program folder:</p>`
+      `<p>The video’s «Montage» step → «Open folder». Each video is a folder <code>projects\\&lt;date-time-code&gt;</code> in the program folder:</p>`
       + '<ul><li><code>project.json</code> — the video itself: storyboard, montage, settings;</li>'
       + '<li><code>scenes</code> — the cache of shot scenes: every scene, every take and every quality has its own <code>.mp4</code> and last frame <code>.png</code>;</li>'
       + '<li><code>video_draft.mp4</code>, <code>video_final.mp4</code> and the same with an output suffix (<code>_1080p</code>, <code>_music</code>…) — the joined videos;</li>'
@@ -26,7 +26,7 @@ export default scenario('disk', 'Disk space',
       + '<p>In a graph project, with nothing selected, the panel on the right has «Clean up takes». It first says how many files and megabytes: unselected takes and files no node refers to. Everything goes to the Windows Recycle Bin; service files starting with «_» (montage) are left alone.</p>',
       'Until all of the graph\'s scenes are shot, only unselected takes are removed — extra files are checked later.'),
     step('Delete a whole video',
-      'On the home screen, the trash can in the card\'s corner. A dialog asks: «Delete the video «…» with its whole storyboard, shot scenes and finished video?» The folder is deleted for good, not to the Windows Recycle Bin. A video in progress can\'t be deleted — wait for shooting to finish first.',
+      'In the Library, «Videos», the trash can in the card\'s corner. A dialog asks: «Delete the video «…» with its whole storyboard, shot scenes and finished video?» The folder is deleted for good, not to the Windows Recycle Bin. A video in progress can\'t be deleted — wait for shooting to finish first.',
       'A graph made with «Copy as a graph project» takes shot scenes from the storyboard\'s cache: delete the storyboard and its scenes will have to be shot again.'),
     step('Clean up the Lab',
       '<p>Lab takes live in the program\'s <code>outputs</code> folder, separate from videos. Under a take, «Delete»: the video, the frame and the settings go to the Windows Recycle Bin.</p>'

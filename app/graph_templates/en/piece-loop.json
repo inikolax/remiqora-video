@@ -1,0 +1,71 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 290,
+ "name": "Loop",
+ "about": "One picture as both start and end — a seamless loop (LTX only).",
+ "nodes": [
+  {
+   "id": "ph",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Loop frame"
+   }
+  },
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 0,
+    "y": 320
+   },
+   "data": {
+    "title": "Your scene",
+    "text": "Continue seamlessly from <Picture 1>. Everything stays as in the picture: the same people, objects, place, light, colours and framing.\n\nCamera: static camera.\n\nTimeline:\n[0s-3s] Small natural movements begin: breathing, fabric, light.\n[3s-5s] They return smoothly to the first pose.\n\nAudio: an even quiet ambience, no music.\n\nNo new people."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Your scene",
+    "takes": [
+     8091
+    ],
+    "take": 0,
+    "model": "ltx25"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "ph-image-s1-start",
+   "source": "ph",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "start"
+  },
+  {
+   "id": "ph-image-s1-end",
+   "source": "ph",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "end"
+  },
+  {
+   "id": "p1-text-s1-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  }
+ ]
+}

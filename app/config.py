@@ -1,8 +1,12 @@
 """Paths and settings. Machine-specific paths (ComfyUI, its model config, LoRA, llama-server, rtx_vsr) come from .env; see .env.example."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
+import sys
+import types
+from contextvars import ContextVar
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -120,15 +124,35 @@ KREA_UNET = os.environ.get("KREA_UNET", "krea2_turbo_int8_convrot.safetensors")
 KREA_CLIP = os.environ.get("KREA_CLIP", "qwen3vl_4b_fp8_scaled.safetensors")
 KREA_VAE = os.environ.get("KREA_VAE", "qwen_image_vae.safetensors")
 KREA_LORA_DIRS = _paths("KREA_LORA_DIRS", str(MODELS / "loras" / "krea2"))
+# Who draws the pictures from words: "krea2" | "moss" | "flux2" | "flux3" («Настройки» → «Общие» or a picture model's «Параметры»)
+PIC_TEXT_MODEL = next((m for m in ("moss", "flux2", "flux3") if os.environ.get("PIC_TEXT_MODEL", "").strip().lower() == m), "krea2")
+# MOSS Image (Apache-2.0), another picture-from-words model. Needs a ComfyUI core that knows it (0.47+); its VAE is FLUX.2's file.
+MOSS_UNET = os.environ.get("MOSS_UNET", "moss_image_sft_int8_convrot.safetensors")
+MOSS_CLIP = os.environ.get("MOSS_CLIP", "qwen3.5_9b_int8_convrot.safetensors")
+MOSS_VAE = os.environ.get("MOSS_VAE", "flux2-vae.safetensors")
+MOSS_LORA_DIRS = _paths("MOSS_LORA_DIRS", str(MODELS / "loras" / "moss"))   # its own LoRA (loras.py): Krea's do not fit it
 # FLUX.2 Klein 4B (Apache-2.0; the 9B is non-commercial), the picture-by-reference model: a scene's start frame from the
 # hero's photo in the scene's place (frames.py). Its text encoder is Z-Image's Qwen3 4B (the same file, CLIPLoader "flux2").
 FLUX2_UNET = os.environ.get("FLUX2_UNET", "flux-2-klein-4b.safetensors")
 FLUX2_CLIP = os.environ.get("FLUX2_CLIP", "qwen_3_4b_fp8_mixed.safetensors")
 FLUX2_VAE = os.environ.get("FLUX2_VAE", "flux2-vae.safetensors")
 FLUX2_LORA_DIRS = _paths("FLUX2_LORA_DIRS", str(MODELS / "loras" / "flux2"))   # its LoRA (loras.py, the «Картинка» node)
-# the picture models' parameters («Модели и настройки» → Параметры; settings.py keeps them like the weights)
+# FLUX.3 Image Klein (FLUX Kommunity License, gated: the user accepts it on Hugging Face), the other picture-by-reference
+# model: keeps a face closer to the photo than FLUX.2 Klein, ~1.7x slower (bench 2026-12-29). PIC_REF_MODEL says which of the two
+# draws ("flux2" | "flux3", «Настройки» → FLUX.3 Klein → Параметры). Its text encoder is Krea 2's file, its VAE FLUX.2's.
+PIC_REF_MODEL = "flux3" if os.environ.get("PIC_REF_MODEL", "").strip().lower() == "flux3" else "flux2"
+FLUX3_UNET = os.environ.get("FLUX3_UNET", "flux3-image-klein-int8-convrot.safetensors")
+FLUX3_CLIP = os.environ.get("FLUX3_CLIP", "qwen3vl_4b_fp8_scaled.safetensors")
+FLUX3_VAE = os.environ.get("FLUX3_VAE", "flux2-vae.safetensors")
+# the picture models' parameters («Настройки» → Параметры; settings.py keeps them like the weights)
 KREA_STEPS = int(os.environ.get("KREA_STEPS", "8"))          # Krea 2 Turbo: 8 without CFG
+MOSS_STEPS = int(os.environ.get("MOSS_STEPS", "50"))         # MOSS Image SFT: 50 with CFG 3 (its card); a DMD fine-tune 10-20 with CFG 1
+MOSS_CFG = float(os.environ.get("MOSS_CFG", "3.0"))
 FLUX2_STEPS = int(os.environ.get("FLUX2_STEPS", "4"))        # FLUX.2 Klein distilled: 4
+FLUX3_STEPS = int(os.environ.get("FLUX3_STEPS", "16"))       # FLUX.3 Klein distilled: 16 (the official template)
+# FLUX.2 Klein's reference pictures per picture (the «образцы» input): two people, their two outfits and the place.
+# ReferenceLatent takes any number; each one is ~1 MP of tokens more (slower, more VRAM).
+FLUX2_MAX_REFS = 5
 FRAME_FACE_MIN = float(os.environ.get("FRAME_FACE_MIN", "0.3"))   # frames.py: SFace cosine frame ↔ photo below this - not the hero
 FRAME_TRIES = int(os.environ.get("FRAME_TRIES", "3"))        # frames.py: seeds tried for a face that doesn't pass
 
@@ -144,7 +168,7 @@ def _lmstudio_models() -> str:
 
 # The writer: our own llama-server (llama.cpp) per LLM job, as in Remiqora; LM Studio itself is not needed.
 # Windows' Smart App Control may block an unsigned llama.cpp build at any time («Bad Image», 0xc0e90002), even an
-# official release, so it is looked for in this order: LLAMA_SERVER_BIN (.env, «Модели и настройки»), tools/llama
+# official release, so it is looked for in this order: LLAMA_SERVER_BIN (.env, «Настройки»), tools/llama
 # (with its DLLs beside it), the CUDA engine of an installed LM Studio (signed; LM Studio itself need not run).
 # Nothing found: tools/llama, for the message.
 # GGUF files are looked for in every LLM_DIRS folder, sub-folders included; an mmproj (the part that sees pictures) is
@@ -171,3 +195,34 @@ PORT = int(os.environ.get("PORT", "8810"))
 
 for d in (OUTPUT_DIR, DATA_DIR, COMFY_INPUT, COMFY_OUTPUT, LLM_CACHE):
     d.mkdir(parents=True, exist_ok=True)
+
+
+# ---------- a run's own settings ----------
+_FROZEN: ContextVar[dict | None] = ContextVar("config_frozen", default=None)
+
+
+class _Config(types.ModuleType):
+    """The module itself: inside frozen() the names given there read as they were when the run began."""
+
+    def __getattribute__(self, name: str):
+        held = _FROZEN.get()
+        return held[name] if held and name in held else super().__getattribute__(name)
+
+
+@contextlib.contextmanager
+def frozen(names):
+    """A run (jobs._run) keeps the values of `names` to its end: a cache key and the graph shot under it are read
+    minutes apart, and «Настройки» may change between them. Only this run's task and what it starts (its tasks,
+    asyncio.to_thread) see them; the pages read the new values at once. Inside another frozen() the outer one stays."""
+    if _FROZEN.get() is not None:
+        yield
+        return
+    here = sys.modules[__name__]
+    token = _FROZEN.set({k: getattr(here, k) for k in names})
+    try:
+        yield
+    finally:
+        _FROZEN.reset(token)
+
+
+sys.modules[__name__].__class__ = _Config

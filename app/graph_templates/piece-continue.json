@@ -1,0 +1,86 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 200,
+ "name": "Продолжить сцену",
+ "about": "Следующая сцена стартует с последнего кадра выбранной.",
+ "nodes": [
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Ваша сцена",
+    "text": "Realistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene: a riverside path in the morning; an adult man, about 40, in a green sweater.\n\nCamera: medium shot, slow push-in.\n\nTimeline:\n[0s-3s] He walks along the path toward the camera.\n[3s-5s] He stops and looks at the water.\n\nAudio: water, birds, soft wind."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Ваша сцена",
+    "takes": [
+     8001
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "p2",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 320
+   },
+   "data": {
+    "title": "Дальше",
+    "text": "Continue seamlessly from <Picture 1>.\n\nRealistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene continues in the same place.\n\nCamera: medium close-up, static camera.\n\nTimeline:\n[0s-3s] They look around.\n[3s-5s] They turn back to the camera and smile.\n\nAudio: the quiet sound of the place."
+   }
+  },
+  {
+   "id": "s2",
+   "type": "scene",
+   "position": {
+    "x": 720,
+    "y": 0
+   },
+   "data": {
+    "title": "Дальше",
+    "takes": [
+     8002
+    ],
+    "take": 0
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "p1-text-s1-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s1-frame-s2-start",
+   "source": "s1",
+   "sourceHandle": "frame",
+   "target": "s2",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p2-text-s2-prompt",
+   "source": "p2",
+   "sourceHandle": "text",
+   "target": "s2",
+   "targetHandle": "prompt"
+  }
+ ]
+}

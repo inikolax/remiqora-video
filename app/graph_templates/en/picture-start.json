@@ -1,6 +1,6 @@
 {
  "name": "Picture → scene",
- "about": "Krea 2 (the krea2-ui engine) draws the first frame from a prompt, H3 brings it to life.",
+ "about": "Krea 2 draws the first frame from a prompt, H3 brings it to life.",
  "nodes": [
   {
    "id": "p0",
@@ -11,7 +11,7 @@
    },
    "data": {
     "title": "Picture",
-    "text": "Realistic live-action cinematic look, soft natural light, shallow depth of field, film grain.\n\nA cozy café at night, warm pendant lights, rain on the large front window, an adult woman about 30 with a dark bob sits at the window with a cup of coffee, photorealistic, cinematic.\n\nNo text, subtitles, logos or watermarks."
+    "text": "Realistic live-action cinematic look, soft natural light, shallow depth of field.\n\nA cozy café at night, warm pendant lights, rain on the large front window, an adult woman about 30 with a dark bob sits at the window with a cup of coffee, photorealistic, cinematic.\n\nNo text, subtitles, logos or watermarks."
    }
   },
   {
@@ -88,7 +88,7 @@
     "y": -260
    },
    "data": {
-    "text": "Picture → scene.\n\nKrea 2 (the krea2-ui engine) draws the first frame from the «Picture» prompt in ~20 s, H3 brings it to life. Describe the place, the people and the light in the picture's prompt. The «Scene» prompt says only what happens next: a different place there makes a different scene. Don't like the picture — «Another» seed in the «Picture» panel."
+    "text": "Picture → scene.\n\nKrea 2 draws the first frame from the «Picture» prompt in ~20 s, H3 brings it to life. Describe the place, the people and the light in the picture's prompt. The «Scene» prompt says only what happens next: a different place there makes a different scene. Don't like the picture — «Another» seed in the «Picture» panel."
    }
   }
  ],

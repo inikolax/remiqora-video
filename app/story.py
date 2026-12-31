@@ -11,7 +11,7 @@ from typing import Optional
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
-from . import config, i18n, jobs, looks, picture, projects, timings, videomodels
+from . import actors, config, i18n, jobs, looks, picture, projects, timings, videomodels
 from .engine import graphs
 from .llm import client as llm, writer
 from .planner import check, grid
@@ -38,6 +38,8 @@ class NewProject(BaseModel):
     video_model: str = ""            # phase 10 ("": the default one, videomodels.default()): which model shoots it (videomodels.CARDS)
     loras: list[dict] = []           # the video's LoRA [{id, name, strength}], as «Съёмка» → LoRA keeps them
     pic_loras: dict = {}             # «LoRA картинок»: {"krea": [...], "flux2": [...]} (picture.project_loras)
+    actors: list[str] = []           # the heroes from the actor library (ids, cast order, at most actors.MAX_CAST): their looks and pictures
+    items: list[str] = []            # the Library items (clothes on the first hero, props in the shots; ids, at most items.MAX_ITEMS)
 
 
 # «Кто в кадре: по идее» (the home sends mode "auto" unless the user picked one): the idea's own words, no LLM call.
@@ -82,9 +84,43 @@ def people_of(idea: str, photo: bool = False) -> str:
     return "one"
 
 
+def mode_of_actors(n: int) -> str:
+    """Who is in the frame with n library actors: one hero, or several."""
+    return "one" if n == 1 else "several"
+
+
+def check_actors(req, clip: bool = False) -> list[dict]:
+    """The library actors of a new video (`req.actors`; a story's NewProject, a clip's NewClip, the autopilot's request):
+    checked (400 with the reason) and their «@Имя» in the idea made plain names. -> the actors."""
+    try:
+        got = actors.checked(req.actors, clip=clip)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    if got:
+        req.idea = actors.unmention(req.idea, [a.get("name") or "" for a in got])
+    return got
+
+
+def check_items(req) -> list[dict]:
+    """The Library items of a new video (`req.items`; a story's NewProject, a clip's NewClip, the autopilot's request):
+    checked (400 with the reason) and their «@Имя» in the idea made plain names. -> the items."""
+    from . import items
+    try:
+        got = items.checked(getattr(req, "items", None) or [])
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    if got:
+        req.idea = actors.unmention(req.idea, [a.get("name") or "" for a in got])
+    return got
+
+
 def check_form(req: NewProject) -> None:
-    """The mode, the frame and the video model (a project without the writer too). No model asked: the default one."""
+    """The mode, the frame and the video model (a project without the writer too). No model asked: the default one.
+    Library actors: checked, and they decide who is in the frame (one or several). Library items: checked."""
     req.video_model = videomodels.pick(req.video_model)
+    check_items(req)
+    if check_actors(req):
+        req.mode = mode_of_actors(len(req.actors))
     if req.mode == "auto":
         req.mode = people_of(req.idea, bool(req.photo))
     if req.mode not in grid.MODES:
@@ -109,7 +145,17 @@ def check_new(req: NewProject):
             raise HTTPException(400, i18n.L("Фото не найдено, загрузите его снова", "Photo not found, upload it again"))
         if (req.mode != "none" or req.photo_start) and not model.mmproj:
             raise HTTPException(400, i18n.L(f"Модель {model.name} не видит картинок: выберите другую или уберите фото", f"Model {model.name} can't see pictures: choose another one or remove the photo"))
+    eyes_for_actors(req.actors, model)
     return model
+
+
+def eyes_for_actors(ids: list, model) -> None:
+    """An actor with no look text at all is described from their picture: that needs a writer that sees pictures."""
+    blind = [a for a in (actors.get(x) for x in ids or [] if actors.exists(x)) if actors.needs_eyes(a)]
+    if blind and not model.mmproj:
+        nm = blind[0].get("name") or blind[0]["id"]
+        raise HTTPException(400, i18n.L(f"У актёра «{nm}» нет описания внешности, а модель {model.name} не видит картинок: опишите актёра в библиотеке или выберите другую модель",
+                                        f"Actor «{nm}» has no look description and model {model.name} can't see pictures: describe the actor in the library or choose another model"))
 
 
 def create(req: NewProject, model) -> dict:
@@ -123,8 +169,9 @@ def create(req: NewProject, model) -> dict:
     return proj
 
 
-def plan_for(req: NewProject, model, photo: Optional[str]) -> dict:
-    """The storyboard's grid the writer fills: the scenes by the model's length, «Подача» and «Вид», the first frame."""
+def plan_for(req: NewProject, model, photo: Optional[str], folder: Optional[Path] = None) -> dict:
+    """The storyboard's grid the writer fills: the scenes by the model's length, «Подача» and «Вид», the first frame.
+    Library actors (`req.actors`, the project's `folder` given): the cast is them, their pictures copied in."""
     mood = req.mood.strip() if req.mood.strip() not in looks.MOOD_MAP else ""   # a known mood is a delivery; a free one goes as it is
     plan = writer.new_plan(req.idea, req.seconds, req.mode, mood, req.music, None,
                            seed=req.seed if req.seed >= 0 else random.randrange(100000), model=model.id,
@@ -134,6 +181,15 @@ def plan_for(req: NewProject, model, photo: Optional[str]) -> dict:
         kind = req.hero_kind if req.hero_kind in writer.KINDS else "person"
         plan["cast"] = [{"kind": kind, "gender": req.hero_gender if kind == "person" and req.hero_gender in writer.GENDERS else "other",
                          "age": 0, "ru": req.hero_text.strip(), "outfit_ru": "", "en": "", "outfit_en": "", "ru_dirty": True, "from_user": True}]
+    if req.actors and folder is not None and req.mode != "none":   # the cast is given: the writer keeps it (writer.fixed_cast)
+        plan["cast"] = actors.cast_for(req.actors, folder)
+        # the actors' faces hold on H3 (Ref2VA) in every scene, a continuation and a scene from a frame too (`ref_all`):
+        # a story is mostly one chain from a full-length start frame, and its close-ups drew a face from the words
+        plan["ref_photo"] = plan["ref_all"] = True
+    if req.items and folder is not None:   # the Library items: their photos copied in, the writer and the frames read them
+        from . import items
+        plan["items"] = items.items_for(req.items, folder)
+        items.dress(plan)
     if photo and req.photo_start:
         plan["scenes"][0]["start_photo"] = photo
     plan["video"] = req.video_model   # the writer knows what shoots (writer.MODEL_NOTES)
@@ -146,7 +202,8 @@ async def write(pid: str, plan: dict, mode: str) -> dict:
     timings.record_writer(p.get("writer") or {}, len(p["scenes"]))
     cur = projects.load(pid)
     cur["plan"] = check.plan(p)
-    cur["name"] = p.get("title_ru") or cur.get("name")
+    idea = (cur["plan"].get("idea") or "").strip()
+    projects.fill_title(cur, p.get("title_ru"), idea[:60], idea[:40], i18n.L("Свои промты", "Own prompts"))
     return projects.save(cur)
 
 
@@ -156,7 +213,7 @@ def writer_seconds(model, n: int, photo: bool) -> float:
 
 def writer_job(pid: str, req: NewProject, model, photo: Optional[str]) -> dict:
     """The writer's job of a new project: the storyboard written from the idea and saved into the project."""
-    plan = plan_for(req, model, photo)
+    plan = plan_for(req, model, photo, projects.folder(pid))
 
     async def run(job):
         await write(pid, plan, req.mode)

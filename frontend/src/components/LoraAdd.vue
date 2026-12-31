@@ -7,7 +7,8 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from './Icon.vue'
 
-export type Lib = { id: string; name: string; strength?: number }
+// badge / hint (the catalogue, lib/loraCatalog.catalogLib): the LoRA's type and its trigger under the name; warn - «не разобрана»
+export type Lib = { id: string; name: string; strength?: number; badge?: string; hint?: string; warn?: boolean }
 export type Group = { key: string; label?: string; items: Lib[]; total: number }
 const { t } = useI18n()
 const props = defineProps<{ groups: Group[]; more?: boolean; disabled?: boolean; label?: string }>()
@@ -85,7 +86,9 @@ onUnmounted(() => {
         <input v-if="many" ref="search" v-model="q" class="field-in" :placeholder="t('loraset.search')" :aria-label="t('loraset.search')" @input="cur = -1" @keydown="searchKey">
         <div v-for="g in shown" :key="g.key" class="la-g" role="listbox" :aria-label="g.label || label">
           <span v-if="g.label" class="la-gh">{{ g.label }}</span>
-          <button v-for="l in g.items" :key="l.id" type="button" role="option" class="la-item" :title="l.name" @click="pick(g.key, l)">{{ l.name }}</button>
+          <button v-for="l in g.items" :key="l.id" type="button" role="option" class="la-item" :class="{ 'la-rich': l.badge || l.hint }" :title="l.name" @click="pick(g.key, l)">
+            <span class="la-nm">{{ l.name }}<small v-if="l.badge" class="la-badge" :class="{ warn: l.warn }">{{ l.badge }}</small></span>
+            <small v-if="l.hint" class="la-hint">{{ l.hint }}</small></button>
           <span v-if="!g.items.length" class="la-none">{{ g.total ? t('loraset.nothing') : t('loraset.empty') }}</span>
         </div>
       </div>

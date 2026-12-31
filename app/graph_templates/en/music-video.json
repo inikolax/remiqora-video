@@ -11,7 +11,7 @@
    },
    "data": {
     "title": "Scene 1",
-    "text": "Stylish music video look, saturated colour, high contrast, light haze, dynamic lighting.\n\nScene: an empty warehouse with coloured spotlights; an adult woman, about 25, in a silver jacket, dances alone.\n\nCamera: full-body shot, the camera slowly orbits her.\n\nTimeline:\n[0s-3s] She spins with her arms open.\n[3s-5s] She stops and looks into the camera.\n\nAudio: footsteps on concrete, no music.\n\nNo text, subtitles, logos or watermarks."
+    "text": "Stylish music video look, saturated colour, high contrast, light haze, dynamic lighting.\n\nScene: an empty warehouse with coloured spotlights; the woman from <Picture 1> dances alone.\n\nCamera: full-body shot, the camera slowly orbits her, her face clearly visible.\n\nTimeline:\n[0s-3s] She spins with her arms open.\n[3s-5s] She stops and looks into the camera.\n\nAudio: footsteps on concrete, no music.\n\nNo text, subtitles, logos or watermarks."
    }
   },
   {
@@ -38,7 +38,7 @@
    },
    "data": {
     "title": "Scene 2",
-    "text": "Stylish music video look, saturated colour, high contrast, light haze, dynamic lighting.\n\nScene: a rooftop at night with city lights; the same woman in the silver jacket dances in the wind.\n\nCamera: medium shot, handheld, slightly shaky.\n\nTimeline:\n[0s-3s] She throws her head back and laughs.\n[3s-5s] She jumps and lands with a spin.\n\nAudio: wind, no music.\n\nNo text, subtitles, logos or watermarks."
+    "text": "Stylish music video look, saturated colour, high contrast, light haze, dynamic lighting.\n\nScene: a rooftop at night with city lights; the woman from <Picture 1> dances in the wind.\n\nCamera: medium shot, handheld, slightly shaky, her face clearly visible.\n\nTimeline:\n[0s-3s] She throws her head back and laughs.\n[3s-5s] She jumps and lands with a spin.\n\nAudio: wind, no music.\n\nNo text, subtitles, logos or watermarks."
    }
   },
   {
@@ -65,7 +65,7 @@
    },
    "data": {
     "title": "Scene 3",
-    "text": "Stylish music video look, saturated colour, high contrast, light haze, dynamic lighting.\n\nScene: a neon-lit tunnel; the same woman in the silver jacket walks toward the camera.\n\nCamera: medium shot, the camera tracks backward in front of her.\n\nTimeline:\n[0s-3s] She walks toward the camera with confidence.\n[3s-5s] She raises one hand to the lens.\n\nAudio: echoing footsteps, no music.\n\nNo text, subtitles, logos or watermarks."
+    "text": "Stylish music video look, saturated colour, high contrast, light haze, dynamic lighting.\n\nScene: a neon-lit tunnel; the woman from <Picture 1> walks toward the camera.\n\nCamera: medium shot, the camera tracks backward in front of her, her face clearly visible.\n\nTimeline:\n[0s-3s] She walks toward the camera with confidence.\n[3s-5s] She raises one hand to the lens.\n\nAudio: echoing footsteps, no music.\n\nNo text, subtitles, logos or watermarks."
    }
   },
   {
@@ -148,7 +148,37 @@
     "y": -260
    },
    "data": {
-    "text": "A clip to your own track.\n\nUpload the music into the «Track» node. The scenes are new, with changes of shot, no music inside («no music» in the sound); the scene sound is off in «Music» — only the track is heard. Output — 1080p and 48 frames per second."
+    "text": "A clip to your own track.\n\nUpload the music into the «Track» node. One heroine carries all the scenes: the portrait (Krea 2 draws it from its own prompt — change the look in the «Heroine portrait» node) goes into the «faces» input of every scene, so it is one face. Your own photo: upload it into the «Heroine» node and wire its «picture» output to the «faces» inputs instead of the portrait. The scenes have changes of shot and no music inside; the scene sound is off in «Music» — only the track is heard. Output — 1080p and 48 frames per second."
+   }
+  },
+  {
+   "id": "h",
+   "type": "hero",
+   "position": {
+    "x": -640,
+    "y": 300
+   },
+   "data": {
+    "title": "Heroine",
+    "gender": "female",
+    "age": 25,
+    "en": "a 25-year-old woman with a sleek black bob, brown eyes and an athletic build",
+    "outfit_en": "a silver bomber jacket, black trousers and white sneakers",
+    "ru": "25 лет, чёрное каре, карие глаза, спортивная фигура. Серебристый бомбер, чёрные брюки, белые кроссовки."
+   }
+  },
+  {
+   "id": "pt",
+   "type": "picture",
+   "position": {
+    "x": -320,
+    "y": 300
+   },
+   "data": {
+    "title": "Heroine portrait",
+    "model": "krea2",
+    "prompt": "Photo of one woman, about 25, with a sleek black bob, brown eyes and an athletic build, facing the camera, wearing a silver bomber jacket. Soft studio light on the face, sharp focus on the eyes, neutral expression. Only this one person in the picture. No text, no watermark.",
+    "seed": 11
    }
   }
  ],
@@ -215,6 +245,27 @@
    "sourceHandle": "video",
    "target": "o",
    "targetHandle": "video"
+  },
+  {
+   "id": "pt-image-s1-faces",
+   "source": "pt",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "pt-image-s2-faces",
+   "source": "pt",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "faces"
+  },
+  {
+   "id": "pt-image-s3-faces",
+   "source": "pt",
+   "sourceHandle": "image",
+   "target": "s3",
+   "targetHandle": "faces"
   }
  ],
  "order": 10

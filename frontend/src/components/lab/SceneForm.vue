@@ -16,7 +16,7 @@ const f = defineModel<Fields>({ required: true })
 const times = computed(() => cuts(f.value.beats, props.seconds))
 // the placeholders are examples in the prompt's own language (the tab's), not the interface's
 const PH: Record<string, Record<Lang, string>> = {
-  style: { ru: 'реалистичное кино, тёплый свет лампы, плёночное зерно', en: 'Realistic live-action cinematic look, warm lamp light, film grain' },
+  style: { ru: 'реалистичное кино, тёплый свет лампы', en: 'Realistic live-action cinematic look, warm lamp light' },
   place: { ru: 'кухня ночью; взрослый мужчина около 40 лет, седой, в тёмном свитере, сидит за столом', en: 'a small kitchen at night; an adult man, about 40, with short grey hair, in a dark sweater, sits at the table' },
   camera: { ru: 'уточнение: лицо хорошо видно', en: 'an addition: his face clearly visible' },
   beat: { ru: 'одно действие; реплика — в кавычках', en: 'one action; a spoken line in quotes' },

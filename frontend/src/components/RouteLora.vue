@@ -11,13 +11,13 @@ import Icon from './Icon.vue'
 import LoraChip from './LoraChip.vue'
 import type { Lib } from './LoraAdd.vue'
 import type { Pick } from './LoraSet.vue'
-import { S, lorasFor } from '../lib/store'
+import { catalogLib, loadCatalog } from '../lib/loraCatalog'
 
-const props = defineProps<{ kind: 'video' | 'krea' | 'flux2'; model?: string; list: Pick[]; label: string }>()
+const props = defineProps<{ kind: 'video' | 'krea' | 'moss' | 'flux2'; model?: string; list: Pick[]; label: string }>()
 const emit = defineEmits<{ 'update:list': [v: Pick[]] }>()
 const { t } = useI18n()
-const lib = computed<Lib[]>(() => (props.kind === 'video' ? lorasFor(props.model || 'h3') : props.kind === 'krea' ? S.kreaLoras : lorasFor('flux2'))
-  .filter((l) => l.verdict !== 'blocked'))
+// fed by the LoRA catalogue (lib/loraCatalog): the family that draws here, with each LoRA's type and trigger
+const lib = computed<Lib[]>(() => catalogLib(props.kind === 'video' ? props.model || 'h3' : props.kind, t))
 const q = ref('')
 const free = computed(() => lib.value.filter((l) => !props.list.some((u) => u.id === l.id) && l.name.toLowerCase().includes(q.value.trim().toLowerCase())))
 const add = (l: Lib) => emit('update:list', [...props.list, { id: l.id, name: l.name, strength: l.strength ?? 0.8 }])
@@ -60,7 +60,7 @@ const away = (e: MouseEvent) => {
   if (open.value && !btn.value?.contains(n) && !pop.value?.contains(n)) close()
 }
 const follow = () => { if (open.value) place() }
-onMounted(() => { document.addEventListener('mousedown', away); window.addEventListener('scroll', follow, true); window.addEventListener('resize', follow) })
+onMounted(() => { loadCatalog(); document.addEventListener('mousedown', away); window.addEventListener('scroll', follow, true); window.addEventListener('resize', follow) })
 onUnmounted(() => { document.removeEventListener('mousedown', away); window.removeEventListener('scroll', follow, true); window.removeEventListener('resize', follow) })
 </script>
 
@@ -78,7 +78,7 @@ onUnmounted(() => { document.removeEventListener('mousedown', away); window.remo
       <input v-if="lib.length > 8" ref="search" v-model="q" class="field-in" :placeholder="t('loraset.search')" :aria-label="t('loraset.search')"
         @keydown.enter.prevent="free.length && add(free[0])">
       <div class="rl-list" role="listbox" :aria-label="label">
-        <button v-for="l in free" :key="l.id" type="button" role="option" class="rl-item" :title="l.name" @click="add(l)"><Icon name="plus" :size="12" />{{ l.name }}</button>
+        <button v-for="l in free" :key="l.id" type="button" role="option" class="rl-item" :title="l.hint ? `${l.name} · ${l.hint}` : l.name" @click="add(l)"><Icon name="plus" :size="12" />{{ l.name }}<small v-if="l.badge" class="la-badge" :class="{ warn: l.warn }">{{ l.badge }}</small></button>
         <span v-if="!free.length" class="rl-none">{{ lib.length ? t('loraset.nothing') : t('loraset.empty') }}</span>
       </div>
     </div>

@@ -1,0 +1,210 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 124,
+ "name": "Обложка-петля под трек",
+ "about": "Картинка по тексту, сцена-петля из неё и ваш трек: обложка для Spotify Canvas или соцсетей.",
+ "nodes": [
+  {
+   "id": "note",
+   "type": "note",
+   "position": {
+    "x": 0,
+    "y": -440
+   },
+   "data": {
+    "text": "Сначала: загрузите трек в «Ваш трек», перепишите картинку и движение, потом «Сделать ролик».\n\n- сцена начинается и кончается одной картинкой — петля без шва; снимает LTX 2.5\n- для Spotify Canvas выберите 9:16; звук туда не нужен — берите видео из «Склейки»\n- с треком ролик идёт из «Выхода»: для соцсетей"
+   }
+  },
+  {
+   "id": "g1",
+   "type": "group",
+   "position": {
+    "x": -20,
+    "y": -60
+   },
+   "data": {
+    "title": "Что даю",
+    "w": 340,
+    "h": 900
+   }
+  },
+  {
+   "id": "g2",
+   "type": "group",
+   "position": {
+    "x": 340,
+    "y": -60
+   },
+   "data": {
+    "title": "Съёмка",
+    "w": 340,
+    "h": 900
+   }
+  },
+  {
+   "id": "g3",
+   "type": "group",
+   "position": {
+    "x": 700,
+    "y": -60
+   },
+   "data": {
+    "title": "Сборка",
+    "w": 1300,
+    "h": 900
+   }
+  },
+  {
+   "id": "k",
+   "type": "picture",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Обложка",
+    "seed": 6401,
+    "prompt": "A vertical album cover picture: a lone figure in a long coat on an empty night street under one warm street lamp, light rain, deep blue and amber colours, film look, no text."
+   }
+  },
+  {
+   "id": "p",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 520
+   },
+   "data": {
+    "title": "Движение в петле",
+    "text": "Continue seamlessly from the start frame and return exactly to it.\n\nCamera: static camera.\n\nTimeline:\n[0s-3s] Rain falls, the lamp light flickers softly, the coat moves in the wind.\n[3s-6s] Everything settles back to the first frame.\n\nAudio: soft rain."
+   }
+  },
+  {
+   "id": "s",
+   "type": "scene",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Петля",
+    "seconds": 6,
+    "takes": [
+     6402
+    ],
+    "take": 0,
+    "model": "ltx25"
+   }
+  },
+  {
+   "id": "j",
+   "type": "join",
+   "position": {
+    "x": 720,
+    "y": 0
+   },
+   "data": {
+    "title": "Склейка",
+    "order": [
+     "s"
+    ]
+   }
+  },
+  {
+   "id": "tr",
+   "type": "track",
+   "position": {
+    "x": 0,
+    "y": 520
+   },
+   "data": {
+    "title": "Ваш трек"
+   }
+  },
+  {
+   "id": "mu",
+   "type": "music",
+   "position": {
+    "x": 1040,
+    "y": 0
+   },
+   "data": {
+    "volume": 1.0,
+    "scene_volume": 0.0,
+    "offset": 0,
+    "fade_in": 0.3,
+    "fade_out": 1.5
+   }
+  },
+  {
+   "id": "o",
+   "type": "output",
+   "position": {
+    "x": 1420,
+    "y": 0
+   },
+   "data": {
+    "title": "Ролик",
+    "output": {
+     "size": "1080p",
+     "hdr": false,
+     "fps48": false
+    },
+    "phone": true,
+    "cover": true
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "k-image-s-start",
+   "source": "k",
+   "sourceHandle": "image",
+   "target": "s",
+   "targetHandle": "start"
+  },
+  {
+   "id": "k-image-s-end",
+   "source": "k",
+   "sourceHandle": "image",
+   "target": "s",
+   "targetHandle": "end"
+  },
+  {
+   "id": "p-text-s-prompt",
+   "source": "p",
+   "sourceHandle": "text",
+   "target": "s",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s-clip-j-clips",
+   "source": "s",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "j-video-mu-video",
+   "source": "j",
+   "sourceHandle": "video",
+   "target": "mu",
+   "targetHandle": "video"
+  },
+  {
+   "id": "tr-audio-mu-audio",
+   "source": "tr",
+   "sourceHandle": "audio",
+   "target": "mu",
+   "targetHandle": "audio"
+  },
+  {
+   "id": "mu-video-o-video",
+   "source": "mu",
+   "sourceHandle": "video",
+   "target": "o",
+   "targetHandle": "video"
+  }
+ ]
+}

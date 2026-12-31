@@ -94,20 +94,34 @@ class RunPod(Provider):
             on_step("volume")
             try:   # not every data center keeps network volumes (400): the next one
                 vol = self._req("POST", "/v2/network-volumes", {"name": name, "size": disk_gb, "dataCenter": dc["id"]})
+                vid = vol["id"]
             except ProviderError as e:
+                if e.code == "net":   # the answer was lost, the disk may be there: found by its name and removed
+                    self._cleanup_quietly(name)
                 if e.code != "capacity":
                     raise
                 last = e
                 continue
+            except (KeyError, TypeError) as e:   # an answer without an id
+                self._cleanup_quietly(name)
+                raise ProviderError("other", f"RunPod: {e}") from e
             on_step("pod")
             try:
-                pod = self._pod(name, gpu, dc["id"], vol["id"], image, env, disk_gb)
+                pod = self._pod(name, gpu, dc["id"], vid, image, env, disk_gb)
+                pid = pod["id"]
             except ProviderError as e:
-                self._delete_volume(vol["id"])
+                if e.code == "net":   # the pod may have been made all the same (a timeout): it and the disk go by name
+                    self._cleanup_quietly(name)
+                else:
+                    self._delete_volume(vid)
                 if e.code != "capacity":
                     raise
                 last = e
                 continue
+            except Exception as e:   # broken JSON, no id: nothing may be left without a record
+                self._cleanup_quietly(name)
+                raise ProviderError("other", f"RunPod: {type(e).__name__}: {e}") from e
+            pod["id"] = pid
             rec = {"id": pod["id"], "volume_id": vol["id"], "datacenter": dc["id"], "gpu_id": gpu.id, "gpu_name": gpu.name,
                    "price": gpu.price, "disk_gb": disk_gb, "vram": gpu.memory}
             rec["url"] = self.url(rec)
@@ -166,6 +180,37 @@ class RunPod(Provider):
 
     def stop(self, pod: dict) -> None:
         self._action(pod, "stop")
+
+    @staticmethod
+    def _items(d, key: str) -> list:
+        return d if isinstance(d, list) else (d or {}).get(key) or []
+
+    def cleanup(self, name: str) -> None:
+        for p in self._items(self._req("GET", "/v2/pods"), "pods"):
+            if isinstance(p, dict) and p.get("name") == name and p.get("id"):
+                try:
+                    self._action(p, "terminate")
+                except ProviderError as e:
+                    if e.code != "missing":
+                        raise
+        for v in self._items(self._req("GET", "/v2/network-volumes"), "networkVolumes"):
+            if isinstance(v, dict) and v.get("name") == name and v.get("id"):
+                for k in range(10):   # the volume can't go while the pod still holds it
+                    try:
+                        self._delete_volume(v["id"])
+                        break
+                    except ProviderError as e:
+                        if e.code not in ("state", "capacity") or k == 9:
+                            raise
+                        time.sleep(3)
+
+    def _cleanup_quietly(self, name: str) -> None:
+        """cleanup() inside create(): its own failure must not hide create()'s error (the manager tries again from the
+        «creating» mark in cloud.json)."""
+        try:
+            self.cleanup(name)
+        except ProviderError:
+            pass
 
     def _delete_volume(self, vid: str) -> None:
         try:

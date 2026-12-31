@@ -1,4 +1,13 @@
 <script setup lang="ts">
+// a LoRA profile's note (v2v.py BUILTIN): the first line is the intro, the others a list of «Name — what it does»
+function noteHead(note: string): string { return note.split('\n')[0] }
+function noteItems(note: string): { name: string; text: string }[] {
+  return note.split('\n').slice(1).filter(Boolean).map((l) => {
+    const k = l.indexOf(' — ')
+    return k > 0 && k < 40 ? { name: l.slice(0, k), text: l.slice(k + 3) } : { name: '', text: l }
+  })
+}
+
 // The selected node, editable: its own fields by type, and what can be done with it - «Снять до сюда», «Ещё дубль»,
 // «Описать по фото», «Написать», «Развернуть в сцены», «Дублировать ветку». The video card is busy only by a button.
 import { computed, ref, watch } from 'vue'
@@ -9,13 +18,13 @@ import SceneForm from '../lab/SceneForm.vue'
 import VoiceRecorder from '../VoiceRecorder.vue'
 import { ENGINE_NAME, GE, ICON, MAKES, SCENE_S, WHO_COLOR, addNode, duplicateBranch, expand, feedSeconds, fileUrl, flush, inputsOf, link, live, nodeOf, refLoraOf, removeNodes, rseed,
   drawFirstFrame, graphPics, ruTitle, runLlm, runTo, secondsOf, speakersIn, tOf, touch, typeTitle, upload } from '../../lib/graphDoc'
-import { S, banner, h3Ready, lorasFor, v2vLoras } from '../../lib/store'
+import { S, banner, h3Ready, hintedLora, lorasFor, modelReady, v2vLoras } from '../../lib/store'
 import { api, post } from '../../lib/api'
 import type { Job } from '../../lib/types'
 import { compose, empty, parse, type Fields } from '../../lib/sceneForm'
-import { checkPrompt } from '../../lib/promptChecks'
+import { checkPrompt, checkStill } from '../../lib/promptChecks'
 import { inLang } from '../../lib/textLang'
-import { GENDERS, HOW_RU, LENGTHS } from '../../lib/consts'
+import { APERTURES, EMOTIONS, FRAMINGS, GENDERS, HOW_RU, LENGTHS, LENSES } from '../../lib/consts'
 import HeroKind from '../board/HeroKind.vue'
 import PoolPanel from './PoolPanel.vue'
 import BeatPanel from './BeatPanel.vue'
@@ -24,7 +33,11 @@ import RoleSelect from './RoleSelect.vue'
 import BeatHelp from '../BeatHelp.vue'
 import { HERO_PRESETS, type Named, beatInfo, nameOf as beatName } from '../../lib/beat'
 import ActorPanel from './ActorPanel.vue'
+import ItemPanel from './ItemPanel.vue'
+import NodeAngles from './NodeAngles.vue'
 import { NODE_HELP, nextStep, nodeWhat, whoName } from '../../lib/nodeHelp'
+import { PIC_NAMES, refModel, textModel } from '../../lib/drawers'
+import { picKind as kindOf } from '../../lib/tplAttach'
 import { dec, mmss } from '../../lib/format'
 import { L, loadLooks, lookName, lookOf } from '../../lib/looks'
 import { screenplayStats } from '../../lib/screenplay'
@@ -47,12 +60,24 @@ async function downloadSrt() {
   document.body.appendChild(a); a.click(); a.remove()
 }
 const set = (k: string, v: unknown) => { d.value[k] = v; touch() }
+// a scene's «План», «Объектив», «Диафрагма», «Эмоция» (app/graph.camera_words): 'none' takes the field away
+const setPick = (k: string, v: string) => { if (v === 'none') delete d.value[k]; else d.value[k] = v; touch() }
 // «Стиль проекта» (the bar above the canvas): the writer reads the delivery and the look, not its mood; a scene may
 // have its own look (app/graph.look_text)
 const styled = computed(() => 'delivery' in (GE.proj?.settings || {}))
 loadLooks().catch(() => {})
 // Krea 2 reads its text alone: switching to it lets go of the pictures on «образцы»
-function setPictureModel(m: string) {
+// «Кто рисует»: `model` is the kind (krea2 - from the text, flux2 - by reference: its «образцы» input), `drawer` the model
+// itself when chosen here; without it the one of «Настройки» draws
+const PIC = PIC_NAMES as Record<string, string>
+const picKind = computed(() => kindOf(d.value))
+const picAuto = (kind: string) => (kind === 'flux2' ? refModel() : textModel())
+const picOwn = computed(() => ((picKind.value === 'flux2' ? ['flux2', 'flux3'] : ['krea2', 'moss']).includes(d.value.drawer) ? d.value.drawer as string : ''))
+const picWho = computed(() => picOwn.value || picAuto(picKind.value))
+function setPictureModel(v: string) {
+  const [m, who] = v.split(':')
+  if (who) d.value.drawer = who
+  else delete d.value.drawer
   if (m !== 'flux2') GE.edges = GE.edges.filter((e) => !(e.target === props.id && e.targetHandle === 'ref'))
   set('model', m)
 }
@@ -116,7 +141,7 @@ ${r.note.text}` : r.note.text
     }
     data[`note_${key}_text`] = body
     touch()
-    banner(tx(key === 'think' ? 'nodesPanel.thinkReady' : 'nodesPanel.scriptReady'))
+    banner(tx(key === 'think' ? 'nodesPanel.thinkReady' : 'nodesPanel.scriptReady'), 'info')
     return
   }
   let moved = 0
@@ -140,7 +165,7 @@ ${r.note.text}` : r.note.text
     }
   }
   touch()
-  banner(tx('nodesPanel.promptReady', { rest: moved ? tx('nodesPanel.linkedTo', { what: moved === 1 ? tx('nodesPanel.toScene') : tx('nodesPanel.toScenes') }) : tx('nodesPanel.linkIt') }))
+  banner(tx('nodesPanel.promptReady', { rest: moved ? tx('nodesPanel.linkedTo', { what: moved === 1 ? tx('nodesPanel.toScene') : tx('nodesPanel.toScenes') }) : tx('nodesPanel.linkIt') }), 'info')
 }
 // what a hero is: age and gender are a person's only; a look written for another kind is the user's to redo («В английский»)
 function setKind(k: string) {
@@ -205,8 +230,19 @@ function setMode(m: 'text' | 'fields') {
 const secs = computed(() => feedSeconds(props.id))
 watch(fields, (f) => { if (!d.value.fields || t.value !== 'prompt') return; d.value.fields = JSON.parse(JSON.stringify(f)); d.value.text = compose(f, 'en', secs.value, feedsStart.value); touch() }, { deep: true })
 watch(secs, (v) => { if (d.value.fields && t.value === 'prompt') { d.value.text = compose(fields.value, 'en', v, feedsStart.value); touch() } })
-// a still has no timeline, camera move or sound: the video checks (H3's parts) do not apply to a picture's prompt
-const issues = computed(() => (t.value === 'prompt' && d.value.text && !feedsPicture.value ?checkPrompt(d.value.text, 'en', secs.value, feedsStart.value) : []))
+// the model the prompt's scenes are shot by: a scene's own (a clip's singing scene), else the graph's
+const promptModel = computed(() => GE.edges.filter((e) => e.source === props.id && e.sourceHandle === 'text').map((e) => nodeOf(e.target))
+  .filter((x) => x && tOf(x) === 'scene').map((x) => (x!.data as any).model as string).find(Boolean) || graphModel.value)
+// a still has no timeline, camera move or sound: the video checks (H3's parts) do not apply to a picture's prompt - only
+// the words' (Russian outside quotes, "..."). LTX / WAN: not H3's parts either; H3's form itself is rewritten into a
+// paragraph when the scene is shot (videomodels.adapt), so it is not flagged here
+const issues = computed(() => {
+  if (t.value !== 'prompt') return []
+  const pic = feedsBoth.value ? checkStill(d.value.text_picture || '').map((x) => ({ ...x, id: 'pic-' + x.id, text: `${tx('nodesPanel.promptPicture')}: ${x.text}` })) : []
+  if (!d.value.text) return pic
+  if (feedsPicture.value) return checkStill(d.value.text)
+  return [...checkPrompt(d.value.text, 'en', secs.value, feedsStart.value, promptModel.value).filter((x) => x.id !== 'form'), ...pic]
+})
 
 // spoken lines (as on the storyboard): who - how the prompt names them; the server weaves them into the timeline and
 // the audio of every scene the prompt feeds (2 words a second fit)
@@ -232,11 +268,39 @@ function dropLine(i: number) { const ls = [...lineList.value]; ls.splice(i, 1); 
 const sceneSecs = computed(() => secondsOf(n.value))
 // phase 10: the project's model and the longest scene it makes (WAN 5 s, LTX 10 s, H3 15 s)
 const vm = computed(() => (S.cfg?.video_models || []).find((m) => m.id === (GE.proj?.settings.video_model || 'h3')) || null)
-const maxSecs = computed(() => Math.min(SCENE_S[1], vm.value?.max_seconds || SCENE_S[1]))
+// a scene's own model (a clip's singing scene on LTX 2.3 in an H3 graph) when it has one, else the project's: its length and faces
+const svm = computed(() => {
+  const own = t.value === 'scene' ? d.value.model : null
+  return (own && (S.cfg?.video_models || []).find((m) => m.id === own && !m.imported)) || vm.value
+})
+const maxSecs = computed(() => Math.min(SCENE_S[1], svm.value?.max_seconds || SCENE_S[1]))
 
 // a scene's takes: the chosen one goes on; «Ещё дубль» shoots one more with another seed
 const takes = computed(() => (st.value?.takes?.length ? st.value.takes : (d.value.takes || []).map((s: number) => ({ seed: s, key: '', cached: false, png: null }))) as any[])
 const takeImg = (x: any) => fileUrl(x.png)
+// what the scene's built-in checks did on its last run (app/shotcheck.record): each retake, why, and whether it was kept
+const checkedLines = computed(() => {
+  const c = st.value?.checked as any
+  if (!c || t.value !== 'scene' || !Array.isArray(c.log)) return []
+  if (!c.log.length) return [st.value?.checks?.length ? tx('nodesPanel.checkedNone') : tx('nodesPanel.checkedClean')]
+  const out = c.log.map((x: any) => tx('nodesPanel.checkedRetake', {
+    why: (x.names || x.why || []).join(', ') + (x.cam ? ' · ' + tx('nodesPanel.checkedHand') : ''),
+    n: takes.value.findIndex((y: any) => y.seed === x.seed) + 1 || '–',
+    verdict: x.kept ? tx('nodesPanel.checkedKept') : tx('nodesPanel.checkedWorse') }))
+  if (c.log.length >= (c.budget || 0) && st.value?.checks?.some((x: any) => x.severe)) out.push(tx('nodesPanel.checkedLeft'))
+  return out
+})
+// a picture drawn in variants (app/graph._draw_variants): how many, which one was kept and why
+const variantLine = computed(() => {
+  const c = st.value?.checked as any
+  if (!c || t.value !== 'picture' || !Array.isArray(c.tried)) return ''
+  const k = c.tried.findIndex((x: any) => x.seed === c.seed)
+  const head = tx('nodesPanel.variantsTried', { n: c.tried.length, m: c.variants || c.tried.length, k: k + 1 })
+  if (c.mode === 'portrait') return head + ' · ' + (c.ok ? tx('nodesPanel.variantsOne') : tx('nodesPanel.variantsNoOne'))
+  const v = c.tried[k]?.face
+  if (!c.ok) return head + ' · ' + tx('nodesPanel.variantsMiss', { v: v == null ? '–' : dec(v), min: dec(0.3) })
+  return head + (v == null ? '' : ' · ' + tx('nodesPanel.variantsFace', { v: dec(v) }))
+})
 // a look drawn by every frame (clay, oil, watercolour…) holds only from a first frame drawn in it (a test 2026-11-08: the words alone gave a
 // photo): choosing one on a scene without «старт» adds that «Картинка» at once
 function setSceneLook(v: string | undefined) {
@@ -277,10 +341,30 @@ async function promptToEnglish() {
   } else delete d.value.text_picture
   touch()
 }
+// A «Картинка» node's own prompt in the texts' language -> English, only by the button; the Russian stays in `ru` (ruDone: what the
+// English was made from), the English goes into `prompt` (enDone: was it edited since?). An outfit picture's text is a short «how to
+// wear it»: translated literally (target literal), no scene made up
+// «Собрать одежду» on: by the switch, or by itself (wired Library items, the server's outfit_auto)
+const outfitOn = computed(() => d.value.model === 'flux2' && !!(d.value.outfit ?? st.value?.outfit_auto))
+const picRu = computed(() => (d.value.ru || '').trim() || (inLang(d.value.prompt || '', 'en') ? '' : (d.value.prompt || '').trim()))
+const picStale = computed(() => !!d.value.ruDone && !!picRu.value && picRu.value !== d.value.ruDone)
+async function pictureToEnglish() {
+  const ru = picRu.value
+  if (!ru || trBusy.value) return
+  if ((d.value.prompt || '').trim() && d.value.prompt !== d.value.enDone && inLang(d.value.prompt || '', 'en') && !confirm(tx('nodesPanel.replacePrompt'))) return
+  const target = outfitOn.value ? 'literal' : d.value.model === 'flux2' && inputsOf(props.id, 'ref').length ? 'frame' : 'picture'
+  const r = await translateJob('/api/llm/translate', { text: ru, seconds: 5, video_model: graphModel.value, target })
+  if (!r?.en) return
+  d.value.ru = d.value.ruDone = ru
+  d.value.prompt = d.value.enDone = r.en
+  touch()
+}
 const loraRest = computed(() => lorasFor(graphModel.value).filter((l) => l.verdict !== 'blocked' && !(d.value.items || []).some((u: any) => u.id === l.id)))
 // LoRA by reference (they read a clip or a voice): of any model - the scene is shot by theirs
 const refRest = computed(() => v2vLoras().filter((l) => !(d.value.items || []).some((u: any) => u.id === l.id)))
 const isRef = (id: string) => !!S.loras.find((l) => l.id === id)?.v2v
+// LTX 2.5 Slow-Motion-Control: its item carries a speed (the graph sets the frame rate 24 / speed, app/loras.slow_speed)
+const isSlow = (id: string) => /^ltx25:/.test(id) && /slow[-_ ]?motion[-_ ]?control/i.test(id)
 const foreignLora = (id: string) => !isRef(id) && !lorasFor(graphModel.value).some((l) => l.id === id) && S.loras.some((l) => l.id === id)
 // a scene's LoRA by reference and its profile (app/v2v.py)
 const sref = computed(() => (t.value === 'scene' ? refLoraOf(props.id) : null))
@@ -291,7 +375,8 @@ function addLora(e: Event) {
 }
 
 // «Видео → видео»: its LoRA and that LoRA's profile (app/v2v.py)
-const vl = computed(() => (t.value === 'v2v' ? S.loras.find((l) => l.id === d.value.lora) || null : null))
+const hinted = computed(() => (t.value === 'v2v' && !d.value.lora ? hintedLora(d.value.lora_hint) : null))   // the template's lora_hint: the only LoRA that matches it
+const vl = computed(() => (t.value === 'v2v' ? S.loras.find((l) => l.id === (d.value.lora || hinted.value?.id)) || null : null))
 const V2V_GROUPS = [['ltx25', 'LTX 2.5 · IC-LoRA'], ['ltx23', 'LTX 2.3 · IC-LoRA'], ['h3', 'H3 · Ref2VA']]
 
 // a picture's Krea LoRA (app/krea_loras.py: KREA_LORA_DIRS), read each time a picture is opened (a LoRA put in the
@@ -303,9 +388,11 @@ watch(() => (props.id && nodeOf(props.id) && tOf(nodeOf(props.id)!) === 'picture
   try { krea.value = (await api('/api/krea/loras')).loras } catch (e) { banner((e as Error).message) }
 }, { immediate: true })
 const kreaRest = computed(() => krea.value.filter((l) => l.verdict !== 'blocked' && !(d.value.loras || []).some((u: any) => u.id === l.id)))
-// FLUX.2 Klein's LoRA (loras.py, ids flux2:…) share the node's `loras` list with Krea's: each model draws with its own
-const fluxUsed = computed(() => ((d.value.loras || []) as any[]).filter((u) => String(u.id).startsWith('flux2:')))
-const fluxRest = computed(() => lorasFor('flux2').filter((l) => l.verdict !== 'blocked' && !(d.value.loras || []).some((u: any) => u.id === l.id)))
+const kreaUsed = computed(() => ((d.value.loras || []) as any[]).filter((u) => !/^(flux2|moss):/.test(String(u.id))))
+// FLUX.2 Klein's and MOSS Image's LoRA (loras.py, ids flux2:… / moss:…) share the node's `loras` list with Krea's: each
+// model draws with its own
+const fluxUsed = computed(() => ((d.value.loras || []) as any[]).filter((u) => String(u.id).startsWith(`${picWho.value}:`)))
+const fluxRest = computed(() => lorasFor(picWho.value).filter((l) => l.verdict !== 'blocked' && !(d.value.loras || []).some((u: any) => u.id === l.id)))
 function addFlux(e: Event) {
   const l = S.loras.find((x) => x.id === (e.target as HTMLSelectElement).value)
   if (l) set('loras', [...(d.value.loras || []), { id: l.id, name: l.name, strength: l.strength ?? 0.8 }]);
@@ -340,18 +427,29 @@ function toMontage() { if (!n.value) return; (n.value.data as any).t = 'montage'
 const nameOf = (id: string) => { const x = nodeOf(id); return x ? ((x.data as any).title || typeTitle(tOf(x)) || id) : id }
 
 // files
-async function pick(kind: 'image' | 'audio', key: string, ev: Event) {
+async function pick(kind: 'image' | 'audio' | 'video', key: string, ev: Event) {
   const f = (ev.target as HTMLInputElement).files?.[0]
   if (f) await put(kind, key, f)
   ;(ev.target as HTMLInputElement).value = ''
 }
-async function put(kind: 'image' | 'audio', key: string, f: File) {
-  try { const r = await upload(f, kind); d.value[key] = r.file; if (kind === 'audio' || !d.value.title) d.value[kind === 'audio' ? 'name' : 'title'] = r.name; touch(50) }
+async function put(kind: 'image' | 'audio' | 'video', key: string, f: File) {
+  try { const r = await upload(f, kind); d.value[key] = r.file; if (kind === 'audio' || !d.value.title) d.value[kind === 'audio' ? 'name' : 'title'] = r.name; if (kind === 'video') { d.value.name = r.name; d.value.poster = r.poster || null } touch(50) }
   catch (e) { banner((e as Error).message) }
 }
+function setNum(k: string, ev: Event) {   // a number field: empty -> the default (start 0, the whole length)
+  const v = (ev.target as HTMLInputElement).value
+  set(k, v === '' ? (k === 'start' ? 0 : null) : Math.max(0, +v))
+}
+async function onDropVideo(ev: DragEvent) {
+  const f = ev.dataTransfer?.files?.[0]
+  if (f) await put('video', 'file', f)
+}
 const out = computed(() => ({ size: '1080p', hdr: false, fps48: false, ...(d.value.output || {}) }))
-const setOut = (k: string, v: unknown) => { const o = { ...out.value, [k]: v }; if (o.size === 'off') o.hdr = false; set('output', o) }
-const clipSecs = computed(() => secondsOf(srcNode('clip')))
+const setOut = (k: string, v: unknown) => { const o = { ...out.value, [k]: v }; if (o.size === 'off') o.hdr = false; if (k === 'size' && d.value.final_4k) set('final_4k', false); set('output', o) }
+const clipSecs = computed(() => {   // the user's own video has its length in its state, not in `seconds`
+  const x = srcNode('clip')
+  return x && tOf(x) === 'footage' ? GE.state?.nodes[x.id]?.seconds || 5 : secondsOf(x)
+})
 const frameAt = computed(() => (d.value.at === 'last' || d.value.at == null || d.value.at === '' ? null : Number(d.value.at)))
 const writerStale = computed(() => st.value?.state === 'stale' || st.value?.state === 'empty')
 const ready = computed(() => st.value?.state === 'ready')
@@ -460,15 +558,35 @@ const shotName = (s: any) => (s.shot === 'sing' ? tx('nodesPanel.clipw.sing') : 
 
     <!-- photo / hero / track -->
     <template v-else-if="t === 'photo'">
-      <img v-if="d.file" class="ni-img zoomable" :src="fileUrl(d.file)!" alt="" :title="tx('zoom.open')" @click="openZoom(fileUrl(d.file)!, d.title || typeTitle(t), graphPics())">
+      <img v-if="d.file" class="ni-img zoomable" :src="fileUrl(d.file)!" alt="" :title="tx('zoom.open')" tabindex="0" role="button" @keydown.enter.space.prevent="($event.currentTarget as HTMLElement).click()" @click="openZoom(fileUrl(d.file)!, d.title || typeTitle(t), graphPics())">
       <label class="btn"><Icon name="image" />{{ d.file ? tx('nodesPanel.otherPhoto') : tx('nodesPanel.loadPhoto') }}<input type="file" accept="image/*" hidden @change="pick('image', 'file', $event)"></label>
       <p class="muted small">{{ tx('nodesPanel.photoHint') }}</p>
+      <NodeAngles v-if="d.file" :id="id" :file="d.file" />
     </template>
+    <template v-else-if="t === 'footage'">
+      <div v-if="d.role" class="stack"><span class="lbl">{{ tx('beat.role.lbl') }} <BeatHelp k="role" /></span><RoleSelect :id="id" />
+        <p class="muted small">{{ tx('beat.role.hint') }}</p></div>
+      <video v-if="d.file" class="ni-img" :src="fileUrl(d.file)!" :poster="fileUrl(st?.png) || fileUrl(d.poster) || undefined" controls playsinline preload="metadata" />
+      <label class="btn" @dragover.prevent @drop.prevent="onDropVideo"><Icon name="camera" />{{ d.file ? tx('nodesPanel.otherVideo') : tx('nodesPanel.loadVideo') }}<input type="file" accept="video/*,.mp4,.mov,.webm,.mkv" hidden @change="pick('video', 'file', $event)"></label>
+      <p v-if="st?.seconds" class="muted small">{{ tx('nodesPanel.footageLen', { s: Math.round(st.seconds * 10) / 10 }) }}</p>
+      <div class="ni-row">
+        <label class="stack"><span class="lbl">{{ tx('nodesPanel.footageStart') }}</span>
+          <input class="field-in" type="number" min="0" step="0.5" :value="d.start || 0" @input="setNum('start', $event)"></label>
+        <label class="stack"><span class="lbl">{{ tx('nodesPanel.footageSeconds') }}</span>
+          <input class="field-in" type="number" min="0.5" step="0.5" :value="d.seconds ?? ''" :placeholder="tx('nodesPanel.footageWhole')" @input="setNum('seconds', $event)"></label>
+      </div>
+      <p class="ni-what">{{ noteHead(tx('nodesPanel.footageHint')) }}</p>
+      <ul class="ni-list"><li v-for="(it, i) in noteItems(tx('nodesPanel.footageHint'))" :key="i">{{ it.text }}</li></ul>
+    </template>
+    <ItemPanel v-else-if="t === 'item'" :data="d" :node-id="id" />
     <template v-else-if="t === 'hero'">
-      <ActorPanel :data="d" :node-id="id" />
-      <img v-if="d.photo" class="ni-img zoomable" :src="fileUrl(d.photo)!" alt="" :title="tx('zoom.open')" @click="openZoom(fileUrl(d.photo)!, d.title || typeTitle(t), graphPics())">
-      <label class="btn"><Icon name="image" />{{ d.photo ? tx('nodesPanel.otherPhoto') : tx('nodesPanel.heroPhoto') }}<input type="file" accept="image/*" hidden @change="pick('image', 'photo', $event)"></label>
-      <button type="button" class="btn" :disabled="!d.photo || busy" @click="runLlm([id])"><Icon name="spark" />{{ tx('nodesPanel.describe') }}</button>
+      <div v-if="st?.warn" class="warn-line"><Icon name="warn" :size="14" /><span>{{ st.warn }}</span></div>
+      <p v-if="inputsOf(id, 'photo').length" class="muted small">{{ tx('nodesPanel.heroPhotoFrom', { name: nameOf(inputsOf(id, 'photo')[0].source) }) }}
+        <button type="button" class="btn" @click="GE.sel = inputsOf(id, 'photo')[0].source">{{ tx('nodesPanel.promptGo') }}</button></p>
+      <ActorPanel :data="d" :node-id="id" :wired="!!inputsOf(id, 'photo').length" />
+      <img v-if="d.photo && !inputsOf(id, 'photo').length" class="ni-img zoomable" :src="fileUrl(d.photo)!" alt="" :title="tx('zoom.open')" tabindex="0" role="button" @keydown.enter.space.prevent="($event.currentTarget as HTMLElement).click()" @click="openZoom(fileUrl(d.photo)!, d.title || typeTitle(t), graphPics())">
+      <label v-if="!inputsOf(id, 'photo').length" class="btn"><Icon name="image" />{{ d.photo ? tx('nodesPanel.otherPhoto') : tx('nodesPanel.heroPhoto') }}<input type="file" accept="image/*" hidden @change="pick('image', 'photo', $event)"></label>
+      <button type="button" class="btn" :disabled="!(d.photo || inputsOf(id, 'photo').length) || busy" @click="runLlm([id])"><Icon name="spark" />{{ tx('nodesPanel.describe') }}</button>
       <HeroKind faceless :model-value="d.kind || 'person'" @update:model-value="setKind($event)" />
       <div v-if="d.kind === 'faceless'" class="stack"><span class="lbl">{{ tx('beat.hero.lbl') }} <BeatHelp k="heroPreset" /></span>
         <div class="chips" role="radiogroup" :aria-label="tx('beat.hero.lbl')"><button v-for="p in presetList" :key="p.id" type="button" role="radio" class="chip" :class="{ on: !d.own && d.preset === p.id }" :aria-checked="!d.own && d.preset === p.id" @click="applyHero({ preset: p.id, own: false })">{{ beatName(p) }}</button><button type="button" role="radio" class="chip" :class="{ on: !!d.own }" :aria-checked="!!d.own" @click="applyHero({ own: true })">{{ tx('beat.hero.own') }}</button></div>
@@ -505,37 +623,65 @@ const shotName = (s: any) => (s.shot === 'sing' ? tx('nodesPanel.clipw.sing') : 
 
     <!-- picture -->
     <template v-else-if="t === 'picture'">
-      <img v-if="ready && st?.file" class="ni-img zoomable" :src="fileUrl(st.file)!" alt="" :title="tx('zoom.open')" @click="openZoom(fileUrl(st.file)!, d.title || typeTitle(t), graphPics())">
+      <div v-if="st?.warn" class="warn-line"><Icon name="warn" :size="14" /><span>{{ st.warn }}</span></div>
+      <img v-if="ready && st?.file" class="ni-img zoomable" :src="fileUrl(st.file)!" alt="" :title="tx('zoom.open')" tabindex="0" role="button" @keydown.enter.space.prevent="($event.currentTarget as HTMLElement).click()" @click="openZoom(fileUrl(st.file)!, d.title || typeTitle(t), graphPics())">
       <label class="stack"><span class="lbl">{{ tx('nodesPanel.pictureModel') }}</span>
-        <select class="field-in" :value="d.model || 'krea2'" @change="setPictureModel(($event.target as HTMLSelectElement).value)">
-          <option value="krea2">{{ tx('nodesPanel.pictureKrea') }}</option><option value="flux2">{{ tx('nodesPanel.pictureFlux') }}</option></select></label>
-      <p v-if="d.model === 'flux2'" class="muted small">{{ tx('nodesPanel.fluxHint') }}</p>
-      <textarea v-if="!inputsOf(id, 'text').length" class="field-in" rows="5" :value="d.prompt || ''" :placeholder="d.model === 'flux2' ? tx('nodesPanel.picturePhFlux') : tx('nodesPanel.picturePh')" @input="set('prompt', ($event.target as HTMLTextAreaElement).value)" />
-      <p v-else class="muted small">{{ tx('nodesPanel.promptFrom', { name: nameOf(inputsOf(id, 'text')[0].source) }) }}</p>
+        <select class="field-in" :value="`${picKind}:${picOwn}`" @change="setPictureModel(($event.target as HTMLSelectElement).value)">
+          <optgroup :label="tx('nodesPanel.picFromText')"><option value="krea2:">{{ tx('nodesPanel.picAuto', { m: PIC[picAuto('krea2')] }) }}</option>
+            <option value="krea2:krea2">Krea 2</option><option value="krea2:moss">MOSS Image</option></optgroup>
+          <optgroup :label="tx('nodesPanel.picByRef')"><option value="flux2:">{{ tx('nodesPanel.picAuto', { m: PIC[picAuto('flux2')] }) }}</option>
+            <option value="flux2:flux2">FLUX.2 Klein</option><option value="flux2:flux3">FLUX.3 Klein</option></optgroup></select></label>
+      <div v-if="GE.drawers[picWho]" class="warn-line"><Icon name="warn" :size="14" /><span>{{ GE.drawers[picWho] }}</span></div>
+      <p v-if="d.model === 'flux2'" class="muted small">{{ tx('nodesPanel.fluxHint', { m: PIC[picWho] }) }}</p>
+      <label v-if="d.model === 'flux2'" class="check-row"><input type="checkbox" :checked="d.outfit ?? !!st?.outfit_auto" @change="set('outfit', ($event.target as HTMLInputElement).checked)">{{ tx('nodesPanel.outfitMode') }}</label>
+      <p v-if="d.model === 'flux2' && d.outfit == null && st?.outfit_auto" class="muted small">{{ tx('nodesPanel.outfitAuto') }}</p>
+      <div v-if="d.model === 'flux2' && (d.outfit ?? st?.outfit_auto)" class="muted small"><p>{{ tx('nodesPanel.outfitHint') }}</p>
+        <ul><li>{{ tx('nodesPanel.outfitHint1') }}</li><li>{{ tx('nodesPanel.outfitHint2') }}</li><li>{{ tx('nodesPanel.outfitHint3') }}</li></ul></div>
+      <textarea v-if="!inputsOf(id, 'text').length" class="field-in" rows="5" :value="d.prompt || ''" :placeholder="d.model === 'flux2' ? (outfitOn ? tx('nodesPanel.outfitPh') : tx('nodesPanel.picturePhFlux')) : tx('nodesPanel.picturePh')" @input="set('prompt', ($event.target as HTMLTextAreaElement).value)" />
+      <p v-else class="muted small">{{ tx('nodesPanel.promptFrom', { name: nameOf(inputsOf(id, 'text')[0].source) }) }}
+        <button type="button" class="btn" @click="GE.sel = inputsOf(id, 'text')[0].source">{{ tx('nodesPanel.promptGo') }}</button></p>
+      <template v-if="!inputsOf(id, 'text').length && picRu">
+        <p v-if="!d.ru && !d.ruDone" class="muted small">{{ tx('nodesPanel.picRuHint') }}</p>
+        <div class="ni-row">
+          <button type="button" class="btn" :disabled="trBusy" :title="outfitOn ? tx('nodesPanel.picToEnLiteral') : tx('nodesPanel.picToEnTitle')" @click="pictureToEnglish"><Icon name="spark" />{{ tx('nodesPanel.toEn') }}</button>
+          <span v-if="tr" class="muted small" :class="{ warn: tr.state === 'error' }">{{ tr.state === 'queue' ? tx('nodesPanel.queue') : tr.state === 'wait' ? tx('nodesPanel.translating', { s: tr.secs || 0 })
+            : tr.state === 'error' ? tr.text : tx('nodesPanel.doneIn', { s: tr.secs }) }}</span>
+        </div>
+      </template>
+      <div v-if="d.ru && !inputsOf(id, 'text').length" class="stack"><span class="lbl">{{ tx('nodesPanel.promptRu') }}</span><p class="muted small">{{ d.ru }}</p></div>
+      <p v-if="picStale && !inputsOf(id, 'text').length" class="muted small warn">{{ tx('nodesPanel.promptStale') }}</p>
       <div class="ni-row"><span class="lbl">{{ tx('nodesPanel.seed', { n: d.seed }) }}</span><button type="button" class="ghost" @click="set('seed', rseed())"><Icon name="shuffle" />{{ tx('nodesPanel.other') }}</button></div>
-      <template v-if="d.model !== 'flux2'">
+      <!-- a face to keep (app/graph.picture_judge): drawn on several seeds, the likest kept -->
+      <label v-if="st?.judged" class="ni-row"><span class="lbl" style="flex:1">{{ tx('nodesPanel.variants') }} <HelpQ id="graph-nodes" term="Картинка" :title="tx('nodesPanel.variants')" :text="tx('nodesPanel.variantsHelp')" /></span>
+        <select class="field-in" style="flex:0 0 90px;width:90px" :value="d.variants ?? st.variants ?? 3" @change="set('variants', +($event.target as HTMLSelectElement).value)">
+          <option v-for="k in 6" :key="k" :value="k">{{ k }}</option></select></label>
+      <p v-if="ready && variantLine" class="muted small" :class="{ warn: (st?.checked as any)?.ok === false }">{{ variantLine }}</p>
+      <!-- «6 ракурсов»: the drawn picture from other viewpoints (FLUX.2 Klein, the picture as the reference) -->
+      <NodeAngles v-if="ready && st?.file" :id="id" :file="st.file" />
+      <template v-if="picWho === 'krea2'">
       <span class="lbl">{{ tx('nodesPanel.kreaLora') }} <small>{{ tx('nodesPanel.kreaLoraSub') }}</small></span>
-      <div v-for="(u, i) in d.loras || []" :key="u.id" class="stack" style="gap:2px">
+      <div v-for="u in kreaUsed" :key="u.id" class="stack" style="gap:2px">
         <div class="ni-row"><span class="grow" :title="u.name">{{ u.name || u.id }}<small v-if="kreaOf(u.id)?.kind === 'lokr'" class="muted"> · LoKr</small></span>
           <input class="field-in" type="number" step="0.05" min="-30" max="30" style="width:84px" :value="u.strength" :aria-label="tx('nodesPanel.strength')" @input="u.strength = +($event.target as HTMLInputElement).value; touch()">
-          <button type="button" class="ghost" :aria-label="tx('nodesPanel.remove')" @click="d.loras.splice(i, 1); touch()"><Icon name="close" /></button></div>
+          <button type="button" class="ghost" :aria-label="tx('nodesPanel.remove')" @click="set('loras', d.loras.filter((x: any) => x.id !== u.id))"><Icon name="close" /></button></div>
         <span v-if="kreaOf(u.id)?.trigger" class="muted small">{{ tx('nodesPanel.trigger', { w: kreaOf(u.id)!.trigger }) }}
           <button v-if="!inputsOf(id, 'text').length" type="button" class="link-btn" @click="addTrigger(kreaOf(u.id)!.trigger)">{{ tx('nodesPanel.toPromptBtn') }}</button></span>
         <span v-if="kreaOf(u.id)?.verdict === 'warn'" class="warn-line small"><Icon name="warn" :size="12" />{{ kreaOf(u.id)!.note }}</span></div>
       <select class="field-in" @change="addKrea"><option value="">{{ tx('nodesPanel.addLora') }}</option><option v-for="l in kreaRest" :key="l.id" :value="l.id">{{ l.name }}{{ l.verdict === 'warn' ? ' (?)' : '' }}</option></select>
-      <p class="muted small">{{ tx('nodesPanel.kreaHint', { s: GE.picture }) }}</p>
       </template>
-      <template v-else>
-      <span class="lbl">{{ tx('nodesPanel.fluxLora') }} <small>{{ tx('nodesPanel.fluxLoraSub') }}</small></span>
+      <template v-else-if="picWho !== 'flux3'">
+      <span class="lbl">{{ tx('nodesPanel.picLora', { m: PIC[picWho] }) }} <small>{{ tx('nodesPanel.picLoraSub', { m: PIC[picWho] }) }}</small></span>
       <div v-for="u in fluxUsed" :key="u.id" class="stack" style="gap:2px">
         <div class="ni-row"><span class="grow" :title="u.name">{{ u.name || u.id }}</span>
           <input class="field-in" type="number" step="0.05" min="-5" max="5" style="width:84px" :value="u.strength" :aria-label="tx('nodesPanel.strength')" @input="u.strength = +($event.target as HTMLInputElement).value; touch()">
           <button type="button" class="ghost" :aria-label="tx('nodesPanel.remove')" @click="set('loras', d.loras.filter((x: any) => x.id !== u.id))"><Icon name="close" /></button></div>
         <span v-if="triggerOf(u.id)" class="muted small">{{ tx('nodesPanel.trigger', { w: triggerOf(u.id) }) }}
           <button v-if="!inputsOf(id, 'text').length" type="button" class="link-btn" @click="addTrigger(triggerOf(u.id))">{{ tx('nodesPanel.toPromptBtn') }}</button></span>
-        <span v-if="lorasFor('flux2').find((l) => l.id === u.id)?.verdict === 'warn'" class="warn-line small"><Icon name="warn" :size="12" />{{ lorasFor('flux2').find((l) => l.id === u.id)!.note }}</span></div>
+        <span v-if="lorasFor(picWho).find((l) => l.id === u.id)?.verdict === 'warn'" class="warn-line small"><Icon name="warn" :size="12" />{{ lorasFor(picWho).find((l) => l.id === u.id)!.note }}</span></div>
       <select class="field-in" @change="addFlux"><option value="">{{ tx('nodesPanel.addLora') }}</option><option v-for="l in fluxRest" :key="l.id" :value="l.id">{{ l.name }}{{ l.verdict === 'warn' ? ' (?)' : '' }}</option></select>
       </template>
+      <p v-else class="muted small">{{ tx('nodesPanel.picNoLora', { m: PIC[picWho] }) }}</p>
+      <p v-if="picKind === 'krea2'" class="muted small">{{ tx('nodesPanel.picSizeHint') }}</p>
     </template>
 
     <!-- scene -->
@@ -550,6 +696,10 @@ const shotName = (s: any) => (s.shot === 'sing' ? tx('nodesPanel.clipw.sing') : 
           <i v-if="takes.length > 1" role="button" :aria-label="tx('nodesPanel.dropTake')" @click.stop="dropTake(i)">×</i></button>
       </div>
       <button type="button" class="btn" :disabled="busy" @click="moreTake"><Icon name="retake" />{{ tx('nodesPanel.moreTake') }}</button>
+      <!-- the built-in checks (app/shotcheck.py): how many retakes they may ask for -->
+      <label v-if="!sref?.v2v" class="ni-row"><span class="lbl" style="flex:1">{{ tx('nodesPanel.retakes') }} <HelpQ id="graph-nodes" term="Сцена" :title="tx('nodesPanel.retakes')" :text="tx('nodesPanel.retakesHelp')" /></span>
+        <select class="field-in" style="flex:0 0 170px;width:170px" :value="d.retakes ?? (d.role ? 0 : 1)" @change="set('retakes', +($event.target as HTMLSelectElement).value === (d.role ? 0 : 1) ? undefined : +($event.target as HTMLSelectElement).value)">
+          <option :value="0">{{ tx('nodesPanel.retakesOff') }}</option><option :value="1">1</option><option :value="2">2</option><option :value="3">3</option></select></label>
       <label class="stack"><span class="lbl">{{ tx('looks.sceneLook') }} <HelpQ id="idea" term="Вид" /></span>
         <select class="field-in" :value="d.look || ''" :title="tx('looks.sceneLookHint')" @change="setSceneLook(($event.target as HTMLSelectElement).value || undefined)">
           <option value="">{{ tx('looks.asProject') }}</option>
@@ -559,6 +709,30 @@ const shotName = (s: any) => (s.shot === 'sing' ? tx('nodesPanel.clipw.sing') : 
       <div v-if="st?.frame_look" class="warn-line">
         <Icon name="warn" :size="14" /><span>{{ tx('looks.needFrame', { name: lookName(st.frame_look) }) }}</span></div>
       <button v-if="st?.frame_look" type="button" class="btn" @click="drawFirstFrame(id, st.frame_look)">{{ tx('looks.drawFrame') }}</button>
+      <!-- «План», «Объектив», «Диафрагма», «Эмоция»: sentences after the prompt (app/graph.camera_words); from a picture only the emotion -->
+      <div class="ni-row ni-cam">
+        <label class="stack grow"><span class="lbl">{{ tx('board.insp.framing') }}</span>
+          <select class="field-in" :value="d.size || 'none'" :disabled="!!inputsOf(id, 'start').length" @change="setPick('size', ($event.target as HTMLSelectElement).value)">
+            <option value="none">{{ tx('board.lens.none') }}</option><option v-for="(v, k) in FRAMINGS" :key="k" :value="k">{{ v }}</option></select></label>
+        <label class="stack grow"><span class="lbl">{{ tx('board.cameraBox.emotion') }} <HelpQ id="inspector" term="Эмоция" /></span>
+          <select class="field-in" :value="d.emotion || 'none'" @change="setPick('emotion', ($event.target as HTMLSelectElement).value)">
+            <option v-for="(v, k) in EMOTIONS" :key="k" :value="k">{{ v }}</option></select></label></div>
+      <div class="ni-row ni-cam">
+        <label class="stack grow"><span class="lbl">{{ tx('board.cameraBox.lens') }} <HelpQ id="inspector" term="Объектив" /></span>
+          <select class="field-in" :value="d.lens || 'none'" :disabled="!!inputsOf(id, 'start').length" @change="setPick('lens', ($event.target as HTMLSelectElement).value)">
+            <option v-for="(v, k) in LENSES" :key="k" :value="k">{{ v }}</option></select></label>
+        <label class="stack grow"><span class="lbl">{{ tx('board.cameraBox.aperture') }} <HelpQ id="inspector" term="Диафрагма" /></span>
+          <select class="field-in" :value="d.aperture || 'none'" :disabled="!!inputsOf(id, 'start').length" @change="setPick('aperture', ($event.target as HTMLSelectElement).value)">
+            <option v-for="(v, k) in APERTURES" :key="k" :value="k">{{ v }}</option></select></label></div>
+      <p v-if="inputsOf(id, 'start').length && (d.size || d.lens || d.aperture)" class="muted small">{{ tx('board.cameraBox.fromPicture') }}</p>
+      <!-- «Рисовать первый кадр по камере» (app/graph.cam_frame_of): no «старт» and a size or a lens - drawn before the shot -->
+      <template v-if="!inputsOf(id, 'start').length && (d.size || d.lens)">
+        <label class="check-row"><input type="checkbox" :checked="d.cam_frame !== false" @change="set('cam_frame', ($event.target as HTMLInputElement).checked ? undefined : false)">{{ tx('board.cameraBox.camFrame') }} <HelpQ id="inspector" term="Кадр по камере" /></label>
+        <template v-if="st?.cam_frame">
+          <img v-if="st.cam_frame.drawn" class="ni-img zoomable" :src="fileUrl(st.cam_frame.file)!" alt="" :title="tx('zoom.open')" tabindex="0" role="button" @keydown.enter.space.prevent="($event.currentTarget as HTMLElement).click()" @click="openZoom(fileUrl(st.cam_frame.file)!, tx('board.cameraBox.camFrameDrawn'), graphPics())">
+          <p class="muted small">{{ st.cam_frame.drawn ? tx('board.cameraBox.camFrameDrawn') + '. ' + tx('board.cameraBox.camFrameCanvas') : tx('board.cameraBox.camFrameNext') }}</p>
+        </template>
+      </template>
       <label class="stack"><span class="lbl">{{ tx('nodesPanel.sceneModel') }}</span>
         <select class="field-in" :value="d.model || ''" :title="tx('nodesPanel.sceneModelHint')" @change="set('model', ($event.target as HTMLSelectElement).value || undefined)">
           <option value="">{{ tx('nodesPanel.sceneModelGraph', { m: vm?.name || graphModel }) }}</option>
@@ -573,6 +747,7 @@ const shotName = (s: any) => (s.shot === 'sing' ? tx('nodesPanel.clipw.sing') : 
       <p v-if="ready && st?.lips" class="muted small" :class="{ warn: st.lips.mute }" :title="tx('nodesPanel.lipsTitle')">{{ st.lips.mute ? tx('nodesPanel.lipsMute') : tx('nodesPanel.lipsIn', { v: st.lips.voiced ?? '–', s: st.lips.silent ?? '–' }) }}</p>
       <div v-if="ready && st?.checks?.length" class="warn-line" :title="tx('nodesPanel.checksTitle')">
         <Icon name="warn" :size="14" /><span>{{ tx('nodesPanel.inClip', { list: st.checks.map((x) => tx('nodesPanel.checkAt', { name: x.name, at: dec(x.at.toFixed(1)) })).join('; ') }) }}</span></div>
+      <ul v-if="ready && checkedLines.length" class="ni-list"><li v-for="(x, i) in checkedLines" :key="i">{{ x }}</li></ul>
       <template v-if="ready && st?.alpha">
         <div class="ni-row">
           <a class="btn" :href="fileUrl(st.alpha.replace(/\.webm$/, '.mov'))!" :download="tx('nodesPanel.noBgMov', { name: d.title || tx('nodesPanel.scene') })" :title="tx('nodesPanel.movTitle')"><Icon name="download" />{{ tx('nodesPanel.forEdit') }}</a>
@@ -582,12 +757,13 @@ const shotName = (s: any) => (s.shot === 'sing' ? tx('nodesPanel.clipw.sing') : 
       <!-- a LoRA by reference: what it reads, who shoots (app/v2v.py profiles) -->
       <div v-if="sref?.v2v" class="ref-box stack">
         <span class="lbl">{{ tx('nodesPanel.byRef') }} <small>{{ sref.name }}</small></span>
-        <p v-if="sref.v2v.note" class="ni-what">{{ sref.v2v.note }}</p>
+        <template v-if="sref.v2v.note"><p class="ni-what">{{ noteHead(sref.v2v.note) }}</p><ul v-if="noteItems(sref.v2v.note).length" class="ni-list"><li v-for="(it, i) in noteItems(sref.v2v.note)" :key="i"><b v-if="it.name">{{ it.name }}</b>{{ it.name ? " — " : "" }}{{ it.text }}</li></ul></template>
         <dl class="gs-dl">
           <dt>{{ tx('nodesPanel.shoots') }}</dt><dd>{{ ENGINE_NAME[sref.v2v.engine] }}{{ sref.v2v.engine !== graphModel ? tx('nodesPanel.loraNeeds', { m: vm?.name || 'H3' }) : '' }}</dd>
-          <dt>{{ tx('nodesPanel.reads') }}</dt><dd>{{ sref.v2v.reads === 'voice' ? tx('nodesPanel.readsVoice') : tx('nodesPanel.readsClip') + (sref.v2v.engine === 'h3' ? tx('nodesPanel.readsFaces') : '') }}</dd>
-          <dt>{{ tx('nodesPanel.result') }}</dt><dd>{{ sref.v2v.reads === 'voice' ? tx('nodesPanel.resVoice') : sref.v2v.out === 'matte' ? tx('nodesPanel.resMatte') : sref.v2v.scale > 1 ? tx('nodesPanel.resScale', { n: sref.v2v.scale }) : tx('nodesPanel.resClip') }}</dd>
+          <dt>{{ tx('nodesPanel.reads') }}</dt><dd>{{ sref.v2v.reads === 'voice' ? tx('nodesPanel.readsVoice') : tx('nodesPanel.readsClip') + (sref.v2v.engine === 'h3' || (sref.v2v.picture && sref.v2v.picture !== 'none') ? tx('nodesPanel.readsFaces') : '') }}</dd>
+          <dt>{{ tx('nodesPanel.result') }}</dt><dd>{{ sref.v2v.reads === 'voice' ? tx('nodesPanel.resVoice') : sref.v2v.out === 'matte' ? tx('nodesPanel.resMatte') : sref.v2v.out === 'hdr' ? tx('nodesPanel.resHdr') : sref.v2v.scale > 1 ? tx('nodesPanel.resScale', { n: sref.v2v.scale }) : tx('nodesPanel.resClip') }}</dd>
         </dl>
+        <div v-if="!modelReady(sref.v2v.engine)" class="warn-line"><Icon name="warn" :size="14" /><span>{{ tx('nodesPanel.modelMissing', { m: ENGINE_NAME[sref.v2v.engine] }) }} <a :href="`#/settings/${sref.v2v.engine}`">{{ tx('nodesPanel.modelGet', { m: ENGINE_NAME[sref.v2v.engine] }) }}</a></span></div>
         <div v-if="!sref.v2v.known" class="warn-line"><Icon name="warn" :size="14" /><span>{{ tx('nodesPanel.noProfile') }}<code>{{ sref.name }}.v2v.json</code>{{ tx('nodesPanel.noProfile2') }}</span></div>
         <div v-if="sref.v2v.reads === 'voice'" class="ni-row">
           <label class="stack grow"><span class="lbl">{{ tx('nodesPanel.voiceFrom') }}</span>
@@ -603,14 +779,14 @@ const shotName = (s: any) => (s.shot === 'sing' ? tx('nodesPanel.clipw.sing') : 
         <p v-if="sref.v2v.reads === 'voice'" class="muted small">{{ tx('nodesPanel.idloraHint') }}</p>
       </div>
       <p v-if="sref?.v2v?.reads === 'clip'" class="muted small">{{ tx('nodesPanel.lengthAsClip') }}</p>
-      <div v-else class="stack"><span class="lbl">{{ tx('nodesPanel.length') }} <small>{{ tx('nodesPanel.secs', { s: sceneSecs }) }} · {{ !vm || vm.id === 'h3' ? tx('nodesPanel.h3Trained') : tx('nodesPanel.modelUpTo', { m: vm.name, s: vm.max_seconds }) }}</small></span>
+      <div v-else class="stack"><span class="lbl">{{ tx('nodesPanel.length') }} <small>{{ tx('nodesPanel.secs', { s: sceneSecs }) }} · {{ !svm || svm.id === 'h3' ? tx('nodesPanel.h3Trained') : tx('nodesPanel.modelUpTo', { m: svm.name, s: svm.max_seconds }) }}</small></span>
         <div class="seg"><button v-for="v in [3, 5, 8, 10, 15].filter((x) => x <= maxSecs)" :key="v" type="button" :class="{ on: sceneSecs === v }" @click="set('seconds', v)">{{ tx('nodesPanel.secs', { s: v }) }}</button></div>
         <input type="range" :min="SCENE_S[0]" :max="maxSecs" step="1" :value="Math.min(sceneSecs, maxSecs)" :aria-label="tx('nodesPanel.sceneLength')" @change="set('seconds', +($event.target as HTMLInputElement).value)">
-        <div v-if="sceneSecs > maxSecs" class="warn-line"><Icon name="warn" :size="14" /><span>{{ tx('nodesPanel.onlyShoots', { m: vm?.name, a: maxSecs, b: sceneSecs }) }}</span></div></div>
+        <div v-if="sceneSecs > maxSecs" class="warn-line"><Icon name="warn" :size="14" /><span>{{ tx('nodesPanel.onlyShoots', { m: svm?.name, a: maxSecs, b: sceneSecs }) }}</span></div></div>
       <div v-if="st?.warn" class="warn-line"><Icon name="warn" :size="14" /><span>{{ st.warn }}</span></div>
       <dl class="gs-dl">
         <dt>{{ tx('nodesPanel.start') }}</dt><dd>{{ srcNode('start') ? nameOf(srcNode('start')!.id) + (st?.start_of ? tx('nodesPanel.lastFrame') : '') : tx('nodesPanel.fromText') }}</dd>
-        <dt>{{ tx('nodesPanel.faces') }}</dt><dd>{{ !inputsOf(id, 'faces').length ? tx('nodesPanel.none') : vm && !vm.refs ? tx('nodesPanel.facesNoRefs', { n: inputsOf(id, 'faces').length, m: vm.name })
+        <dt>{{ tx('nodesPanel.faces') }}</dt><dd>{{ !inputsOf(id, 'faces').length ? tx('nodesPanel.none') : svm && !svm.refs ? tx('nodesPanel.facesNoRefs', { n: inputsOf(id, 'faces').length, m: svm.name })
           : tx('nodesPanel.facesRef', { n: inputsOf(id, 'faces').length }) }}</dd>
         <dt>{{ tx('nodesPanel.key') }}</dt><dd><code>{{ st?.key || tx('nodesPanel.keyLater') }}</code></dd>
       </dl>
@@ -630,19 +806,20 @@ const shotName = (s: any) => (s.shot === 'sing' ? tx('nodesPanel.clipw.sing') : 
       </template>
       <a v-else-if="ready && st?.file" class="btn" :href="fileUrl(st.file)!" :download="`${d.title || tx('nodesPanel.clip')}.mp4`"><Icon name="download" />{{ tx('nodesPanel.downloadMp4') }}</a>
       <label class="stack"><span class="lbl">LoRA <small>{{ tx('nodesPanel.v2vLoraSub') }}</small></span>
-        <select class="field-in" :value="d.lora || ''" @change="set('lora', ($event.target as HTMLSelectElement).value || null)">
+        <select class="field-in" :value="d.lora || hinted?.id || ''" @change="set('lora', ($event.target as HTMLSelectElement).value || null)">
           <option value="">{{ tx('nodesPanel.choose') }}</option>
-          <optgroup v-for="[eng, label] in V2V_GROUPS" :key="eng" :label="eng === 'h3' && !h3Ready() ? `${label} · ${tx('nodesPanel.needH3')}` : label">
+          <optgroup v-for="[eng, label] in V2V_GROUPS" :key="eng" :label="eng === 'h3' && !h3Ready() ? `${label} · ${tx('nodesPanel.needH3')}` : !modelReady(eng) ? `${label} · ${tx('nodesPanel.notDownloaded')}` : label">
             <option v-for="l in v2vLoras().filter((x) => x.model === eng && x.v2v?.reads !== 'voice')" :key="l.id" :value="l.id" :disabled="eng === 'h3' && !h3Ready() && l.id !== d.lora">{{ l.folder && l.name.startsWith('lora_weights') ? `${l.folder} · ${l.name}` : l.name }}</option></optgroup>
         </select></label>
       <p v-if="!v2vLoras().length" class="muted small">{{ tx('nodesPanel.noV2v') }}</p>
       <template v-if="vl?.v2v">
-        <p v-if="vl.v2v.note" class="ni-what">{{ vl.v2v.note }}</p>
+        <template v-if="vl.v2v.note"><p class="ni-what">{{ noteHead(vl.v2v.note) }}</p><ul v-if="noteItems(vl.v2v.note).length" class="ni-list"><li v-for="(it, i) in noteItems(vl.v2v.note)" :key="i"><b v-if="it.name">{{ it.name }}</b>{{ it.name ? " — " : "" }}{{ it.text }}</li></ul></template>
         <dl class="gs-dl">
           <dt>{{ tx('nodesPanel.engine') }}</dt><dd>{{ vl.v2v.engine === 'h3' ? tx('nodesPanel.engH3') : tx('nodesPanel.engLtx', { e: vl.v2v.engine === 'ltx23' ? 'LTX 2.3' : 'LTX 2.5', down: vl.v2v.ref_down > 1 ? tx('nodesPanel.down', { n: vl.v2v.ref_down }) : '', stages: vl.v2v.stages === 2 ? tx('nodesPanel.twoStages') : tx('nodesPanel.oneStage') }) }}</dd>
-          <dt>{{ tx('nodesPanel.result') }}</dt><dd>{{ vl.v2v.out === 'matte' ? tx('nodesPanel.v2vMatte') : vl.v2v.scale > 1 ? tx('nodesPanel.v2vScale', { n: vl.v2v.scale }) : tx('nodesPanel.v2vClip') }}{{ tx('nodesPanel.soundOf', { what: vl.v2v.sound === 'model' ? tx('nodesPanel.soundModel') : tx('nodesPanel.soundClip') }) }}</dd>
+          <dt>{{ tx('nodesPanel.result') }}</dt><dd>{{ vl.v2v.out === 'matte' ? tx('nodesPanel.v2vMatte') : vl.v2v.out === 'hdr' ? tx('nodesPanel.v2vHdr') : vl.v2v.scale > 1 ? tx('nodesPanel.v2vScale', { n: vl.v2v.scale }) : tx('nodesPanel.v2vClip') }}{{ tx('nodesPanel.soundOf', { what: vl.v2v.sound === 'model' ? tx('nodesPanel.soundModel') : tx('nodesPanel.soundClip') }) }}</dd>
           <dt>{{ tx('nodesPanel.length') }}</dt><dd>{{ tx('nodesPanel.upTo', { n: vl.v2v.max_frames }) }}{{ vl.v2v.engine !== 'h3' ? tx('nodesPanel.inPieces') : '' }}</dd>
         </dl>
+        <div v-if="!modelReady(vl.v2v.engine)" class="warn-line"><Icon name="warn" :size="14" /><span>{{ tx('nodesPanel.modelMissing', { m: ENGINE_NAME[vl.v2v.engine] }) }} <a :href="`#/settings/${vl.v2v.engine}`">{{ tx('nodesPanel.modelGet', { m: ENGINE_NAME[vl.v2v.engine] }) }}</a></span></div>
         <div v-if="!vl.v2v.known" class="warn-line"><Icon name="warn" :size="14" /><span>{{ tx('nodesPanel.noProfile') }}<code>{{ vl.name }}.v2v.json</code>{{ tx('nodesPanel.noProfile2') }}</span></div>
         <template v-if="vl.v2v.prompt !== 'none'">
           <textarea v-if="!inputsOf(id, 'prompt').length" class="field-in" rows="4" :value="d.prompt || ''" :placeholder="vl.v2v.template || tx('nodesPanel.v2vPh')"
@@ -651,6 +828,7 @@ const shotName = (s: any) => (s.shot === 'sing' ? tx('nodesPanel.clipw.sing') : 
           <p class="muted small">{{ vl.v2v.prompt === 'required' ? tx('nodesPanel.promptNeeded') : tx('nodesPanel.promptOptional') }}{{ vl.v2v.engine === 'h3' ? tx('nodesPanel.promptH3') : '' }}</p>
         </template>
         <p v-else class="muted small">{{ tx('nodesPanel.noPrompt') }}</p>
+        <p v-if="vl.v2v.engine !== 'h3' && vl.v2v.picture && vl.v2v.picture !== 'none'" class="muted small">{{ vl.v2v.picture === 'required' ? tx('nodesPanel.lookNeeded') : tx('nodesPanel.lookOptional') }}</p>
         <div class="ni-row"><label class="stack grow"><span class="lbl">{{ tx('nodesPanel.loraStrength') }}</span>
           <input class="field-in" type="number" step="0.05" min="0" max="2" :value="d.strength ?? 1" @input="set('strength', +($event.target as HTMLInputElement).value)"></label>
           <label v-if="vl.v2v.engine !== 'h3'" class="stack grow"><span class="lbl">{{ tx('nodesPanel.clipStrength') }}</span>
@@ -675,12 +853,13 @@ const shotName = (s: any) => (s.shot === 'sing' ? tx('nodesPanel.clipw.sing') : 
       <label class="stack"><span class="lbl">{{ tx('nodesPanel.ffStrength') }} <small>{{ tx('nodesPanel.ffStrengthSub') }}</small></span>
         <input class="field-in" type="number" step="0.05" min="0" max="1" :value="d.strength ?? 1" @input="set('strength', +($event.target as HTMLInputElement).value)"></label>
       <div class="ni-row"><span class="lbl">{{ tx('nodesPanel.seed', { n: d.seed }) }}</span><button type="button" class="ghost" @click="set('seed', rseed())"><Icon name="shuffle" />{{ tx('nodesPanel.other') }}</button></div>
+      <div v-if="st?.warn" class="warn-line"><Icon name="warn" :size="14" /><span>{{ st.warn }}</span></div>
       <p class="muted small">{{ tx('nodesPanel.ffHow') }}</p>
     </template>
 
     <!-- frame -->
     <template v-else-if="t === 'frame'">
-      <img v-if="ready && st?.file" class="ni-img zoomable" :src="fileUrl(st.file)!" alt="" :title="tx('zoom.open')" @click="openZoom(fileUrl(st.file)!, d.title || typeTitle(t), graphPics())">
+      <img v-if="ready && st?.file" class="ni-img zoomable" :src="fileUrl(st.file)!" alt="" :title="tx('zoom.open')" tabindex="0" role="button" @keydown.enter.space.prevent="($event.currentTarget as HTMLElement).click()" @click="openZoom(fileUrl(st.file)!, d.title || typeTitle(t), graphPics())">
       <label class="check-row"><input type="radio" :checked="frameAt === null" @change="set('at', 'last')">{{ tx('nodesPanel.lastSceneFrame') }}</label>
       <label class="check-row"><input type="radio" :checked="frameAt !== null" @change="set('at', 2.5)">{{ tx('nodesPanel.frameMoment') }}</label>
       <div v-if="frameAt !== null" class="ni-row"><input type="range" min="0" :max="clipSecs - 0.1" step="0.1" :value="frameAt" @input="set('at', +($event.target as HTMLInputElement).value)"><b>{{ tx('nodesPanel.secs', { s: dec(frameAt) }) }}</b></div>
@@ -694,11 +873,16 @@ const shotName = (s: any) => (s.shot === 'sing' ? tx('nodesPanel.clipw.sing') : 
             :title="foreignLora(u.id) ? tx('nodesPanel.foreignLora', { m: vm?.name || tx('nodesPanel.graphModel') }) : u.name">{{ u.name || u.id }}<small v-if="isRef(u.id)" class="muted">{{ tx('nodesPanel.byRefMark') }}</small></span>
           <input class="field-in" type="number" step="0.05" min="-2" max="2" style="width:84px" :value="u.strength" :aria-label="tx('nodesPanel.strength')" @input="u.strength = +($event.target as HTMLInputElement).value; touch()">
           <button type="button" class="ghost" :aria-label="tx('nodesPanel.remove')" @click="d.items.splice(i, 1); touch()"><Icon name="close" /></button></div>
+        <label v-if="isSlow(u.id)" class="ni-row"><span class="lbl grow">{{ tx('nodesPanel.slowSpeed') }}</span>
+          <select class="field-in" style="width:120px" :value="u.speed ?? 0.5" @change="u.speed = +($event.target as HTMLSelectElement).value; touch()">
+            <option v-for="v in [1, 0.5, 0.2, 0.1]" :key="v" :value="v">{{ v === 1 ? tx('nodesPanel.slowNormal') : '×' + v }}</option></select></label>
+        <span v-if="isSlow(u.id)" class="muted small">{{ tx('nodesPanel.slowHint') }}</span>
         <!-- the trigger words of a video LoRA: shown here, written into the scene's text by hand (the LoRA node has no prompt of its own) -->
         <span v-if="triggerOf(u.id)" class="muted small" :title="tx('nodesPanel.triggerWhere')">{{ tx('nodesPanel.trigger', { w: triggerOf(u.id) }) }}</span></div>
       <select class="field-in" @change="addLora"><option value="">{{ tx('nodesPanel.addLora') }}</option>
         <optgroup :label="tx('nodesPanel.regular', { m: vm?.name || 'H3' })"><option v-for="l in loraRest" :key="l.id" :value="l.id">{{ l.name }}</option></optgroup>
         <optgroup :label="tx('nodesPanel.refGroup')"><option v-for="l in refRest" :key="l.id" :value="l.id">{{ l.v2v?.reads === 'voice' ? tx('nodesPanel.voiceKind') : tx('nodesPanel.clipKind') }} · {{ ENGINE_NAME[l.model] }} · {{ l.folder && l.name.startsWith('lora_weights') ? `${l.folder} · ${l.name}` : l.name }}</option></optgroup></select>
+      <div v-if="st?.warn" class="warn-line"><Icon name="warn" :size="14" /><span>{{ st.warn }}</span></div>
       <p class="muted small">{{ tx('nodesPanel.loraHint', { m: vm?.name || 'H3' }) }}</p>
     </template>
 
@@ -710,6 +894,8 @@ const shotName = (s: any) => (s.shot === 'sing' ? tx('nodesPanel.clipw.sing') : 
         <button type="button" class="ghost" :aria-label="tx('nodesPanel.up')" :disabled="i === 0" @click="move(i, -1)">↑</button>
         <button type="button" class="ghost" :aria-label="tx('nodesPanel.down2')" :disabled="i === order.length - 1" @click="move(i, 1)">↓</button></li></ol>
       <p class="muted small">{{ tx('nodesPanel.joinHint') }}</p>
+      <label class="check-row" :title="tx('nodesPanel.faceCheckTitle')"><input type="checkbox" :checked="d.faces !== false" @change="set('faces', ($event.target as HTMLInputElement).checked ? undefined : false)">{{ tx('nodesPanel.faceCheck') }}</label>
+      <p v-if="d.faces !== false" class="muted small">{{ tx('nodesPanel.faceCheckJoinHint') }}</p>
       <button type="button" class="btn" :title="tx('nodesPanel.toMontageTitle')" @click="toMontage"><Icon name="cut" />{{ tx('nodesPanel.toMontage') }}</button>
     </template>
 
@@ -721,13 +907,17 @@ const shotName = (s: any) => (s.shot === 'sing' ? tx('nodesPanel.clipw.sing') : 
       <p v-if="d.beats" class="muted small">{{ tx('nodesPanel.beatsHint') }}</p>
       <label class="check-row" :title="tx('nodesPanel.faceCheckTitle')"><input type="checkbox" :checked="!!d.faces" @change="set('faces', ($event.target as HTMLInputElement).checked || undefined)">{{ tx('nodesPanel.faceCheck') }}</label>
       <p v-if="d.faces" class="muted small">{{ inputsOf(id, 'face').length ? tx('nodesPanel.faceCheckHint') : tx('nodesPanel.faceCheckNoInput') }}</p>
+      <div v-if="st?.warn" class="warn-line"><Icon name="warn" :size="14" /><span>{{ st.warn }}</span></div>
       <p class="muted small">{{ tx('nodesPanel.montageHint') }}</p>
       <dl class="gs-dl"><dt>{{ tx('nodesPanel.scenesCount') }}</dt><dd>{{ inputsOf(id, 'clips').length }}</dd><dt>{{ tx('nodesPanel.montage') }}</dt><dd>{{ d.edit ? tx('nodesPanel.own') : tx('nodesPanel.asInput') }}</dd>
         <dt>{{ tx('nodesPanel.length') }}</dt><dd>{{ st?.seconds ? mmss(st.seconds) : '—' }}</dd></dl>
     </template>
 
     <!-- the beat montage: preset, sliders by group, palette, texts, captions, preview (BeatPanel.vue) -->
-    <BeatPanel v-else-if="t === 'beat_montage'" :id="id" />
+    <template v-else-if="t === 'beat_montage'">
+      <div v-if="st?.warn" class="warn-line"><Icon name="warn" :size="14" /><span>{{ st.warn }}</span></div>
+      <BeatPanel :id="id" />
+    </template>
 
     <!-- the pool writer: the beat clip's shots (PoolPanel.vue) -->
     <PoolPanel v-else-if="t === 'pool_writer'" :id="id" />
@@ -737,17 +927,21 @@ const shotName = (s: any) => (s.shot === 'sing' ? tx('nodesPanel.clipw.sing') : 
       <label v-for="[k, max, step] in ([['volume', 1.5, 0.05], ['scene_volume', 1, 0.05], ['offset', 120, 0.5], ['fade_in', 5, 0.5], ['fade_out', 10, 0.5]] as [string, number, number][])" :key="k" class="stack">
         <span class="lbl">{{ tx(`nodesPanel.mus.${k}`) }} <small>{{ k.includes('volume') ? Math.round((d[k] ?? 0) * 100) + '%' : (d[k] ?? 0) }}</small></span>
         <input type="range" min="0" :max="max" :step="step" :value="d[k] ?? 0" @input="set(k, +($event.target as HTMLInputElement).value)"></label>
+      <div v-if="st?.warn" class="warn-line"><Icon name="warn" :size="14" /><span>{{ st.warn }}</span></div>
     </template>
 
     <!-- output -->
     <template v-else-if="t === 'output'">
       <video v-if="ready && st?.file" class="ni-img" :src="fileUrl(st.file)!" controls playsinline />
       <a v-if="ready && st?.file" class="btn" :href="fileUrl(st.file)!" :download="`${d.title || GE.proj?.name || 'h3'}.mp4`"><Icon name="download" />{{ tx('nodesPanel.downloadMp4') }}</a>
+      <router-link v-if="ready && st?.file" class="btn" :to="`/g/${GE.id}/release?node=${encodeURIComponent(id)}`" :title="tx('release.openTitle')"><Icon name="megaphone" />{{ tx('release.title') }}</router-link>
       <div class="seg"><button v-for="[v, l] in [['off', tx('nodesPanel.asShot')], ['1080p', '1080p'], ['4k', '4K']]" :key="v" type="button" :class="{ on: out.size === v }" @click="setOut('size', v)">{{ l }}</button></div>
       <label class="check-row"><input type="checkbox" :checked="out.hdr" :disabled="out.size === 'off'" @change="setOut('hdr', ($event.target as HTMLInputElement).checked)">HDR10</label>
       <label class="check-row"><input type="checkbox" :checked="out.fps48" @change="setOut('fps48', ($event.target as HTMLInputElement).checked)">{{ tx('nodesPanel.fps48') }}</label>
       <span v-if="st?.seconds" class="muted small">{{ mmss(st.seconds) }}</span>
-      <PublishPanel v-if="GE.nodes.some((x) => tOf(x) === 'beat_montage')" :id="id" />
+      <div v-if="st?.warn" class="warn-line"><Icon name="warn" :size="14" /><span>{{ st.warn }}</span></div>
+      <!-- the phone copy and the cover: a beat clip's, or any output that has them on (the outfit templates' «Ролик») - never made unseen -->
+      <PublishPanel v-if="GE.nodes.some((x) => tOf(x) === 'beat_montage') || d.phone || d.cover" :id="id" />
     </template>
 
     <!-- writer -->
@@ -763,6 +957,8 @@ const shotName = (s: any) => (s.shot === 'sing' ? tx('nodesPanel.clipw.sing') : 
       <label class="stack"><span class="lbl">{{ tx('nodesPanel.musicSound') }}</span><input class="field-in" :value="d.music || ''" :placeholder="tx('nodesPanel.musicPh')" @input="set('music', ($event.target as HTMLInputElement).value)"></label>
       <label class="check-row"><input type="checkbox" :checked="!!d.ref_photo" :disabled="!h3Ready()" @change="set('ref_photo', ($event.target as HTMLInputElement).checked)">{{ tx('nodesPanel.keepFace', { rest: !h3Ready() ? '; ' + tx('nodesPanel.needH3') : vm && !vm.refs ? tx('nodesPanel.onlyH3', { m: vm.name }) : '' }) }}</label>
       <label v-if="(d.mode || 'auto') !== 'none'" class="check-row"><input type="checkbox" :checked="!!d.lines" @change="set('lines', ($event.target as HTMLInputElement).checked || undefined)">{{ tx('nodesPanel.writerLines') }}</label>
+      <label class="check-row"><input type="checkbox" :checked="d.frames ?? !d.ref_photo" @change="set('frames', ($event.target as HTMLInputElement).checked)">{{ tx('nodesPanel.writerFrames') }}</label>
+      <label v-if="d.frames ?? !d.ref_photo" class="check-row sub-check"><input type="checkbox" :checked="d.places !== false" @change="set('places', ($event.target as HTMLInputElement).checked)">{{ tx('nodesPanel.writerPlaces') }}</label>
       <button type="button" class="primary" :disabled="busy" @click="runLlm([id])"><Icon name="spark" :size="18" />{{ d.plan ? (writerStale ? tx('nodesPanel.rewrite') : tx('nodesPanel.writeAgain')) : tx('nodesPanel.write') }}</button>
       <button type="button" class="btn" :disabled="!d.plan" @click="expand(id)"><Icon name="layers" />{{ tx('nodesPanel.expand') }}</button>
       <div v-if="d.plan" class="plan-list"><span class="lbl">{{ d.plan.title_ru }}</span>
@@ -838,6 +1034,8 @@ const shotName = (s: any) => (s.shot === 'sing' ? tx('nodesPanel.clipw.sing') : 
     </template>
 
     <div v-if="st?.error && st.state === 'error'" class="warn-line"><Icon name="warn" :size="14" /><span>{{ st.error }}</span></div>
+    <!-- what a writer or an idea leaves out of what is wired (graph.writer_warn, graph_beat.hero_warn, graph.text_warn) -->
+    <div v-if="st?.warn && ['idea', 'writer', 'clip_writer', 'pool_writer'].includes(t)" class="warn-line"><Icon name="warn" :size="14" /><span>{{ st.warn }}</span></div>
     <div class="ni-acts">
       <button v-if="MAKES.includes(t)" type="button" class="btn" :disabled="busy" @click="runTo([id])"><Icon name="clapper" />{{ t === 'scene' ? tx('nodesPanel.shootTo') : t === 'picture' ? tx('nodesPanel.draw') : tx('nodesPanel.makeTo') }}</button>
       <button v-if="!['note', 'group'].includes(t)" type="button" class="btn" @click="duplicateBranch(id)"><Icon name="shuffle" />{{ tx('nodesPanel.dupBranch') }}</button>

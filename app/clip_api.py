@@ -16,7 +16,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
-from . import config, jobs, looks, music, picture, projects, song, timings, videomodels
+from . import config, jobs, library, looks, music, picture, projects, song, timings, videomodels
 from .engine import graphs
 from .engine.comfy import COMFY, EngineError
 from .llm import client as llm, writer
@@ -48,6 +48,12 @@ async def upload_song(file: UploadFile):
         except EngineError as e:
             raise HTTPException(400, str(e)) from e
     return await asyncio.to_thread(_song, sid)
+
+
+@router.get("/api/songs")
+def list_songs():
+    """The song library for the «Библиотека» page, newest first, with the projects that use each song."""
+    return library.songs_list()
 
 
 @router.get("/api/songs/{sid}")
@@ -129,6 +135,8 @@ class NewClip(BaseModel):
     story: str = "writer"                         # writer | idea: the writer's story, or the user's idea as it is
     scenes: str = "all"                           # all | empty | none: every scene written, or the skeleton opens first
     faceless: float = Field(0, ge=0, le=1)        # this share of the scenes fixed as inserts before the writer (no face; «Песня → клип»)
+    actors: list[str] = []                        # the singer from the actor library (at most actors.MAX_CLIP): look and picture given
+    items: list[str] = []                         # the Library items (clothes on the singer, props in the shots; at most items.MAX_ITEMS)
 
 
 @router.post("/api/clips")
@@ -155,6 +163,16 @@ def start_clip(req: NewClip, pid: Optional[str] = None):
         raise HTTPException(400, i18n.L(f"Неизвестная модель: {req.video_model}", f"Unknown model: {req.video_model}"))
     if req.look not in ("writer", "own", "photo") or req.story not in ("writer", "idea") or req.scenes not in ("all", "empty", "none"):
         raise HTTPException(400, i18n.L("Неизвестный выбор «Что пишет сценарист»", "Unknown choice in «What the writer writes»"))
+    from . import actors, story
+    cast_actors = story.check_actors(req, clip=True)
+    story.check_items(req)
+    if cast_actors:
+        if req.photo:
+            raise HTTPException(400, i18n.L("Актёр и фото героя вместе нельзя: уберите фото или актёра",
+                                            "An actor and a hero photo together are not possible: remove the photo or the actor"))
+        req.look = "writer"   # the look is the actor's (clip_plan seeds the cast)
+        if req.mode == "none":
+            req.mode = "one"
     if req.mode != "none" and req.look == "own" and not req.look_ru.strip():
         raise HTTPException(400, i18n.L("Опишите внешность героя или выберите «Сценарист»", "Describe the hero's look or pick «Writer»"))
     if req.mode != "none" and req.look == "photo" and not req.photo:
@@ -172,6 +190,7 @@ def start_clip(req: NewClip, pid: Optional[str] = None):
             raise HTTPException(400, i18n.L("Фото не найдено, загрузите его снова", "Photo not found, upload it again"))
         if req.mode != "none" and not model.mmproj:
             raise HTTPException(400, i18n.L(f"Модель {model.name} не видит картинок: выберите другую или уберите фото", f"Model {model.name} can't see pictures: choose another one or remove the photo"))
+    story.eyes_for_actors(req.actors, model)
     card = videomodels.card(req.video_model)
     sing = sing_model(req.sing_model, card)
     a = song.analysis(req.song)
@@ -198,6 +217,9 @@ def start_clip(req: NewClip, pid: Optional[str] = None):
     else:
         folder = projects.folder(pid)
         photo_name = projects.load(pid)["settings"].get("photo")
+    # a library actor is the singer: their picture is the clip's singer photo (not the project's photo - nothing to describe)
+    members = actors.cast_for(req.actors, folder) if cast_actors else []
+    singer = members[0].get("photo") if members else photo_name
     seed = req.seed if req.seed >= 0 else random.randrange(100000)
     n = len(clip.scenes(a, song.lines(req.song), ex0, ex1, min(card.max_seconds, videomodels.card(sing or card.id).max_seconds),
                         looks.scene_rules(choice) if choice["delivery"] != looks.AUTO else None))
@@ -208,7 +230,7 @@ def start_clip(req: NewClip, pid: Optional[str] = None):
     lyrics_s = 0 if song.recognised(req.song) or not req.lyrics else 40
     writer_s = timings.writer_seconds(model.name, n, 10 + 4 * n) + (10 if photo else 0)
     group_s = 25 if people and req.frames and req.places else 0
-    singer_s = 20 if people and not photo_name and req.draw_singer else 0
+    singer_s = 20 if people and not singer and req.draw_singer else 0
     places_s = lambda k: places.estimate(k) if group_s else 0  # noqa: E731
     # a look drawn by every frame (looks.needs_frame; the writer's pick known once it decided): a video without people too
     frames_s = lambda k: frames.estimate(k) if (people or looks.needs_frame(choice)) and req.frames else 0  # noqa: E731
@@ -239,7 +261,11 @@ def start_clip(req: NewClip, pid: Optional[str] = None):
 
     async def write(note: str, lines: list[dict]) -> Optional[dict]:
         """The plan cut on the song and written (None: the skeleton, saved unwritten)."""
-        plan = clip_plan(req, a, lines, ex0, ex1, card, sing, choice, seed, model.id, title, photo_name)
+        plan = clip_plan(req, a, lines, ex0, ex1, card, sing, choice, seed, model.id, title, singer, members)
+        if req.items:   # the Library items: their photos copied in, the writer and the frames read them
+            from . import items
+            plan["items"] = items.items_for(req.items, folder)
+            items.dress(plan)
         if req.scenes != "all":
             # the skeleton: the scenes cut on the song, nothing written - the user writes their scenes on the board,
             # «Написать остальные» (clip_write) writes the rest
@@ -255,7 +281,7 @@ def start_clip(req: NewClip, pid: Optional[str] = None):
             p["clip"]["lyrics_error"] = note
         cur = projects.load(pid)
         cur["plan"] = check.plan(p)
-        cur["name"] = p.get("title_ru") or cur.get("name")
+        projects.fill_title(cur, p.get("title_ru"), title, (p.get("clip") or {}).get("name") or "")
         projects.save(cur)
         return p
 
@@ -268,20 +294,20 @@ def start_clip(req: NewClip, pid: Optional[str] = None):
             # the same flat or street from scene to scene, not a new one from the words each time
             await group_places(job, pid)
             ahead(job, places_s(len(projects.load(pid)["plan"].get("places") or [])), singer_s, frames_s(len(p["scenes"])))
-        if req.mode != "none" and not photo_name and req.draw_singer and (p.get("cast") or [{}])[0].get("en"):
+        if req.mode != "none" and not singer and req.draw_singer and (p.get("cast") or [{}])[0].get("en"):
             from . import hero
-            if not picture.problem():   # one face for every singing scene (LTX holds none from words)
+            why = picture.problem()   # the chosen model can't draw: said on the clip, never drawn by another one
+            if not why:   # one face for every singing scene (LTX holds none from words)
                 try:
                     await hero.draw(job, pid, 0)
                 except EngineError as e:
-                    cur = projects.load(pid)
-                    cur["plan"].setdefault("clip", {})["draw_error"] = str(e)
-                    projects.save(cur)
+                    why = str(e)
+            note(pid, "draw_error", why)
         if req.mode != "none" and req.frames and req.places:
             await draw_places(job, pid)
         plan = projects.load(pid)["plan"]
-        if req.frames and (req.mode != "none" or looks.needs_frame(plan)) and not picture.edit_problem():
-            ahead(job, frames_s(sum(1 for s in plan["scenes"] if frames.can_draw(plan, s))))
+        if req.frames and (req.mode != "none" or looks.needs_frame(plan)):
+            ahead(job, frames_s(sum(1 for s in plan["scenes"] if frames.auto_draw(plan, s))))
             await draw_frames(job, pid, lambda k: ahead(job, frames_s(k)))
         return {"project": pid}
 
@@ -312,42 +338,62 @@ async def decide_look(client, choice: dict, lines: list[dict], seed: int) -> Non
 
 
 def clip_plan(req: NewClip, a: song.Analysis, lines: list[dict], ex0: float, ex1: float, card: videomodels.Card, sing: str,
-              choice: dict, seed: int, model_id: str, title: str, photo_name: Optional[str]) -> dict:
+              choice: dict, seed: int, model_id: str, title: str, photo_name: Optional[str], cast: Optional[list[dict]] = None) -> dict:
     """A clip's plan before the writer: the scenes cut on the song, the shot kinds (singing, inserts), the look, the
     singing scenes' model and the singer's photo. «Расписать клип», «Песня → клип» and the graph's «Сценарист клипа»
-    all make it here."""
+    all make it here. `cast`: the heroes given from the actor library (actors.cast_member), kept by the writer."""
     # every scene must fit the model that may shoot it: WAN's 5 s scene would play short and slip the cuts after it
     slots = clip.scenes(a, lines, ex0, ex1, min(card.max_seconds, videomodels.card(sing or card.id).max_seconds), looks.scene_rules(choice))
-    plan = writer.new_clip_plan(req.idea, req.mode, "", {"song": req.song, "name": title, "from": ex0, "to": ex1,
-                                                         "bpm": a.bpm, "bar_s": a.bar_s}, slots, seed, model_id)
-    plan.update({k: choice[k] for k in looks.KEYS if k in choice})
-    # the singing scenes' model and the singer's photo ride in the plan: clip_shot gives them to every scene that
-    # sings - now, so the writer reads the photo, and whenever a rewrite makes a scene sing
-    # the song's language (prompts.voices: she sings in it, whatever the storyboard's texts are in)
-    plan["clip"].update(sing_model=sing or None, photo=photo_name if req.mode != "none" else None,
-                        lang=(song.recognised(req.song) or {}).get("language") or None)
-    plan["video"] = card.id
-    plan["ref_photo"] = req.mode != "none"   # the singer's photo (given or drawn) holds the face on H3 (Ref2VA) too
-    for s in plan["scenes"]:
-        writer.clip_shot(plan, s, s.get("shot"))
+
+    def make(slots: list[dict]) -> dict:
+        plan = writer.new_clip_plan(req.idea, req.mode, "", {"song": req.song, "name": title, "from": ex0, "to": ex1,
+                                                             "bpm": a.bpm, "bar_s": a.bar_s}, slots, seed, model_id)
+        plan.update({k: choice[k] for k in looks.KEYS if k in choice})
+        # the singing scenes' model and the singer's photo ride in the plan: clip_shot gives them to every scene that
+        # sings - now, so the writer reads the photo, and whenever a rewrite makes a scene sing
+        # the song's language (prompts.voices: she sings in it, whatever the storyboard's texts are in)
+        plan["clip"].update(sing_model=sing or None, photo=photo_name if req.mode != "none" else None,
+                            lang=(song.recognised(req.song) or {}).get("language") or None)
+        plan["video"] = card.id
+        plan["ref_photo"] = req.mode != "none"   # the singer's photo (given or drawn) holds the face on H3 (Ref2VA) too
+        return plan
+
+    plan = make(slots)
     if req.faceless and req.mode != "none":
         # the scenes with the least voice become inserts, their kind fixed (shot_user) - the writer is told it and
         # writes a detail with no face: asked in words, a small writer still sang in 11 of 12 (2026-11-02). The
-        # share is the delivery's («Подача»: a concert has fewer, a lyric video more)
-        for s in faceless(plan["scenes"], round(len(plan["scenes"]) * looks.insert_share(plan, req.faceless))):
+        # share is the delivery's («Подача»: a concert has fewer, a lyric video more). An insert is at most
+        # clip.INSERT_MAX: a longer scene picked gives its first or last bars to it, the rest is the singer's
+        # (rules_v 11, 2026-12-11: a 6.2 s puddle almost still, twice a clip)
+        picked = {s["index"] for s in faceless(plan["scenes"], round(len(plan["scenes"]) * insert_share(plan, req.faceless)))}
+        plan = make(clip.short_inserts(slots, picked, a, lines, ex0))
+    for s in plan["scenes"]:
+        writer.clip_shot(plan, s, s.get("shot"))
+    for s in plan["scenes"]:
+        if s.pop("insert", False):
             writer.clip_shot(plan, s, "insert")
             s["shot_user"] = True
     plan["clip"]["story"] = req.story
     if req.mode != "none" and req.look == "own":   # «Опишу сам»: kept, only put into English (writer.write_clip)
         plan["cast"] = [{"gender": req.gender if req.gender in writer.GENDERS else "female", "age": 25, "ru": req.look_ru.strip(),
                          "outfit_ru": "", "en": "", "outfit_en": "", "ru_dirty": True, "from_user": True}]
+    if cast and req.mode != "none":   # library actors: their looks and pictures (character 1's is the singer's photo above)
+        plan["cast"] = [dict(c) for c in cast]
     return plan
+
+
+def insert_share(plan: dict, asked: float) -> float:
+    """The share of a clip's scenes fixed as inserts: the delivery's (looks.insert_share), and since rules_v 8 never more
+    than the caller's - the music video's 0.5 had made 3 inserts of 6 over the autopilot's 0.3 (2026-12-10, test 04)."""
+    share = looks.insert_share(plan, asked)
+    return min(share, asked) if int(plan.get("rules_v") or 0) >= 8 else share
 
 
 def faceless(scenes: list[dict], k: int) -> list[dict]:
     """The k scenes to make inserts: the least voice first, never two neighbours while it can be helped - a piece sung
-    from end to end (every voice 1.0) took the first five in a row, the clip opened with ten seconds without her."""
-    order = sorted(scenes, key=lambda x: (float(x.get("voice") or 0), x["index"]))
+    from end to end (every voice 1.0) took the first five in a row, the clip opened with ten seconds without her. The
+    first scene goes last among those with as much voice: a piece that opens singing opens on the singer (2026-12-10)."""
+    order = sorted(scenes, key=lambda x: (float(x.get("voice") or 0), x["index"] == 0, x["index"]))
     picked: list[dict] = []
     for apart in (True, False):
         for s in order:
@@ -358,21 +404,35 @@ def faceless(scenes: list[dict], k: int) -> list[dict]:
     return picked
 
 
-def note(pid: str, key: str, msg: str) -> None:
-    """A stage that failed without stopping the autopilot, said where the project shows it: on a clip, in its own
-    plan["clip"]; a story from text («Сделать ролик», autopilot.py), in project["autopilot"]["notes"]."""
+def note(pid: str, key: str, msg: Optional[str]) -> None:
+    """A stage that failed or was left out without stopping the autopilot, said where the project shows it
+    (BoardView.vue): on a clip, in its own plan["clip"]; a story from text («Сделать ролик», autopilot.py), in
+    project["autopilot"]["notes"]. None: the stage went well this time, the old note goes."""
     cur = projects.load(pid)
     if isinstance(cur["plan"].get("clip"), dict):
-        cur["plan"]["clip"][key] = msg
+        at = cur["plan"]["clip"]
+    elif msg is None:
+        at = (cur.get("autopilot") or {}).get("notes") or {}
     else:
-        cur.setdefault("autopilot", {}).setdefault("notes", {})[key] = msg
+        at = cur.setdefault("autopilot", {}).setdefault("notes", {})
+    if at.get(key) == msg:
+        return
+    if msg is None:
+        del at[key]
+    else:
+        at[key] = msg
     projects.save(cur)
 
 
 async def group_places(job: jobs.Job, pid: str) -> None:
     """«Места»: the writer groups the scenes into a few places; a failure is noted on the clip (the frames are drawn
-    without places then)."""
-    from . import places
+    without places then). Every new scene starting from the user's own picture: nothing to do (a place is only a drawn
+    frame's second picture) - «Оживить фото» of one shot spent ~35 s on grouping and painting the place of the user's
+    photo (2026-12-10, test 02). The heroes' pictures may still come (a clip's singer is drawn after this): not asked."""
+    from . import frames, places
+    plan = projects.load(pid).get("plan") or {}
+    if not any(s.get("kind") == "new" and not frames.users_start(plan, s) for s in plan.get("scenes") or []):
+        return
     try:
         job.progress["stage"] = "grouping"
         await places.group(pid)
@@ -380,33 +440,43 @@ async def group_places(job: jobs.Job, pid: str) -> None:
         note(pid, "places_error", str(e))
 
 
-async def draw_places(job: jobs.Job, pid: str) -> None:
-    """Krea paints the places gathered (none gathered, or no Krea: nothing to do); a failure is noted on the clip."""
+async def draw_places(job: jobs.Job, pid: str, ids: Optional[list[str]] = None) -> None:
+    """The model of the pictures from words paints the places gathered (none gathered: nothing to do; `ids`: these
+    again, their words changed); a failure, or a
+    model that can't draw, is noted on the clip."""
     from . import places
-    if picture.problem() or not projects.load(pid)["plan"].get("places"):
+    if not projects.load(pid)["plan"].get("places"):
         return
-    try:
-        await places.draw(job, pid)
-    except EngineError as e:
-        note(pid, "places_error", str(e))
+    why = picture.problem()
+    if not why:
+        try:
+            await places.draw(job, pid, ids)
+        except EngineError as e:
+            why = str(e)
+    note(pid, "places_error", why)
 
 
-async def draw_frames(job: jobs.Job, pid: str, ahead=lambda n: None) -> None:
+async def draw_frames(job: jobs.Job, pid: str, ahead=lambda n: None, only: Optional[list[int]] = None) -> None:
     """Every scene with the singer starts from its own frame: her face from the photo in the scene's place (frames.py) -
     the singing scenes no longer all start from the one portrait. Then «перерисовать непохожие»: a frame whose face is
     not the singer's would be her face in the shot - one more round for those, a new frame kept only when it is closer
-    to her. `ahead(n)`: n more frames to come (the job's estimate). No FLUX.2 Klein: nothing to do."""
+    to her. `ahead(n)`: n more frames to come (the job's estimate). `only`: these scenes' frames, the others stay as they
+    are (the autopilot going on: the frames missing and out of date). The model by reference can't draw: noted on the clip."""
     from . import frames
     plan = projects.load(pid)["plan"]
-    if picture.edit_problem() or not any(frames.can_draw(plan, s) for s in plan.get("scenes") or []):
+    if not any(frames.auto_draw(plan, s) for s in plan.get("scenes") or []):
         return   # nobody in the video, or no scene to draw a frame for
+    if why := picture.edit_problem():
+        note(pid, "frames_error", why)
+        return
     job.progress["stage"] = "frames"
     try:
-        await frames.draw_many(job, pid)
-        if (bad := frames.unlike(projects.load(pid)["plan"])):
+        await frames.draw_many(job, pid, only)
+        if (bad := [i for i in frames.unlike(projects.load(pid)["plan"]) if only is None or i in only]):
             ahead(2 * len(bad))
             job.progress["stage"] = "unlike"
             await frames.draw_many(job, pid, bad, better=True)
+        note(pid, "frames_error", None)
     except EngineError as e:
         note(pid, "frames_error", str(e))
 
@@ -440,8 +510,7 @@ def clip_write(pid: str):
         timings.record_writer(p.get("writer") or {}, len(left))
         cur = projects.load(pid)
         cur["plan"] = check.plan(p)
-        if p.get("title_ru") and cur.get("name") in ("", None, (cur["plan"].get("clip") or {}).get("name")):
-            cur["name"] = p["title_ru"]
+        projects.fill_title(cur, p.get("title_ru"), (cur["plan"].get("clip") or {}).get("name") or "")
         projects.save(cur)
         return {"project": pid}
 

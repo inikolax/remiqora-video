@@ -42,6 +42,30 @@ else:   # outside Windows (development): a file only its owner reads
         return data
 
 
+SEALED = b"DPAPI1:"   # a sealed secret file starts with this (the HF token; tools/install_models.py reads it too)
+
+
+def seal_file(f: Path, secret: str) -> None:
+    """A secret into a file only this Windows user can read back (DPAPI); the owner's mode 600 elsewhere."""
+    f.write_bytes(SEALED + _dpapi(secret.strip().encode("utf-8"), True))
+    if sys.platform != "win32":
+        os.chmod(f, 0o600)
+
+
+def unseal_file(f: Path) -> Optional[str]:
+    """seal_file's secret; a file from before (the plain text) as it is; None: none, or not this user's."""
+    try:
+        raw = f.read_bytes()
+    except OSError:
+        return None
+    try:
+        if raw.startswith(SEALED):
+            return _dpapi(raw[len(SEALED):], False).decode("utf-8").strip() or None
+        return raw.decode("utf-8").strip() or None
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
 def save(provider: str, key: str) -> None:
     f = _file(provider)
     f.write_bytes(_dpapi(key.strip().encode("utf-8"), True))

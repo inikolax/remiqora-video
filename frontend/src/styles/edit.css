@@ -26,6 +26,7 @@ body.edit .head { flex: none; }
 .eb-state.error { --st: var(--bad); }
 .eb-state.building { --st: var(--accent-hi); }
 .eb-build { flex: none; width: auto; min-height: 40px; padding: 0 18px; gap: 8px; border-radius: 10px; font-size: 15px; }
+.eb-build { white-space: nowrap; }   /* «Собрать ролик ~3 мин» on one line, a phone too */
 .eb-build small { font-size: 12.5px; font-weight: 400; opacity: .85; }
 .eb-tools { flex: none; display: flex; align-items: center; gap: 4px; }
 .eb-tools .ghost { text-decoration: none; }

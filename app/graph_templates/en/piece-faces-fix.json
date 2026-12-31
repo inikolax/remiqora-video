@@ -1,0 +1,64 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 300,
+ "name": "Fix faces",
+ "about": "«Faces» sharpens the far faces of a shot scene.",
+ "nodes": [
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Your scene",
+    "text": "Realistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene: a wide town square by day; an adult woman, about 28, in a long green coat, small in the frame.\n\nCamera: wide full-body shot, static camera.\n\nTimeline:\n[0s-3s] She walks toward the camera.\n[3s-5s] She stops by a fountain.\n\nAudio: footsteps, water, voices."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Your scene",
+    "takes": [
+     8101
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "ff",
+   "type": "facefix",
+   "position": {
+    "x": 720,
+    "y": 0
+   },
+   "data": {
+    "title": "Faces",
+    "mode": "far"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "p1-text-s1-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s1-clip-ff-clip",
+   "source": "s1",
+   "sourceHandle": "clip",
+   "target": "ff",
+   "targetHandle": "clip"
+  }
+ ]
+}

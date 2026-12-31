@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from .. import config, i18n
+from .. import config, fsio, i18n
 from ..engine import remote, winjob
 from ..engine.comfy import COMFY
 from ..engine.errors import EngineError
@@ -230,11 +230,11 @@ def _start_failed(code: int) -> str:
                       f"(Smart App Control), а у этой сборки llama.cpp нет цифровой подписи ({server}). Выключать защиту не "
                       f"нужно: установите LM Studio (бесплатно; запускать её не придётся) — после перезапуска студия сама "
                       f"возьмёт её подписанный движок; или положите подписанную сборку в tools\\llama и перезапустите студию, "
-                      f"или укажите её путь в «Модели и настройки» → «Инструменты».",
+                      f"или укажите её путь в «Настройки» → «Папки и инструменты».",
                       f"Windows did not let llama-server start: Smart App Control is on, and this llama.cpp build has no "
                       f"digital signature ({server}). No need to turn the protection off: install LM Studio (free; you won't "
                       f"have to run it) and after a restart the studio takes its signed engine by itself; or put a signed "
-                      f"build into tools\\llama and restart the studio, or give its path in «Models and settings» → «Tools».")
+                      f"build into tools\\llama and restart the studio, or give its path in «Settings» → «Folders and tools».")
     if code & 0xFFFFFFFF == NO_DLL:
         return i18n.L(f"llama-server не нашёл свои библиотеки ({server}): рядом с ним должны лежать DLL его сборки "
                       f"(ggml, llama, для видеокарты — cudart и cublas).",
@@ -261,23 +261,31 @@ def _log_tail(n: int = 20) -> str:
         return ""
 
 
+def _wait_quietly(p: subprocess.Popen, timeout: float) -> None:
+    try:
+        p.wait(timeout)
+    except subprocess.TimeoutExpired:
+        pass
+
+
 class LlamaServer:
     def __init__(self) -> None:
         self.proc: Optional[subprocess.Popen] = None
         self.model: Optional[LlmModel] = None
         self._job = None
+        self.ready = False   # it answered /health: a start that was cancelled mid-load is not ready
 
     @property
     def pid(self) -> Optional[int]:
         return self.proc.pid if self.proc and self.proc.poll() is None else None
 
     async def start(self, m: LlmModel) -> None:
-        if self.pid and self.model and self.model.path == m.path:
+        if self.pid and self.ready and self.model and self.model.path == m.path:
             return
         await self.stop()
         if not config.LLAMA_SERVER_BIN.exists():
-            raise LLMError(i18n.L(f"Нет llama-server: {config.LLAMA_SERVER_BIN} («Модели и настройки» или LLAMA_SERVER_BIN в .env)",
-                                      f"No llama-server: {config.LLAMA_SERVER_BIN} («Models and settings» or LLAMA_SERVER_BIN in .env)"))
+            raise LLMError(i18n.L(f"Нет llama-server: {config.LLAMA_SERVER_BIN} («Настройки» или LLAMA_SERVER_BIN в .env)",
+                                      f"No llama-server: {config.LLAMA_SERVER_BIN} («Settings» or LLAMA_SERVER_BIN in .env)"))
         if await asyncio.to_thread(_port_open):
             raise LLMError(i18n.L(f"Порт {config.LLM_PORT} занят другим процессом (LLM_PORT в .env)",
                                       f"Port {config.LLM_PORT} is taken by another process (LLM_PORT in .env)"))
@@ -290,34 +298,43 @@ class LlamaServer:
             cmd += ["--mmproj", str(m.mmproj)]
         log = open(config.LLM_LOG, "w", encoding="utf-8", errors="replace")
         _quiet_errors()
-        self.proc = subprocess.Popen(cmd, cwd=config.LLAMA_SERVER_BIN.parent, stdout=log, stderr=subprocess.STDOUT, env=_env(config.LLAMA_SERVER_BIN),
-                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        log.close()
+        try:
+            self.proc = subprocess.Popen(cmd, cwd=config.LLAMA_SERVER_BIN.parent, stdout=log, stderr=subprocess.STDOUT, env=_env(config.LLAMA_SERVER_BIN),
+                                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        finally:
+            log.close()
         self._job = winjob.kill_with_us(self.proc.pid)
-        self.model = m
+        self.model, self.ready = m, False
         t0 = time.time()
-        while time.time() - t0 < START_TIMEOUT:
-            if self.proc.poll() is not None:
-                code = self.proc.returncode
-                await self.stop()
-                raise LLMError(_start_failed(code))
-            if await asyncio.to_thread(_healthy):
-                return
-            await asyncio.sleep(0.5)
+        try:
+            while time.time() - t0 < START_TIMEOUT:
+                if self.proc.poll() is not None:
+                    code = self.proc.returncode
+                    await self.stop()
+                    raise LLMError(_start_failed(code))
+                if await asyncio.to_thread(_healthy):
+                    self.ready = True
+                    return
+                await asyncio.sleep(0.5)
+        except BaseException:   # cancelled while the model loads: no half-started server stays behind
+            await self.stop()
+            raise
         await self.stop()
         raise LLMError(i18n.L(f"llama-server не поднялся за {START_TIMEOUT} с. Журнал: data\\llama-server.log",
                               f"llama-server did not come up in {START_TIMEOUT} s. Log: data\\llama-server.log"))
 
     async def stop(self) -> None:
-        p, self.proc, self.model = self.proc, None, None
-        if p and p.poll() is None:
-            p.terminate()
-            try:
-                await asyncio.to_thread(p.wait, 10)
-            except subprocess.TimeoutExpired:
+        """Cancellation-safe: the process is killed and its job handle closed whatever happens to the caller."""
+        p, job = self.proc, self._job
+        self.proc, self.model, self._job, self.ready = None, None, None, False
+        try:
+            if p and p.poll() is None:
+                p.terminate()
+                await asyncio.shield(asyncio.to_thread(_wait_quietly, p, 10))
+        finally:
+            if p and p.poll() is None:
                 p.kill()
-        winjob.close(self._job)
-        self._job = None
+            winjob.close(job)
 
 
 class RemoteLlama:
@@ -395,6 +412,12 @@ def _post_cloud(path: str, body: dict, timeout: float = 600) -> dict:
     raise LLMError(i18n.L("Сценарист в облаке не ответил", "The writer in the cloud did not answer"))
 
 
+def _unreachable(e: Exception) -> "LLMError":
+    why = getattr(e, "reason", None) or e
+    return LLMError(i18n.L(f"llama-server не отвечает ({why}). Журнал: data\\llama-server.log",
+                           f"llama-server does not answer ({why}). Log: data\\llama-server.log"))
+
+
 def _post(path: str, body: dict, timeout: float = 600) -> dict:
     if cloud():
         return _post_cloud(path, body, timeout)
@@ -404,6 +427,8 @@ def _post(path: str, body: dict, timeout: float = 600) -> dict:
             return json.load(r)
     except urllib.error.HTTPError as e:
         raise LLMError(f"llama-server {e.code}: {e.read().decode('utf-8', 'replace')[:500]}") from e
+    except (urllib.error.URLError, OSError) as e:   # refused (WinError 10061), reset, timed out
+        raise _unreachable(e) from e
 
 
 # ---------- the writer's thinking, live ----------
@@ -498,6 +523,8 @@ def _post_stream(path: str, body: dict, on_piece, timeout: float = 600) -> dict:
                 finish = ch.get("finish_reason") or finish
     except urllib.error.HTTPError as e:
         raise LLMError(f"llama-server {e.code}: {e.read().decode('utf-8', 'replace')[:500]}") from e
+    except (urllib.error.URLError, OSError) as e:   # refused (WinError 10061), reset, timed out
+        raise _unreachable(e) from e
     text = sp.finish()
     return {"choices": [{"message": {"content": text, "reasoning_content": "".join(reasoning) + "".join(sp.thought)},
                          "finish_reason": finish}]}
@@ -624,7 +651,7 @@ class Client:
         cache = config.LLM_CACHE / f"{key}.json"
         progress = THINK.get()
         thoughts = Thoughts(progress, step, asyncio.get_running_loop()) if progress is not None else None
-        if use_cache and cache.exists():
+        if use_cache and (hit := _read_cache(cache)) is not None:
             self.cached += 1
             if thoughts:   # no live thinking for a cached answer: the one saved with it, if any
                 try:
@@ -632,7 +659,7 @@ class Client:
                 except OSError:
                     saved = ""
                 thoughts.end(saved)
-            return json.loads(cache.read_text(encoding="utf-8"))
+            return hit
 
         content: list[dict] | str = user
         if imgs:
@@ -679,13 +706,21 @@ class Client:
                                           f"{self.model.name} cut its answer short twice: {why}. Try again or another model. {start}")) from e
                 self.retries += 1
                 body = {**body, "seed": seed + 7919}
-        cache.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        fsio.write_text(cache, json.dumps(data, ensure_ascii=False, indent=1))
         if thoughts and thought.strip():   # a job's thinking, beside the answer, not in it: the cached answer stays what it was
             try:
-                _think_file(cache).write_text(thought.strip()[-THINK_TAIL:], encoding="utf-8")
+                fsio.write_text(_think_file(cache), thought.strip()[-THINK_TAIL:])
             except OSError:
                 pass
         return data
+
+
+def _read_cache(p: Path):
+    """A cached answer, or None: missing, or broken (a write cut short before writes were atomic) - then asked again."""
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
 
 
 _depth = {"n": 0, "model": None}
@@ -705,10 +740,10 @@ async def session(model_id: Optional[str] = None):
             _depth["n"] -= 1
         return
     await COMFY.free()
-    await SERVER.start(m)
     outer = _depth["n"] == 0
     _depth.update(n=_depth["n"] + 1, model=m.path)
     try:
+        await SERVER.start(m)   # inside: a start cancelled mid-load is stopped below like a finished session
         yield Client(m)
     finally:
         _depth["n"] -= 1

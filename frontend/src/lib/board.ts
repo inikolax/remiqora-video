@@ -114,12 +114,12 @@ export const rewritten = reactive<Record<string, Before>>({})   // `${project}:$
 const beforeKey = (pid: string, s: Scene) => `${pid}:${s.id || `#${s.index}`}`
 export const canUndoRewrite = (s: Scene) => !!P.proj && !!rewritten[beforeKey(P.proj.id, s)]?.done
 export const forgetRewrite = (s: Scene) => { if (P.proj) delete rewritten[beforeKey(P.proj.id, s)] }
-export async function rewriteScene(s: Scene, how: 'variant' | 'improve') {
+export async function rewriteScene(s: Scene, how: 'variant' | 'improve', note = '') {
   const pid = P.proj!.id, k = beforeKey(pid, s)
   const fields = Object.fromEntries(REWRITE_KEYS.map((x) => [x, s[x] === undefined ? undefined : JSON.parse(JSON.stringify(s[x]))]))
   rewritten[k] = { done: false, n: s.index + 1, fields }
   if (how === 'variant') { Object.assign(s, { locked: false, source: 'llm' }); scheduleSave() }   // the writer's again, not pinned
-  const job = await rewrite(how, [s.index])
+  const job = await rewrite(how, [s.index], note)
   if (job) rewritten[k].job = job.id
   else delete rewritten[k]
 }
@@ -238,7 +238,7 @@ export function whoShort(p: Plan, s: Scene) {
   return who.length ? ` · ${who.length === (p.cast || []).length ? t('board.whoAll') : t('board.whoSome', { who: who.join(', ') })}` : ''
 }
 // the lab's template, and a continuation starts from the previous scene's last frame
-export const rawTemplate = (s: Scene) => (s.kind === 'continue' ? 'Continue seamlessly from <Picture 1>.\n\n' : '') + `Realistic live-action cinematic look, soft natural light, shallow depth of field, film grain.
+export const rawTemplate = (s: Scene) => (s.kind === 'continue' ? 'Continue seamlessly from <Picture 1>.\n\n' : '') + `Realistic live-action cinematic look, soft natural light, shallow depth of field.
 
 Scene: ...
 

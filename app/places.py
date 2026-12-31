@@ -143,9 +143,14 @@ def gather(plan: dict, got: list[dict]) -> None:
         raise EngineError(i18n.L("Сценарист не собрал места — попробуйте ещё раз", "The writer gathered no places - try again"))
 
 
-def assign(plan: dict, s: dict, place: Optional[str]) -> None:
-    """A scene put in a place by hand (None: none)."""
-    if place and by_id(plan, place) and s.get("kind") == "new":
+def assign(plan: dict, s: dict, place: Optional[str], words: bool = False) -> None:
+    """A scene put in a place by hand (None: none). `words` (the scene's «Где» token): a place other than the scene's
+    before puts its words into the scene's place line too (`place_en`), so the prompt says the place the frame is drawn
+    in - check.plan rebuilds the prompt from it, no writer needed."""
+    x = by_id(plan, place) if place else None
+    if x and s.get("kind") == "new":
+        if words and s.get("place") != place and (x.get("en") or "").strip():
+            s["place_en"] = x["en"].strip()
         s["place"] = place
     else:
         s.pop("place", None)
@@ -156,7 +161,11 @@ def prompt_of(plan: dict, x: dict) -> str:
     """Krea's prompt: the place as an empty set, seen whole - the reference every scene's frame takes its walls,
     materials and light from. Not the video's style: it often dresses the hero («deep blue velvet, embroidery») and Krea
     paints her into the place (2026-10-29, three places of three); the place's words carry its light and colors, and
-    the frame gets the style from its own prompt."""
+    the frame gets the style from its own prompt. From rules_v 12 its signs are lights (model_prompts.no_signs): the
+    frames copy the place, its gibberish letters with it."""
+    if int(plan.get("rules_v") or 0) >= 12:
+        from .planner.model_prompts import no_signs   # lazy: the planner imports the studio's modules
+        x = dict(x, en=no_signs(x.get("en") or ""))
     if looks.needs_frame(plan):   # a look drawn by every frame: the place painted in its technique (the look's own words)
         frag = looks.look_of(plan)["style_en"]
         return (f"{frag[:1].upper()}{frag[1:]}, not a photograph. An establishing shot of an empty location with nobody in "
@@ -196,7 +205,7 @@ async def draw(job: jobs.Job, pid: str, ids: Optional[list[str]] = None, seed: O
             continue
         sd = seed if seed is not None else random.randrange(1, 2**31 - 1)
         name = f"{PREFIX}{xid}_{sd}.png"
-        await picture.generate(job, prompt_of(cur["plan"], x), sd, w, h, projects.folder(pid) / name, picture.project_loras(cur["settings"], "krea"))
+        await picture.generate(job, prompt_of(cur["plan"], x), sd, w, h, projects.folder(pid) / name, picture.project_loras(cur, "krea"))
         cur = projects.load(pid)
         x = by_id(cur["plan"], xid)
         if not x:   # gone meanwhile

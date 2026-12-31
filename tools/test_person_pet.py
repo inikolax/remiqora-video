@@ -65,7 +65,7 @@ def scene(beat):
             "to_en": "", "sound_en": "", "ru": "Робот-пылесос катится к окну и мигает огоньком"}
 
 
-check(writer.RULES_V == 5, "RULES_V is 5")
+check(writer.RULES_V >= 6, "RULES_V is 6 or later")
 check(writer.CLIP_NONPERSON in writer._clip_rules(plan(5, [ROBOT])), "v5 robot clip: the non-person singing rule is added")
 check(writer.CLIP_NONPERSON not in writer._clip_rules(plan(5, [GIRL])), "v5 person clip: no extra rule")
 check(writer._clip_rules(plan(4, [ROBOT])) == writer._clip_rules(plan(4, [GIRL])), "v4 robot clip: rules byte-identical to a person's")

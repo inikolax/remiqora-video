@@ -5,6 +5,7 @@ import { reactive } from 'vue'
 import { api, post } from './api'
 import { S, banner, onJobEnd } from './store'
 import type { Job, Project } from './types'
+import type { FlowStep, ProjectFlow } from './flow'
 import router from '../router'
 import { t } from '../i18n'
 
@@ -13,8 +14,10 @@ export const P = reactive({
   est: null as Record<string, any> | null,   // how long «Снять ролик» takes for each quality, knowing the cache
   sel: 0,
   picked: [] as number[],   // several scenes picked at once (Ctrl / Shift, an episode's number): the group panel
-  view: '' as '' | 'grid' | 'frame' | 'script' | 'clip',   // the board's centre: the frame of the scene or the script; '' - by the shots
-  tab: 'scenes' as 'scenes' | 'cast' | 'places' | 'song' | 'video',
+  view: '' as '' | 'rows' | 'grid' | 'frame' | 'script' | 'clip' | 'song',   // «Сценарий»'s centre: the frame of the scene, the script, a clip's song; '' - by the shots
+  // the step of the six whose panel is open (lib/flow.ts; the address keeps it as ?step=)
+  tab: 'script' as FlowStep,
+  flow: null as ProjectFlow | null,   // the six steps' states (GET /api/projects/{pid}/flow, app/flow.py), loaded with the estimate
   showEn: false, editLook: false, openEn: false,
   after: null as null | { job: string; pid: string; quality?: string },   // a render waiting for the prompts of edited scenes (startRender)
   saveState: '' as '' | 'saving' | 'saved' | 'error',   // the board's save, said quietly in its bar
@@ -83,15 +86,20 @@ function adopt(fresh: Project, from: Snap | null = base, pend: Parts | null = sa
   base = snap(fresh)
 }
 
+let openSeq = 0
 export async function openProject(id: string) {
-  if (P.proj && P.proj.id === id) return
+  const seq = ++openSeq
+  // the same project again: a job may have ended while the screen was away - read it anew, edits pending stay on top
+  if (P.proj && P.proj.id === id) { await reloadProject(); return }
   if (P.proj && saving) await flushSave()   // the other project's edits go out first
   const fresh = await api<Project>(`/api/projects/${id}`)
+  if (seq !== openSeq) return   // a later open (another project) is the one the page waits for
   adopt(fresh)
   P.saveState = ''
   P.sel = 0
   P.picked = []
-  P.tab = 'scenes'
+  P.tab = 'script'
+  P.flow = null
   await loadEstimate()
 }
 // the project again from the server (a job of it ended): edits not saved yet stay on top, and go out as they would
@@ -105,8 +113,15 @@ export async function reloadProject() {
   await loadEstimate()
 }
 export async function loadEstimate() {
-  if (!P.proj || !P.proj.plan) { P.est = null; return }
-  try { P.est = await api(`/api/projects/${P.proj.id}/estimate`) } catch { P.est = null }
+  const pid = P.proj?.id
+  if (!pid) return
+  // the six steps' states follow every save and every job's end, as the estimate does (a project without a storyboard
+  // yet has them too: «Сценарий» not yet)
+  const flow = api<ProjectFlow>(`/api/projects/${pid}/flow`).catch(() => null)
+  if (!P.proj!.plan) P.est = null
+  else { try { P.est = await api(`/api/projects/${pid}/estimate`) } catch { P.est = null } }
+  const f = await flow
+  if (P.proj?.id === pid) P.flow = f
 }
 export function scheduleSave(what: 'plan' | 'settings' | 'name' = 'plan') {
   clearTimeout(timer)
@@ -163,9 +178,9 @@ export async function projectCall(method: string, path: string, body?: unknown) 
     return true
   } catch (e) { banner((e as Error).message); return false }
 }
-export async function rewrite(how: string, scenes: number[] = []): Promise<Job | null> {
+export async function rewrite(how: string, scenes: number[] = [], note = ''): Promise<Job | null> {
   await flushSave()
-  try { const job = await post<Job>(`/api/projects/${P.proj!.id}/rewrite`, { how, scenes }); S.jobs = [...S.jobs, job]; return job }
+  try { const job = await post<Job>(`/api/projects/${P.proj!.id}/rewrite`, { how, scenes, ...(note ? { note } : {}) }); S.jobs = [...S.jobs, job]; return job }
   catch (e) { banner((e as Error).message); return null }
 }
 // the scenes whose text was edited after their prompt was written (SceneInspector setRu): the prompt that goes to the

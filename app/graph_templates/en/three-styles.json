@@ -1,0 +1,283 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 126,
+ "name": "One scene, three styles",
+ "about": "The same text with three LoRAs: three looks in a row, to choose yours.",
+ "nodes": [
+  {
+   "id": "note",
+   "type": "note",
+   "position": {
+    "x": 0,
+    "y": -440
+   },
+   "data": {
+    "text": "First: choose a LoRA in each of the three «Style» nodes, rewrite the scene in the three prompts, then «Make the video».\n\n- the scenes share the text and the seed: only the LoRA differs, a fair comparison\n- many LoRAs have a word of their own: the LoRA's card shows it - put it first in that row's prompt\n- no photo here on purpose: a scene from a photo keeps the photo's look, and the LoRA's style does not show\n- until LoRAs are chosen all the scenes look the same; a LoRA must fit the graph's model"
+   }
+  },
+  {
+   "id": "g1",
+   "type": "group",
+   "position": {
+    "x": -20,
+    "y": -60
+   },
+   "data": {
+    "title": "What you give",
+    "w": 700,
+    "h": 1620
+   }
+  },
+  {
+   "id": "g2",
+   "type": "group",
+   "position": {
+    "x": 700,
+    "y": -60
+   },
+   "data": {
+    "title": "Shooting",
+    "w": 340,
+    "h": 1620
+   }
+  },
+  {
+   "id": "g3",
+   "type": "group",
+   "position": {
+    "x": 1060,
+    "y": -60
+   },
+   "data": {
+    "title": "Assembly",
+    "w": 660,
+    "h": 1620
+   }
+  },
+  {
+   "id": "lo1",
+   "type": "lora",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Style A",
+    "items": []
+   }
+  },
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Prompt A",
+    "text": "A young man with dark curly hair in a yellow raincoat stands on a wooden pier by the sea, a lighthouse behind him.\n\nCamera: slow push in.\n\nTimeline:\n[0s-1s] He breathes and looks up.\n[1s-3s] A gust of wind moves his hair and coat, waves splash.\n\nAudio: wind."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 720,
+    "y": 0
+   },
+   "data": {
+    "title": "Style A",
+    "seconds": 3,
+    "takes": [
+     6601
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "lo2",
+   "type": "lora",
+   "position": {
+    "x": 0,
+    "y": 520
+   },
+   "data": {
+    "title": "Style B",
+    "items": []
+   }
+  },
+  {
+   "id": "p2",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 520
+   },
+   "data": {
+    "title": "Prompt B",
+    "text": "A young man with dark curly hair in a yellow raincoat stands on a wooden pier by the sea, a lighthouse behind him.\n\nCamera: slow push in.\n\nTimeline:\n[0s-1s] He breathes and looks up.\n[1s-3s] A gust of wind moves his hair and coat, waves splash.\n\nAudio: wind."
+   }
+  },
+  {
+   "id": "s2",
+   "type": "scene",
+   "position": {
+    "x": 720,
+    "y": 520
+   },
+   "data": {
+    "title": "Style B",
+    "seconds": 3,
+    "takes": [
+     6601
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "lo3",
+   "type": "lora",
+   "position": {
+    "x": 0,
+    "y": 1040
+   },
+   "data": {
+    "title": "Style C",
+    "items": []
+   }
+  },
+  {
+   "id": "p3",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 1040
+   },
+   "data": {
+    "title": "Prompt C",
+    "text": "A young man with dark curly hair in a yellow raincoat stands on a wooden pier by the sea, a lighthouse behind him.\n\nCamera: slow push in.\n\nTimeline:\n[0s-1s] He breathes and looks up.\n[1s-3s] A gust of wind moves his hair and coat, waves splash.\n\nAudio: wind."
+   }
+  },
+  {
+   "id": "s3",
+   "type": "scene",
+   "position": {
+    "x": 720,
+    "y": 1040
+   },
+   "data": {
+    "title": "Style C",
+    "seconds": 3,
+    "takes": [
+     6601
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "j",
+   "type": "join",
+   "position": {
+    "x": 1080,
+    "y": 0
+   },
+   "data": {
+    "title": "Join",
+    "order": [
+     "s1",
+     "s2",
+     "s3"
+    ]
+   }
+  },
+  {
+   "id": "o",
+   "type": "output",
+   "position": {
+    "x": 1400,
+    "y": 0
+   },
+   "data": {
+    "title": "Video",
+    "output": {
+     "size": "1080p",
+     "hdr": false,
+     "fps48": false
+    }
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "p1-text-s1-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "lo1-lora-s1-lora",
+   "source": "lo1",
+   "sourceHandle": "lora",
+   "target": "s1",
+   "targetHandle": "lora"
+  },
+  {
+   "id": "s1-clip-j-clips",
+   "source": "s1",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "p2-text-s2-prompt",
+   "source": "p2",
+   "sourceHandle": "text",
+   "target": "s2",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "lo2-lora-s2-lora",
+   "source": "lo2",
+   "sourceHandle": "lora",
+   "target": "s2",
+   "targetHandle": "lora"
+  },
+  {
+   "id": "s2-clip-j-clips",
+   "source": "s2",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "p3-text-s3-prompt",
+   "source": "p3",
+   "sourceHandle": "text",
+   "target": "s3",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "lo3-lora-s3-lora",
+   "source": "lo3",
+   "sourceHandle": "lora",
+   "target": "s3",
+   "targetHandle": "lora"
+  },
+  {
+   "id": "s3-clip-j-clips",
+   "source": "s3",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "j-video-o-video",
+   "source": "j",
+   "sourceHandle": "video",
+   "target": "o",
+   "targetHandle": "video"
+  }
+ ]
+}

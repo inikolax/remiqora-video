@@ -47,7 +47,7 @@ def vram() -> Optional[dict]:
     try:
         r = subprocess.run(["nvidia-smi", "--query-gpu=memory.used,memory.total,name,utilization.gpu,temperature.gpu",
                             "--format=csv,noheader,nounits"],
-                           capture_output=True, text=True, timeout=5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if r.returncode == 0 and r.stdout.strip():
             used, total, name, load, temp = ([x.strip() for x in r.stdout.splitlines()[0].split(",")] + ["", ""])[:5]
             num = lambda v: int(float(v)) if v.replace(".", "", 1).isdigit() else None   # "[N/A]" -> None

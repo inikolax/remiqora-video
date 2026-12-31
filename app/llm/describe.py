@@ -16,7 +16,7 @@ SYSTEM = """You describe the main person in a photo for a video generation promp
 Write:
 - gender: female, male or other.
 - age: the apparent age as one number; the person is an adult, never under 21.
-- en: one English paragraph, 35-70 words, starting with "a <age>-year-old" and the gender: build, skin tone, face, eyes, hair (color, length, style), notable features (freckles, tattoos, glasses, makeup). Concrete visual words only, no feelings, no story, no camera or lighting. No clothing here: it goes to outfit_en.
+- en: one English paragraph, 35-70 words, starting with "a <age>-year-old" and the gender: build, skin tone, face, eyes, hair (color, length, style), notable features (freckles, tattoos, glasses, makeup). Concrete visual words only, no feelings, no story, no camera or lighting. Only the person: never the picture itself - no studio, backdrop, background, light or shadows, no "photo", "portrait", "editorial", "film still" or "photorealistic", no profession such as "fashion model" (the scenes put the person into their own places and light). No clothing here: it goes to outfit_en.
 - outfit_en: what the person wears, 10-30 words, colors and materials; "" if not visible.
 - ru, outfit_ru: the same descriptions in natural Russian for the user, with every detail of en / outfit_en (ru is a full paragraph, not one word).
 Never write a name, even if you recognize the person. Describe only what is visible."""
@@ -52,7 +52,7 @@ def system_for(kind: str = "person") -> str:
 Write:
 - gender: "other" (female or male only for an animal whose sex is plain to see).
 - age: 0 (age is for people only).
-- en: one English paragraph, 35-70 words: {KIND_LOOK[kind]}. Concrete visual words only, no human words (no face, hair, skin, makeup unless it really has them), no feelings, no story, no camera or lighting.
+- en: one English paragraph, 35-70 words: {KIND_LOOK[kind]}. Concrete visual words only, no human words (no face, hair, skin, makeup unless it really has them), no feelings, no story, no camera or lighting; nothing about the picture itself (no studio, backdrop, background, light, "photo" or "film still").
 - outfit_en: anything it wears or carries as part of its look (a collar, a scarf), 5-20 words; "" if nothing.
 - ru, outfit_ru: the same descriptions in natural Russian for the user, with every detail of en / outfit_en (ru is a full paragraph, not one word).
 Never write a name. Describe only what is visible."""
@@ -98,7 +98,7 @@ async def describe_frame_with(llm: client.Client, image: Path, seed: int = 1) ->
     return {"en": str(d.get("en", "")).strip(), "place_en": str(d.get("place_en", "")).strip()}
 
 
-async def describe(image: Path, model_id: Optional[str] = None, seed: int = 1) -> dict:
+async def describe(image: Path, model_id: Optional[str] = None, seed: int = 1, kind: str = "person") -> dict:
     client.use_lang(i18n.text_name())   # the texts' language (i18n)
     async with client.session(model_id) as llm:
-        return await describe_with(llm, image, seed)
+        return await describe_with(llm, image, seed, kind)

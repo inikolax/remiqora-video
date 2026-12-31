@@ -1,0 +1,187 @@
+{
+ "name": "Remake your own video",
+ "about": "Your video stays the base: the same timing and moves, with another person in it or another look of the picture.",
+ "nodes": [
+  {
+   "id": "note",
+   "type": "note",
+   "position": {
+    "x": 0,
+    "y": -440
+   },
+   "data": {
+    "text": "First: drop your video into «My video» (for H3, from 2 seconds; a piece of 3-4 is best: a long one takes far longer, and the person may stay the same) and a picture of a person into «Reference picture».\n\nWhat happens to the video is decided by the LoRA of the «Remake» node:\n- another person: Character-Swap (H3): face, hair, body and clothing from the picture, the moves from the video (dance by reference too); keep the words «Replace the person» in «What to do»\n- remove a person: Person-Remover (H3) or Clean-Plate (LTX 2.5)\n- 3D or game footage into a real-looking shot: 3DREAL (LTX 2.3); a clay 3D render by a picture: Layout-to-Render (LTX 2.5)\n- colour and quality: Colorization, Restore, Deblur, SDR-to-HDR, Day-To-Night (LTX 2.5)\n- background: Alpha-Gen (LTX 2.5) cuts the figure out of it; a new background from a text is not offered here\n\nFor another variant pick the LoRA in the node and rewrite «What to do»; not every one needs the picture: delete that link then.\n\nOnly your own video or one you have the rights to, with the consent of the people in it."
+   }
+  },
+  {
+   "id": "g1",
+   "type": "group",
+   "position": {
+    "x": -20,
+    "y": -60
+   },
+   "data": {
+    "title": "What you give",
+    "w": 340,
+    "h": 820
+   }
+  },
+  {
+   "id": "g2",
+   "type": "group",
+   "position": {
+    "x": 340,
+    "y": -60
+   },
+   "data": {
+    "title": "Script",
+    "w": 340,
+    "h": 820
+   }
+  },
+  {
+   "id": "g3",
+   "type": "group",
+   "position": {
+    "x": 700,
+    "y": -60
+   },
+   "data": {
+    "title": "Shooting",
+    "w": 340,
+    "h": 820
+   }
+  },
+  {
+   "id": "g4",
+   "type": "group",
+   "position": {
+    "x": 1060,
+    "y": -60
+   },
+   "data": {
+    "title": "Assembly",
+    "w": 660,
+    "h": 820
+   }
+  },
+  {
+   "id": "f",
+   "type": "footage",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "My video",
+    "start": 0,
+    "seconds": 3
+   }
+  },
+  {
+   "id": "ph",
+   "type": "photo",
+   "position": {
+    "x": 0,
+    "y": 420
+   },
+   "data": {
+    "title": "Reference picture"
+   }
+  },
+  {
+   "id": "p",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 300
+   },
+   "data": {
+    "title": "What to do",
+    "text": "Replace the person in <Video 1> with the character in <Picture 1>. Keep the reference character's face, hair, body and clothing. Follow the source performance's pose, gaze and movement. Preserve the place, the light and the camera of <Video 1>."
+   }
+  },
+  {
+   "id": "v",
+   "type": "v2v",
+   "position": {
+    "x": 720,
+    "y": 0
+   },
+   "data": {
+    "title": "Remake",
+    "lora_hint": "character_swap",
+    "strength": 1.0,
+    "seed": 1001
+   }
+  },
+  {
+   "id": "j",
+   "type": "join",
+   "position": {
+    "x": 1080,
+    "y": 0
+   },
+   "data": {
+    "title": "Join",
+    "order": [
+     "v"
+    ]
+   }
+  },
+  {
+   "id": "o",
+   "type": "output",
+   "position": {
+    "x": 1400,
+    "y": 0
+   },
+   "data": {
+    "title": "Video",
+    "output": {
+     "size": "1080p",
+     "hdr": false,
+     "fps48": false
+    }
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "f-clip-v-clip",
+   "source": "f",
+   "sourceHandle": "clip",
+   "target": "v",
+   "targetHandle": "clip"
+  },
+  {
+   "id": "ph-image-v-image",
+   "source": "ph",
+   "sourceHandle": "image",
+   "target": "v",
+   "targetHandle": "image"
+  },
+  {
+   "id": "p-text-v-prompt",
+   "source": "p",
+   "sourceHandle": "text",
+   "target": "v",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "v-clip-j-clips",
+   "source": "v",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "j-video-o-video",
+   "source": "j",
+   "sourceHandle": "video",
+   "target": "o",
+   "targetHandle": "video"
+  }
+ ],
+ "order": 120
+}

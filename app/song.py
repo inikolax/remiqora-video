@@ -32,6 +32,7 @@ from typing import Callable, Optional
 import numpy as np
 
 from . import config
+from . import proc as _proc
 from .engine.comfy import EngineError
 from . import i18n
 
@@ -155,7 +156,7 @@ def no_vocals(sid: str) -> Optional[Path]:
     if p.exists() and p.stat().st_mtime >= v.stat().st_mtime:
         return p
     tmp = p.with_suffix(".part.wav")
-    r = subprocess.run([config.FFMPEG, "-y", "-v", "error", "-i", str(file_of(sid)), "-i", str(v), "-filter_complex",
+    r = _proc.run([config.FFMPEG, "-y", "-v", "error", "-i", str(file_of(sid)), "-i", str(v), "-filter_complex",
                         "[0:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[s];"
                         "[1:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,volume=-1[v];"
                         "[s][v]amix=inputs=2:normalize=0:duration=first[m]", "-map", "[m]", "-c:a", "pcm_s16le", str(tmp)],
@@ -249,7 +250,7 @@ class Analysis:
 
 def load_audio(path: Path, sr: int) -> np.ndarray:
     """Any audio file -> mono float32 samples at `sr` (ffmpeg)."""
-    r = subprocess.run([config.FFMPEG, "-v", "error", "-i", str(path), "-f", "f32le", "-ac", "1", "-ar", str(sr), "-"],
+    r = _proc.run([config.FFMPEG, "-v", "error", "-i", str(path), "-f", "f32le", "-ac", "1", "-ar", str(sr), "-"],
                        capture_output=True, creationflags=NO_WINDOW)
     if r.returncode != 0:
         raise EngineError(i18n.L("Не читается как звук: ", "Can't be read as sound: ") + r.stderr.decode(errors="replace")[-300:])

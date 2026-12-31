@@ -8,9 +8,9 @@ export const GUIDES_EN: Record<string, Guide> = {
     title: 'Remiqora Video help', icon: 'help',
     lead: 'A studio for videos and music clips on the MiniMax H3, LTX 2.3 and 2.5, and WAN 2.2 5B video models that runs entirely on this computer. You write an idea or give it a song, the writer breaks it into scenes, the chosen model shoots them (H3 and LTX with sound and spoken lines, WAN without sound), and the studio joins the video, lays the music and upscales it to 1080p or 4K.',
     steps: [
-      { title: 'Idea', text: 'A couple of sentences or a song for a clip, a model, and optionally a photo of the hero or of the first frame.' },
-      { title: 'Storyboard', text: 'Scenes of 5 s, 10 s on LTX: edit the text, the hero, the camera and the order.' },
-      { title: 'Video', text: 'Scenes are shot as a chain, then the join, music and output; «Montage» is for trimming and transitions.' },
+      { title: 'Idea', text: 'On the home page: a couple of sentences or a song, optionally a photo, actors and items. «Make the video».' },
+      { title: 'Six steps', text: 'Script, Cast, Places, Frames, Shooting, Montage: a ribbon on the video’s screen. Any of them can be opened and fixed.' },
+      { title: 'Library', text: 'Videos, songs, actors, items, LoRAs and looks: what goes from video to video.' },
       { title: 'Graph', text: 'When you need branches: two endings, takes, a scene starting from the frame of any other.' },
     ],
     table: {
@@ -26,19 +26,20 @@ export const GUIDES_EN: Record<string, Guide> = {
     },
     sections: [
       { title: 'Graphics card and queue', icon: 'clapper', items: [
-        'The line under the header shows what the graphics card is doing: a <b>purple</b> dot means a video model is shooting, <b>green</b> means the writer is working, grey means it is free. A click opens the job, the queue and «Stop»; when free, «Unload model».',
+        'The status line shows what the graphics card is doing: a <b>purple</b> dot means a video model is shooting, <b>green</b> means the writer is working, grey means it is free. A click opens «Queue and history»; when free, «Unload model».',
         'The writer and a video model do not fit in video memory together, so jobs run one at a time. After the writer, the model loads again: up to half a minute, depending on the model.',
         '<b>RAM</b> on the right turns yellow from 80 % and red from 92 %; beyond that shooting slows down. <b>VRAM</b> is colored by who holds the memory.',
       ] },
       { title: 'Where things are stored', icon: 'folder', items: [
         'Videos are in the <code>projects</code> folder: the storyboard, the shot scenes, the finished files. You can close the page mid-work and the result is saved.',
         'Every shot scene sits in the cache under a key made of everything that defines it. Change nothing and the scene is taken instantly.',
-        'Model weights, LoRA and tools are on the «Settings» page. The writer is a model from LM Studio\'s downloads, chosen in the header.',
+        'Model weights, LoRA and tools are on the «Settings» page. The writer is a model from LM Studio\'s downloads, chosen in «Settings».',
       ] },
     ],
     tips: [
       'Shoot a draft first, fix the scenes and press «Shoot final»: with the same seeds the scenes stay the same, only sharper. The size depends on the model: H3 960×544 and 1344×768, LTX 1024×576 and 1280×704.',
-      'Every screen has its own help: the «Help» button next to the title. The «?» by a field explains only that field.',
+      'Screens have their own help: the «Help» button next to the title. The «?» by a field explains only that field.',
+      '<kbd>Ctrl</kbd> <kbd>K</kbd> searches videos, actors, items, LoRAs and songs.',
       'The panel with fields can be moved: drag the ⠿ handle at the top of the panel to the left, the right, or as a window over the screen; drag the panel\'s edge to make it wider.',
       'The full reference with every parameter and examples is the button at the bottom of this window.',
     ],
@@ -52,69 +53,58 @@ export const GUIDES_EN: Record<string, Guide> = {
 
   idea: {
     title: 'Help: home, «What are we shooting?»', icon: 'spark',
-    lead: 'Where a video begins: an idea in words or dropped files — a song, a photo, a video. The studio works out what to make («Understood as»). «Make the video» — the autopilot to a finished video, «Step by step» — the storyboard, where everything is edited before shooting.',
+    lead: 'Where a video begins: an idea in words and what you have — a song, a photo, a video, actors, items. The studio works out what you get. «Make the video» is the autopilot to a finished video, «Build on the canvas» is the same video as nodes.',
     steps: [
-      { title: 'Describe or drop', text: 'An idea in words; three ways in: «Song → clip», «Photo → hero», «Video → first frame» (or drop a file). «Not right? Change ▾» — choose otherwise.' },
-      { title: 'Set it up', text: 'One row: «Delivery · Look», frame 16:9 / 9:16, length. Fine settings — who is in the shot, music; LoRA — under the steps of the route.' },
-      { title: 'How we shoot', text: 'The route Words → Script → Hero → Places → Frames → Shooting → Montage: each step shows its time, the estimate on top. The switch in a tile skips a step, «Script» — «I write», «Shooting» — the model choice. «Ask me» puts stops on the hero and a trial scene.' },
-      { title: 'Make the video', text: 'The same route becomes the progress bar: steps, time, «Stop». Or «Step by step» — the storyboard.' },
+      { title: 'Describe the video', text: 'The idea in words. The «Hero», «Song», «Photo», «Video», «Item» buttons, or drag a file. «@» calls an actor from the Library.' },
+      { title: 'Check «What you get»', text: 'A clip, a story, with a hero or without, a beat clip. You can pick another.' },
+      { title: 'How it looks', text: 'Format, length, look. In «Pro» also the model and quality.' },
+      { title: 'Make the video', text: '«What happens next» shows the six steps and the approximate time. «Stop and ask me»: never, at key steps, at every step.' },
     ],
-    map: { cols: 'minmax(0, 1fr) minmax(0, 1.6fr)', areas: ['form how', 'form reels'], zones: [
-      { area: 'form', title: 'What are we shooting?', text: 'The idea and files box, «Understood as», «Delivery · Look», frame, length, the «How we shoot» route, «Make the video» and «Step by step»; the links «Fine settings», «Own prompts», «Clip: all settings»; under the box — «Or build it on the canvas» with graph templates.', accent: true, deco: 'rows' },
-      { area: 'how', title: 'The stage bar', text: 'A running autopilot: the stage, the time left, «Stop», «Open and fix».' },
-      { area: 'reels', title: 'Your videos', text: 'All / Clips / Stories / Drafts / Ready, search and «More filters»; a card shows the cover, length, «Delivery · Look» and the state.', deco: 'reels' },
-    ] },
     sections: [
-      { title: 'Photo', icon: 'image', items: [
-        '<b>First frame</b>: the video starts with this picture. The model brings it to life, and the writer first describes what is in the photo and continues the action.',
-        '<b>Look only</b>: the writer describes the hero in words, and the scenes are shot from the text.',
-        'The picture is best in the same shape as the video\'s frame: a vertical photo in 16:9 gets cropped at the edges.',
+      { title: 'Simple and Pro', icon: 'spark', items: [
+        '<b>Simple</b>: three choices in plain words, the studio decides the rest.',
+        '<b>Pro</b>: model, quality, the settings of every step and «Other ways in».',
       ] },
-      { title: 'Who is in the shot', icon: 'user', items: [
-        '<b>One hero</b>: one person in every scene.',
-        '<b>Several</b>: 2–3 people, each scene with its own cast.',
-        '<b>No people</b>: landscapes, objects, effects; each scene starts where the previous one ended.',
+      { title: 'Photo', icon: 'image', items: [
+        '<b>hero</b>: the face from the photo.',
+        '<b>first frame</b>: the video starts with this picture.',
+        'The picture is best in the same shape as the video’s frame: a vertical photo in 16:9 gets cropped at the edges.',
       ] },
       { title: 'Length, model and time', icon: 'film', items: [
-        'From 15 seconds to 10 minutes. Scenes are 5 s on H3 and WAN (30 s is 6 scenes), 10 s on LTX (30 s is 3 scenes).',
-        '<b>Model</b> is who shoots: H3 and LTX with sound and spoken lines in the video\'s language, WAN without sound; LTX 2.3 can shoot to your track. You can change it later, and give a scene its own.',
-        'A 5 s draft scene: about 1.5 min on H3 (a 30 s video takes some 10 minutes), about half a minute on LTX, about 40 s on FastWan, about 2 min on WAN.',
+        'From 15 seconds to 10 minutes. Scenes are 5 s on H3 and WAN, 10 s on LTX.',
+        '<b>Model</b> (in «Pro»): H3 and LTX with sound and spoken lines, WAN without sound, LTX 2.3 can shoot to your track.',
+        'A 5 s draft scene: about 1.5 min on H3, about half a minute on LTX, about 40 s on FastWan, about 2 min on WAN.',
       ] },
-      { title: 'A clip from a song', icon: 'music', items: [
-        'A song in the «What are we shooting?» box makes a clip; «Clip: all settings» under the box: a song, lyrics (recognized automatically), «Singer\'s photo», who is in the shot, frame, model, and «Write the clip».',
-        'Scenes are cut on the song\'s bars; where the voice sings, the hero sings their lines. LTX 2.3 can do this.',
-      ] },
-      { title: 'Without the writer', icon: 'pen', items: [
-        'The «Own prompts» link under the box: an empty storyboard of the length you need; you write each scene\'s prompt yourself, in English.',
-        '«Or build it on the canvas» under the box: a click on a template or «Empty canvas» opens the graph at once.',
+      { title: 'Other ways in', icon: 'pen', items: [
+        '<b>Clip: the whole form</b>, <b>Beat clip</b>, <b>Actor from a photo</b>, <b>Lab</b>, <b>Own prompts</b> — in «Pro».',
+        'The canvas and its templates, <b>Video → video</b> — at the bottom of the form.',
       ] },
     ],
     tips: [
       '«A girl in a red coat walks along a riverside at night in the rain, stops by a street lamp and smiles»: place, light, weather, clothes and an ending make connected scenes.',
-      'The delivery is how the story is told (the rules of the script, cameras, inserts), the look is how the picture looks (the start of the style, the rules of the hero look). «Writer decides» picks them by the idea.',
+      'The delivery is how the story is told (the rules of the script, cameras, inserts), the look is how the picture looks (the start of the style, the rules of the hero look).',
     ],
     limits: [
-      'A model with sound composes its own music in every scene, and WAN has no sound at all: for one tune across the whole video, put your own track on the storyboard.',
-      'The photo is described by a writer that can see pictures («sees photos» in the model list in the header).',
+      'A model with sound composes its own music in every scene, and WAN has no sound at all: for one tune across the whole video, put your own track.',
+      'The photo is described by a writer that can see pictures («sees photos»).',
     ],
-    more: [{ id: 'idea', title: 'Home: «What are we shooting?»' }, { id: 'auto', title: 'Make the video' }, { id: 'clip', title: 'A clip from a song' }, { id: 'prompt', title: 'How to write a prompt' }],
+    more: [{ id: 'idea', title: 'Home: «What are we shooting?»' }, { id: 'auto', title: 'Make the video' }, { id: 'clip', title: 'A clip from a song' }, { id: 'library', title: 'Library' }],
   },
 
   board: {
-    title: 'Help: the storyboard', icon: 'film',
-    lead: 'The video scene by scene: 5 s on H3 and WAN, 10 s on LTX. Here you edit the scenes\' text, the hero, the camera and the order, and on the right choose the quality, LoRA, music and output. Every edit is saved at once; only what changed gets shot.',
+    title: 'Help: the video’s screen', icon: 'film',
+    lead: 'One screen for the whole video: a ribbon of six steps — Script, Cast, Places, Frames, Shooting, Montage. Every edit is saved at once; only what changed gets shot.',
     steps: [
-      { title: 'Approve the hero', text: 'The «Heroes» tab: Krea draws tries, you approve one — the scenes hold the face by it.' },
-      { title: 'Go through the scenes', text: '«Grid» shows every scene by episode; a click on a card opens the scene panel on the right.' },
-      { title: 'Fix the «check» marks', text: 'Your own edit in «What happens», or «Improve» on «Scene in detail». The mark is advice, not a ban.' },
-      { title: 'Shoot', text: 'The main button at the top right: «Shoot video». Quality, LoRA, music and output are on the «Shooting» tab.' },
+      { title: 'Go through the scenes', text: 'The «Script» step: scenes as sentences «who · where · what happens · how it is shot». «in detail» is the whole scene.' },
+      { title: 'Approve the hero', text: 'The «Cast» step: tries and the portrait; the scenes hold the face by it.' },
+      { title: 'Look at the frames', text: 'The «Frames» step: the first frames side by side, unlike and stale ones marked.' },
+      { title: 'Shoot', text: 'The main button: «Shoot video» or «Continue». LoRA, music and output are on the «Shooting» step.' },
     ],
-    map: { cols: 'minmax(0, 1fr) minmax(8rem, 32%)', areas: ['bar bar', 'show insp', 'sheet insp', 'map map'], zones: [
-      { area: 'bar', title: 'Tabs', text: 'Scenes, Heroes, Places, Song, Video — what is in each under its name; on the right «k of n shot» and the main button.', accent: true },
-      { area: 'show', title: 'Show', text: 'Grid, Frame, Script, Graph — how the scenes are shown.' },
-      { area: 'sheet', title: 'The sheet', text: 'An episode is a row: its number in the margin, what it is about, how much is shot; the cards beside it. In a clip an episode is one scene, so the sheet reads as a list.', deco: 'cards' },
-      { area: 'insp', title: 'Scene panel', text: 'Number and time, «What happens»; tabs Start, Scene, Shooting, Lines, Takes; under the text, who wrote it; «Another take», «Pin» at the bottom.' },
-      { area: 'map', title: 'The video\'s map', text: 'The episodes as a strip, the selected scene\'s episode framed; a click goes to a scene.', deco: 'chain' },
+    map: { cols: 'minmax(0, 1fr) minmax(8rem, 32%)', areas: ['bar bar', 'show show', 'sheet insp'], zones: [
+      { area: 'bar', title: 'The video’s line', text: 'Name, format, length, look, model, quality, «Branch».', accent: true },
+      { area: 'show', title: 'Ribbon of steps', text: 'Each step has a fact and a state; «Stop» and the main button.' },
+      { area: 'sheet', title: 'The step’s panel', text: 'Scenes, heroes, places, frames, shooting or the finished video.', deco: 'cards' },
+      { area: 'insp', title: 'Scene panel', text: 'In the «Grid», «Frame» and «Script» views — the selected scene’s fields: Start, Scene, Shooting, Lines, Takes.' },
     ] },
     sections: [
       { title: 'Scenes and chains', icon: 'link', items: [
@@ -122,16 +112,16 @@ export const GUIDES_EN: Record<string, Guide> = {
         'With people, no more than three 5 s continuations in a row (one of 10 s), then a new scene: otherwise the face drifts.',
         'In the inspector: <b>Model</b>: a new scene can have its own, for the whole chain; <b>Length</b>: up to the model\'s limit, H3 15 s, LTX 10, WAN 5; <b>Last frame</b> (LTX): a picture the scene arrives at.',
         'An episode is a chain: a new scene and the continuations after it. In a clip nearly every scene is new — episodes of one scene, the sheet reads as a list.',
-        'Change the order in the «Script» by dragging a line. The lock means the writer leaves the scene alone.',
+        'Change the order by dragging a scene. The lock means the writer leaves the scene alone.',
       ] },
       { title: 'The writer on buttons', icon: 'spark', items: [
         '<b>Improve</b>: more concrete and visual; <b>Another version</b>: a different action and angle.',
-        'Changed the Russian text? «Update the prompt from the text» rewrites the English to match. Scenes only in English: «Translate to Russian» above the cards.',
+        'Changed the Russian text? «Update the prompt from the text» rewrites the English to match. Scenes only in English: «Translate to Russian» in the «Script» view.',
         'A scene with a photo: press «Rewrite for the photo» so the writer sees the picture.',
       ] },
       { title: 'Hero, face and voice', icon: 'face', items: [
         'A detailed look changes less between scenes: age, hair, skin, distinctive features.',
-        '«Heroes» is a casting: the look is edited right in the card; «Adjust features» keeps the face and changes a detail (FLUX.2 edits the portrait); «Another person» gives new faces from the look or your own photo. A click on a try compares it with the portrait, «Approve» is in the comparison. «In the scenes» says whether the face holds in the shot scenes.',
+        '«Cast» is a casting: the look is edited right in the card; «Adjust features» keeps the face and changes a detail (FLUX.2 edits the portrait); «Another person» gives new faces from the look or your own photo. A click on a try compares it with the portrait, «Approve» is in the comparison. «In the scenes» says whether the face holds in the shot scenes.',
         '<b>Keep the face from the photo</b>: H3\'s new scenes are shot by the Ref2VA model with the hero\'s photo as the face sample; LTX and WAN don\'t have this.',
         '<b>Voice</b>: a 5–10 s sample of clean speech, from a file, the microphone or «From a scene…». LTX 2.3 scenes where only this hero speaks are shot in this voice (ID-LoRA).',
       ] },
@@ -163,12 +153,12 @@ export const GUIDES_EN: Record<string, Guide> = {
       'A continuation cannot move to another place: that would be an abrupt cut in the middle of the scene.',
       'Models draw text and signs in the shot as gibberish, so the writer avoids them.',
     ],
-    more: [{ id: 'look', title: 'Heroes: casting, style and Ref2VA' }, { id: 'timeline', title: 'Screen, episodes and chains' }, { id: 'inspector', title: 'Scene panel' },
+    more: [{ id: 'video', title: 'The video’s screen: six steps' }, { id: 'look', title: 'Heroes: casting, style and Ref2VA' }, { id: 'timeline', title: 'Screen, episodes and chains' }, { id: 'inspector', title: 'Scene panel' },
       { id: 'check', title: 'The «check» mark' }, { id: 'shoot', title: 'Quality, LoRA, music, output' }],
   },
 
   video: {
-    title: 'Help: the «Video» screen', icon: 'clapper',
+    title: 'Help: the «Shooting» step', icon: 'clapper',
     lead: 'Shooting and the result: scenes are shot as a chain, then joined with sound, your track and the output. The time is estimated from the latest shoots on this machine, counting the cache.',
     steps: [
       { title: 'Shoot video', text: 'Scenes in the cache are taken at once; only what is new gets shot. After edits the button reads «Shoot what changed», «Build from the montage» or «Remix the music».' },
@@ -207,7 +197,7 @@ export const GUIDES_EN: Record<string, Guide> = {
       'The first scene takes longer while the model loads: up to half a minute, depending on the model; the same after the writer.',
       'HDR10 looks washed out on a regular screen.',
     ],
-    more: [{ id: 'video', title: 'The «Video» screen' }, { id: 'cache', title: 'Cache and time' }, { id: 'shoot', title: 'Quality, LoRA, music, output' }],
+    more: [{ id: 'video', title: 'The video’s screen: six steps' }, { id: 'cache', title: 'Cache and time' }, { id: 'shoot', title: 'Quality, LoRA, music, output' }],
   },
 
   edit: {
@@ -222,7 +212,7 @@ export const GUIDES_EN: Record<string, Guide> = {
     map: { cols: 'minmax(0, 1fr) minmax(8rem, 30%)', areas: ['bar bar', 'player side', 'shots side'], zones: [
       { area: 'bar', title: 'Project bar', text: 'Length, whether the video is built from the montage and one main button: «Build video» or «Open the video».', accent: true },
       { area: 'player', title: 'Player', text: 'The montage as it is: seams, dissolves, scene sound and the track. Click or Space to play.', deco: 'player' },
-      { area: 'side', title: 'Panel', text: 'Four tabs, the selection opens its own. «Clip» — trim, take, speed; a seam — the transition, «Restore the seam». «Color» — the look and correction. «Sound» — the track and sounds. «Output» — whether the video is built, «For DaVinci Resolve…».' },
+      { area: 'side', title: 'Panel', text: 'Five tabs, the selection opens its own. «Words» — words on screen. «Clip» — trim, take, speed; a seam — the transition, «Restore the seam». «Color» — the look and correction. «Sound» — the track and sounds. «Output» — whether the video is built, «For DaVinci Resolve…».' },
       { area: 'shots', title: 'Timeline', text: 'Tools above it, and with a track «Magnet» and «Cuts on beats». Seam icons above the clips, sound tracks; the top border can be dragged.', deco: 'shots' },
     ] },
     cards: { title: 'Transitions', items: [
@@ -266,7 +256,7 @@ export const GUIDES_EN: Record<string, Guide> = {
       'Track ducking and the video color are visible only in the built video; there are no volume curves yet.',
       'The browser preview may stutter slightly at a seam; in the built video the seams are exact.',
     ],
-    more: [{ id: 'edit', title: 'Montage' }, { id: 'video', title: 'The «Video» screen' }],
+    more: [{ id: 'edit', title: 'Montage' }, { id: 'video', title: 'The video’s screen: six steps' }],
   },
 
   'graph-view': {
@@ -290,7 +280,7 @@ export const GUIDES_EN: Record<string, Guide> = {
       ] },
       { title: 'States', icon: 'clapper', items: [
         'The color of a node\'s header shows who works: «the model shoots», the writer, the join, you; the legend is in the panel.',
-        'The same words as on the «Video» screen: «from cache», «93 s», «step 5/8», «waiting for frame».',
+        'The same words as on the video’s screen: «from cache», «93 s», «step 5/8», «waiting for frame».',
         '<b>will reshoot</b>: the scene changed after shooting; <b>in cache</b>: the frame is already shot, though there is no video yet.',
       ] },
     ],
@@ -306,7 +296,7 @@ export const GUIDES_EN: Record<string, Guide> = {
       { title: 'Add nodes', text: 'Select a node and a new one lands next to it and links itself. Or «Templates».' },
       { title: 'Watch «Next»', text: 'The node\'s panel shows its next step; what is missing shows as a badge on the card.' },
       { title: 'Link the ports', text: 'From an output on the right to an input on the left of the same color.' },
-      { title: 'Shoot', text: '«Shoot all» on the right or «Shoot up to here» on a node.' },
+      { title: 'Shoot', text: '«Make the video» above the canvas — the script, the frames and the shooting with stops. In parts: «Shoot all» on the right or «Shoot up to here» on a node.' },
       { title: 'Try variants', text: '«Another take», «Duplicate branch», several outputs.' },
     ],
     map: { cols: 'minmax(0, 1fr) minmax(8rem, 30%)', areas: ['tools side', 'canvas side'], zones: [
@@ -320,7 +310,8 @@ export const GUIDES_EN: Record<string, Guide> = {
       { title: 'Writer', text: '«Write», «Expand into scenes».', color: WHO.writer },
       { title: 'Prompt', text: 'Text or fields, as in the Lab; the heroes\' lines.', color: WHO.user },
       { title: 'Photo', text: 'A first frame or a face for Ref2VA.', color: WHO.user },
-      { title: 'Picture', text: 'Krea 2 draws the first frame.', color: WHO.krea },
+      { title: 'Picture', text: 'Krea 2 draws the first frame, FLUX.2 Klein draws by reference.', color: WHO.krea },
+      { title: 'Item', text: 'A thing from the Library, into a Picture’s «references».', color: WHO.user },
       { title: 'Scene', text: 'The graph\'s model: H3 up to 15 s, LTX up to 10, WAN up to 5; prompt, start, faces, LoRA.', color: WHO.h3 },
       { title: 'Video → video', text: 'A clip remade through a LoRA that reads the clip itself: remove the background, restore, replace the hero.', color: WHO.v2v },
       { title: 'Faces', text: 'Small, far faces in a shot scene made sharp and steady from frame to frame (Krea 2 + LTX 2.3).', color: WHO.facefix },
@@ -336,7 +327,8 @@ export const GUIDES_EN: Record<string, Guide> = {
     keys: true,
     sections: [
       { title: 'Shooting', icon: 'clapper', items: [
-        '<b>Shoot all</b> is one job: pictures, scenes (Ref2VA in a row), «Video → video», scene sound, frames, joins, music, outputs.',
+        '<b>Make the video</b> is the whole way with one button: the script, the frames, the shooting. It stops after the script and after the frames (the arrow beside it says where), «Continue» goes on from what is done.',
+        '<b>Shoot all</b> only shoots, one job: pictures, scenes (Ref2VA in a row), «Video → video», scene sound, frames, joins, music, outputs.',
         'An error stops only its own branch; the rest finish shooting.',
         'Edited a scene? It reshoots, along with everything that starts from its frame; neighboring branches don\'t.',
         'A scene has its own <b>Length</b>, from 3 s up to the model\'s limit: H3 15, LTX 10, WAN 5 (5 by default); the timeline of the prompt fields stretches to match.',
@@ -357,7 +349,7 @@ export const GUIDES_EN: Record<string, Guide> = {
         '«Rewrite outdated» runs all such nodes in one job, so the model loads once.',
       ] },
       { title: 'Templates and JSON', icon: 'layers', items: [
-        '«Templates» above the canvas: 22 built-in ones, from «Idea → writer → video» to «Film» for two, with a thumbnail of the graph and a note on what to do first; on the home, «Or build it on the canvas» also starts from a template, in one click.',
+        '«Templates» above the canvas is the «Canvas gallery»: ready graphs, pieces and yours, with a note on what to do first; on the home page, «The canvas and its templates».',
         '«Save as template» and «Download as JSON»: the selected nodes or the whole graph; «Load from JSON»: the file becomes your template.',
         'Photos, tracks and the writer\'s output don\'t go into a template, only nodes, links and texts.',
       ] },
@@ -367,7 +359,7 @@ export const GUIDES_EN: Record<string, Guide> = {
       ] },
     ],
     tips: [
-      'Start from a template: «Two endings», «Clip to your own track», «Dialogue of two». The links are already in place, and the template\'s note says what to change.',
+      'Start from a ready graph: «Story», «A clip to a song», «Dialogue». The links are already in place, and the template\'s note says what to change.',
       'A clip from a song in parts — the «Song → clip» template: the «Clip writer» writes as the «Song → clip» button does, «Expand into scenes» lays out scenes on the bars, places, frames and a «Join on the bars» with the face check; then your own intro, a second ending, a short version.',
       'Ctrl + Z undoes any edit, even deleting the whole graph.',
       'Until a scene\'s copy is changed, its key stays the same, so it is shot once.',
@@ -440,7 +432,7 @@ export const GUIDES_EN: Record<string, Guide> = {
       { title: 'Tools and folders', text: 'The ComfyUI engine, Python, ffmpeg, RIFE, RTX Video: on the «Settings» page.' },
     ],
     map: { cols: 'minmax(7rem, 26%) minmax(0, 1fr)', areas: ['nav card'], zones: [
-      { area: 'nav', title: 'Sections', text: 'H3 video, Ref2VA, LTX 2.5, LTX 2.3, WAN 2.2 5B, Krea 2, writer, LoRA.' },
+      { area: 'nav', title: 'Sections', text: 'H3 video, Ref2VA, LTX 2.5, LTX 2.3, WAN 2.2 5B, Krea 2, FLUX.2 Klein, FLUX.3 Klein, writer, LoRA.' },
       { area: 'card', title: 'The section\'s files', text: 'Name, size, where from (Hugging Face) and where to; «Download», «Use», «Remove» (to the Recycle Bin).', accent: true, deco: 'rows' },
     ] },
     sections: [
@@ -452,10 +444,11 @@ export const GUIDES_EN: Record<string, Guide> = {
       { title: 'Video models', icon: 'film', items: [
         '«Unload» in a model\'s section frees video memory; the next shoot loads the model again.',
         'LoRA: for H3 the «LoRA» section, for LTX, WAN and Krea the folders in their sections. Put .safetensors files in the folder and they show up by themselves.',
-        'FastWan is the same WAN 2.2 5B with the FastWan LoRA; its file is in the WAN section.',
+        'FastWan is the same WAN 2.2 5B with the FastWan LoRA. It is not installed with WAN: download it yourself in the WAN section.',
+        'FLUX.3 Klein instead of FLUX.2 for pictures by reference is in its own section, off by default.',
       ] },
       { title: 'Writer', icon: 'spark', items: [
-        'Models: every GGUF from LM Studio\'s downloads and from the folders on this page; the current one is chosen in the header.',
+        'Models: every GGUF from LM Studio\'s downloads and from the folders on this page; the current one is chosen right here.',
         '«sees photos»: the model can describe a hero from a picture.',
       ] },
     ],

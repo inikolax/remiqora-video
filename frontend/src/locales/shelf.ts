@@ -2,10 +2,10 @@
 export default {
   ru: {
     today: 'сегодня, {hm}', yesterday: 'вчера, {hm}',
-    title: 'Ваши ролики', find: 'Найти по названию', findLabel: 'Найти ролик по названию', filters: 'Фильтры',
+    title: 'Ваши ролики', filters: 'Фильтры',
     whichShow: 'Какие ролики показать', models: 'Модели',
-    kinds: { all: 'Все', board: 'Раскадровки', clip: 'Клипы', graph: 'Графы' },
-    kind: { board: 'Раскадровка', manual: 'Свои промты', clip: 'Клип', graph: 'Граф' },
+    kinds: { all: 'Все', board: 'Раскадровки', clip: 'Клипы', graph: 'Холсты' },
+    kind: { board: 'Раскадровка', manual: 'Свои промты', clip: 'Клип', graph: 'Холст' },
     work: { writing: 'сценарист пишет…', shooting: 'снимается…', building: 'собирается…', busy: 'в работе…' },
     badge: { ready: 'готово', draft: 'не дописано', check: 'проверь {n}', unbuilt: 'не собран', empty: 'пустой граф', unshot: 'не снято' },
     state: { ready: 'Готово', unshot: 'Не снято', check: 'Проверь сцены', draft: 'Не дописано', busy: 'Сейчас в работе' },
@@ -14,12 +14,8 @@ export default {
     scenesN: '{n} сцена | {n} сцены | {n} сцен', videosN: '{n} ролик | {n} ролика | {n} роликов',
     foundOf: '{found} из {all}', nothing: 'Ничего не нашлось', reset: 'Сбросить',
     fromRemiqora: 'из Remiqora', fromRemiqoraTitle: 'Перенесён со снятыми сценами из старого Remiqora Video',
-    delLabel: 'Удалить ролик «{name}»',
     del: {
-      graph: 'Удалить граф {name} со всеми его узлами, картинками и собранным видео?',
-      remiqora: 'Удалить клип {name}? Уйдут его сцены, перенесённые из старого Remiqora Video, и remiqora.mp4; в старой папке клипа всё останется.',
-      clip: 'Удалить клип {name} со всеми снятыми сценами и готовым видео?',
-      video: 'Удалить ролик {name} со всей раскадровкой, снятыми сценами и готовым видео?',
+      shotsTo: 'Ролик удалён. Его снятые сцены остались в холстах, которые снимали из него: {names}.',
     },
     none: 'Под эти условия ни один ролик не подходит.', showAll: 'Показать все',
     tpl: {
@@ -30,10 +26,10 @@ export default {
   },
   en: {
     today: 'today, {hm}', yesterday: 'yesterday, {hm}',
-    title: 'Your videos', find: 'Find by name', findLabel: 'Find a video by name', filters: 'Filters',
+    title: 'Your videos', filters: 'Filters',
     whichShow: 'Which videos to show', models: 'Models',
-    kinds: { all: 'All', board: 'Storyboards', clip: 'Clips', graph: 'Graphs' },
-    kind: { board: 'Storyboard', manual: 'Own prompts', clip: 'Clip', graph: 'Graph' },
+    kinds: { all: 'All', board: 'Storyboards', clip: 'Clips', graph: 'Canvases' },
+    kind: { board: 'Storyboard', manual: 'Own prompts', clip: 'Clip', graph: 'Canvas' },
     work: { writing: 'the writer is writing…', shooting: 'shooting…', building: 'building…', busy: 'in progress…' },
     badge: { ready: 'ready', draft: 'not finished', check: 'check {n}', unbuilt: 'not built', empty: 'empty graph', unshot: 'not shot' },
     state: { ready: 'Ready', unshot: 'Not shot', check: 'Check scenes', draft: 'Not finished', busy: 'In progress now' },
@@ -42,12 +38,8 @@ export default {
     scenesN: '{n} scene | {n} scenes', videosN: '{n} video | {n} videos',
     foundOf: '{found} of {all}', nothing: 'Nothing found', reset: 'Reset',
     fromRemiqora: 'from Remiqora', fromRemiqoraTitle: 'Moved with its shot scenes from the old Remiqora Video',
-    delLabel: 'Delete the video «{name}»',
     del: {
-      graph: 'Delete the graph {name} with all its nodes, pictures and built video?',
-      remiqora: "Delete the clip {name}? Its scenes moved from the old Remiqora Video and remiqora.mp4 go; everything stays in the clip's old folder.",
-      clip: 'Delete the clip {name} with all its shot scenes and finished video?',
-      video: 'Delete the video {name} with its whole storyboard, shot scenes and finished video?',
+      shotsTo: 'The video is deleted. Its shot scenes stay in the canvases that shot from it: {names}.',
     },
     none: 'No video matches these filters.', showAll: 'Show all',
     tpl: {

@@ -11,7 +11,7 @@
    },
    "data": {
     "title": "Scene 1",
-    "text": "Realistic live-action cinematic look, soft natural light, shallow depth of field, film grain.\n\nScene: a quiet seaside pier at dawn; an adult woman, about 30, with long dark hair, in a beige coat, walks toward the camera.\n\nCamera: medium shot, slow push-in.\n\nTimeline:\n[0s-3s] She walks along the pier toward the camera.\n[3s-5s] She stops and looks at the sea.\n\nAudio: waves, seagulls, soft wind.\n\nNo text, subtitles, logos or watermarks."
+    "text": "Realistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene: a small village bakery at dawn, warm light from the oven; a woman of about 55 with grey hair in a bun, in a flour-dusted apron, pulls a tray of loaves from the oven.\n\nCamera: medium shot, slow push-in.\n\nTimeline:\n[0s-3s] She slides the hot tray out of the oven.\n[3s-5s] She sets it on the table and breathes in the smell.\n\nAudio: oven door clanking, soft crackle of bread, a quiet radio.\n\nNo text, subtitles, logos or watermarks."
    }
   },
   {
@@ -38,7 +38,7 @@
    },
    "data": {
     "title": "Scene 2",
-    "text": "Continue seamlessly from <Picture 1>.\n\nRealistic live-action cinematic look, soft natural light, shallow depth of field, film grain.\n\nScene continues on the same pier.\n\nCamera: medium close-up, static camera.\n\nTimeline:\n[0s-3s] She takes a folded letter out of her pocket.\n[3s-5s] She reads it, her face softening.\n\nAudio: waves, paper rustling.\n\nNo text, subtitles, logos or watermarks."
+    "text": "Continue seamlessly from <Picture 1>.\n\nRealistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene continues in the same bakery.\n\nCamera: medium close-up, static camera.\n\nTimeline:\n[0s-3s] She taps a loaf and listens to the crust crackle.\n[3s-5s] She cuts it open and steam rises.\n\nAudio: crackling crust, a knife on a board.\n\nNo text, subtitles, logos or watermarks."
    }
   },
   {
@@ -65,7 +65,7 @@
    },
    "data": {
     "title": "Scene 3",
-    "text": "Continue seamlessly from <Picture 1>.\n\nRealistic live-action cinematic look, soft natural light, shallow depth of field, film grain.\n\nScene continues on the same pier.\n\nCamera: wide shot, slow pull back.\n\nTimeline:\n[0s-3s] She smiles and folds the letter.\n[3s-5s] She turns and walks away along the pier.\n\nAudio: waves, distant church bells.\n\nNo text, subtitles, logos or watermarks."
+    "text": "Continue seamlessly from <Picture 1>.\n\nRealistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene continues in the same bakery.\n\nCamera: wide shot, slow pull back.\n\nTimeline:\n[0s-3s] She carries the loaves to the shop window.\n[3s-5s] She arranges them in rows, humming.\n\nAudio: soft humming, wooden shelves creaking.\n\nNo text, subtitles, logos or watermarks."
    }
   },
   {
@@ -92,7 +92,7 @@
    },
    "data": {
     "title": "Scene 4",
-    "text": "Continue seamlessly from <Picture 1>.\n\nRealistic live-action cinematic look, soft natural light, shallow depth of field, film grain.\n\nScene continues on the same pier.\n\nCamera: close-up, static camera.\n\nTimeline:\n[0s-3s] She crumples the letter in her hand.\n[3s-5s] She throws it into the sea and looks away.\n\nAudio: waves, a gust of wind.\n\nNo text, subtitles, logos or watermarks."
+    "text": "Continue seamlessly from <Picture 1>.\n\nRealistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene continues in the same bakery.\n\nCamera: close-up, static camera.\n\nTimeline:\n[0s-3s] She unlocks the front door and light floods in.\n[3s-5s] She looks out at the empty street and smiles.\n\nAudio: a key turning, birds outside.\n\nNo text, subtitles, logos or watermarks."
    }
   },
   {

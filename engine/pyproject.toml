@@ -1,20 +1,20 @@
 # Phase 7: H3 Studio's own engine environment - the worker (app/engine/h3worker.py) runs ComfyUI's core as a library
 # in it, and the lyrics tool (tools/lyrics: Demucs, faster-whisper) and «Звук сцены» run in it too. No Comfy Desktop.
 # install.bat sets it up: the core at the pinned commit in engine/ComfyUI (core.txt), then `uv sync` here -> engine/.venv.
-# The versions are Comfy Desktop's of 2026-10-22 (ComfyUI v0.41.2), checked bit for bit; torch for CUDA 13
+# The versions are what ComfyUI v0.47.3 asks for, the rest as Comfy Desktop had them; torch for CUDA 13
 # (Smart App Control lets these files load; torch for CUDA 12.8 in remiqora-video's environment it blocks since 2026-10-23).
 [project]
 name = "h3-studio-engine"
 version = "0.1.0"
 requires-python = "==3.13.*"
 dependencies = [
-    # torch for CUDA 13, as ComfyUI v0.41.2 runs on it
+    # torch for CUDA 13, as ComfyUI v0.47.3 runs on it
     "torch==2.12.1",
     "torchvision==0.27.1",
     "torchaudio==2.11.0",
     # ComfyUI's core (its requirements.txt without the frontend, templates, docs, Manager)
-    "comfy-kitchen==0.2.37",
-    "comfy-aimdo==0.5.6",
+    "comfy-kitchen==0.2.42",
+    "comfy-aimdo==0.6.0",
     "torchsde==0.2.6",
     "numpy==2.5.2",
     "einops==0.8.2",

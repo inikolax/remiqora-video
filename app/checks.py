@@ -15,17 +15,18 @@ from __future__ import annotations
 
 import functools
 import subprocess
-import urllib.request
 from pathlib import Path
 from typing import Optional
 
 import numpy as np
 
-from . import config
+from . import config, proc
 from . import i18n
 
 FACE_DIR = config.DATA_DIR / "models" / "face"
-YUNET_URL = "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
+# pinned: the commit and the file's sha256 (downloads.fetch_pinned checks it)
+YUNET_URL = "https://github.com/opencv/opencv_zoo/raw/f12e12798e8314f7c074a6656816c048dcc95b7a/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
+YUNET_SHA256 = "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
 FACE_MIN_SCORE = 0.6
 LIPS_WIDTH = 640          # the lips are measured at this width (at 320 a mid shot's mouth is a few pixels)
 MUTE_MOTION = 0.025       # the lips' motion on the voice below this: not singing
@@ -37,13 +38,8 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def _yunet() -> str:
-    dest = FACE_DIR / "yunet.onnx"
-    if not dest.exists():
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_suffix(".part")
-        urllib.request.urlretrieve(YUNET_URL, tmp)
-        tmp.rename(dest)
-    return str(dest)
+    from .downloads import fetch_pinned
+    return str(fetch_pinned(YUNET_URL, FACE_DIR / "yunet.onnx", YUNET_SHA256))
 
 
 @functools.lru_cache(maxsize=1)
@@ -53,7 +49,7 @@ def _detector():
 
 
 def _load(path: Path, start: float, length: float) -> np.ndarray:
-    r = subprocess.run([config.FFMPEG, "-v", "error", "-ss", f"{max(start, 0):.4f}", "-t", f"{length:.4f}", "-i", str(path),
+    r = proc.run([config.FFMPEG, "-v", "error", "-ss", f"{max(start, 0):.4f}", "-t", f"{length:.4f}", "-i", str(path),
                         "-ac", "1", "-ar", str(VOICE_SR), "-f", "f32le", "-"], capture_output=True, creationflags=NO_WINDOW)
     return np.frombuffer(r.stdout, np.float32) if r.returncode == 0 else np.zeros(0, np.float32)
 
@@ -115,13 +111,13 @@ def lip_motion(video: Path, n_frames: int, voice: list[bool], fps: float = 24.0)
     try:
         if sum(voice[:n_frames]) < MUTE_MIN_VOICE_S * fps:
             return None
-        r = subprocess.run([config.FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+        r = proc.run([config.FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
                             "-of", "csv=p=0", str(video)], capture_output=True, text=True, creationflags=NO_WINDOW)
         w, h = (int(v) for v in r.stdout.strip().split(",")[:2])
         # the mouth the size it was calibrated at (9:16, 640 wide): a wide frame is measured at that height, not width
         ww = max(LIPS_WIDTH, round(LIPS_WIDTH * w / h / 2) * 2)
         hh = max(2, round(h * ww / w / 2) * 2)
-        r = subprocess.run([config.FFMPEG, "-v", "error", "-i", str(video), "-frames:v", str(n_frames),
+        r = proc.run([config.FFMPEG, "-v", "error", "-i", str(video), "-frames:v", str(n_frames),
                             "-vf", f"scale={ww}:{hh}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
                            capture_output=True, creationflags=NO_WINDOW)
         frames = np.frombuffer(r.stdout, np.uint8).reshape(-1, hh, ww, 3)
@@ -197,7 +193,7 @@ import hashlib  # noqa: E402
 import json  # noqa: E402
 from dataclasses import asdict, dataclass  # noqa: E402
 
-CHECKS_VERSION = 2        # 2: `hero` - the face against the hero's portrait, `still`
+CHECKS_VERSION = 4        # 4: `hero` / `face` judge only a face turned to the camera (judgeable); 3: `lost` - the face that leaves a close / medium shot; 2: `hero` - the face against the hero's portrait, `still`
 WIDTH = 320               # decode width; sharpness is measured at this scale
 BLUR_RATIO = 0.35         # a stretch this much softer than the first frame...
 BLUR_DIP = 0.6            # ...and softer than the shot's own median by this much (a dip, not the whole shot)
@@ -217,9 +213,22 @@ FACE_COSINE_MIN = 0.12    # SFace cosine below this: the shot's face isn't its r
 # `hero` (severe): the shot's face against the hero's own portrait, the median of FACE_AT's frames - a continuation's
 # last frame or a frame drawn unlike her let the face drift from her unseen (a test clip's
 # shots at 0.082 and 0.019 went into the video). A wide shot's small face isn't judged; FRAME_FACE_MIN is the frames' own line
-HERO_MIN = {"close": 0.3, "medium": 0.3}
-FACE_AT = (0.0, 0.25, 0.5, 0.75, 1.0)
+HERO_MIN = {"close": 0.3, "medium": 0.3, "medium_close": 0.3}   # the face big enough to judge (not wide, full, a detail)
+FACE_AT = tuple(i / 8 for i in range(9))   # nine frames: only the frontal ones count, five left too few
 FACE_SEEN = 3             # the face judged in at least this many of them, else not judged (turned away, two people)
+# Which faces SFace can judge (`judgeable`). Night trial 2026-12-31: a heroine turned to profile and looking down scored
+# 0.0-0.27 against her own portrait (0.47-0.57 on the frames where she faced the camera) - every scene was shot twice.
+# Calibrated on 358 judged shots of 22 projects, 2400 one-face frames (2026-12-31): the share of the hero's own frames
+# under 0.3 is 1 % on a frontal face and rises to 17 % past yaw 0.35, 42 % past the foreshortening 1.5, 24-63 % under
+# 30 px between the eyes, 40-53 % under a detector score of 0.85 (profiles YuNet marks as symmetrical: the score is
+# what tells them). With these lines no shot of the hero was flagged (9 before, all turned away) and another person's
+# portrait is flagged as often as before (98.0 % against 98.1 % of judged pairs)
+FACE_MIN_EYES = 30.0      # pixels between the eyes: a smaller face loses what tells people apart
+FACE_MAX_YAW = 0.35       # the nose off the middle between the eyes, along their line, in eye distances
+FACE_LENGTH = (0.6, 1.5)  # eyes-to-mouth height in eye distances: above - the eyes are foreshortened (a profile)
+FACE_PITCH = (0.4, 0.8)   # where the nose sits between the eyes (0) and the mouth (1): head thrown back / bowed
+FACE_JUDGE_SCORE = 0.88   # YuNet's score: a half-turned, dark or smeared face stays under it (a frontal one is 0.9+)
+FACE_MIN_SHARP = 60.0     # Laplacian variance of the aligned 112 px face: under it a smear
 # `still` (not severe): the median motion of a shot with people below this - an almost still picture (LTX singing from
 # its frame with a static camera or a push-in). The median frame-to-frame difference at WIDTH, measured on 100 shots
 # of 7 projects (2026-10-30): H3 perform 4.3-14.8 (median 9.7), LTX 2.3 sing 0.5-13.8 (p25 2.7, median 4.1); the
@@ -232,7 +241,8 @@ STILL_DIFF = 3.0
 # not among the notes, never a retake but a singer's (render.still_retake). Applied when read, so the shots checked
 # before follow it without being checked again. The cache's flagged values 2026-11-01: close sing 0.45-2.9 (40 of 62),
 # medium perform 0.9-2.6, anime 0.14-2.7
-STILL_LINE = {"close": 0.5, "medium": 1.0, "wide": 1.0}
+STILL_LINE = {"close": 0.5, "medium": 1.0, "wide": 1.0,
+              "extreme_wide": 1.0, "full": 1.0, "medium_close": 0.5, "detail": 0.5}   # the seven sizes (prompts.FRAMING)
 STILL_STYLIZED = 0.5
 
 
@@ -259,11 +269,13 @@ def calm(problems, framing: Optional[str], stylized: bool = False):
     return out
 
 
-SFACE_URL = "https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx"
+SFACE_URL = "https://github.com/opencv/opencv_zoo/raw/ba91a3b91d00d76e86540d4013f944bd6b514e39/models/face_recognition_sface/face_recognition_sface_2021dec.onnx"
+SFACE_SHA256 = "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79"
 _NAMES = {"black": ("чёрные кадры", "black frames"), "frozen": ("замерло", "frozen"), "cut": ("скачок внутри сцены", "a jump inside the scene"),
           "blur": ("смаз или сильно изменилось", "blurred or changed a lot"), "face": ("лицо не похоже", "the face is not alike"),
           "mute": ("не поёт", "not singing"), "hero": ("лицо не как у героя", "the face is not the hero's"),
-          "still": ("почти не движется", "almost still"), "frame": ("кадр не похож на героя", "the frame is not like the hero")}
+          "still": ("почти не движется", "almost still"), "frame": ("кадр не похож на героя", "the frame is not like the hero"),
+          "lost": ("лицо ушло из кадра", "the face left the frame")}
 
 
 def name(code: str) -> str:
@@ -285,18 +297,23 @@ class Problem:
     def severe(self) -> bool:
         if self.code == "blur":
             return self.value < BLUR_SEVERE_RATIO and self.length >= BLUR_SEVERE_S
-        return self.code in ("black", "frozen", "cut", "hero")
+        return self.code in SEVERE
+
+
+# the codes whose problem asks for a retake (blur: only a long, very soft stretch - Problem.severe); a new detector
+# registered in shotcheck.register adds its own codes here and its names to _NAMES
+SEVERE = {"black", "frozen", "cut", "hero", "lost"}
 
 
 def load_gray(video: Path) -> tuple[np.ndarray, float]:
     """Every frame, grey, WIDTH wide: (n, h, w) float32 0..255, and the fps."""
-    r = subprocess.run([config.FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate",
+    r = proc.run([config.FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate",
                         "-of", "csv=p=0", str(video)], capture_output=True, text=True, creationflags=NO_WINDOW)
     w, h, rate = r.stdout.strip().split(",")[:3]
     num, _, den = rate.partition("/")
     fps = float(num) / float(den or 1)
     hh = max(2, round(int(h) * WIDTH / int(w) / 2) * 2)
-    r = subprocess.run([config.FFMPEG, "-v", "error", "-i", str(video), "-vf", f"scale={WIDTH}:{hh}:flags=area",
+    r = proc.run([config.FFMPEG, "-v", "error", "-i", str(video), "-vf", f"scale={WIDTH}:{hh}:flags=area",
                         "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, creationflags=NO_WINDOW)
     return np.frombuffer(r.stdout, np.uint8).reshape(-1, hh, WIDTH).astype(np.float32), fps
 
@@ -348,13 +365,8 @@ def find_problems(m: dict, fps: float) -> list[Problem]:
 
 
 def _sface() -> str:
-    dest = FACE_DIR / "sface.onnx"
-    if not dest.exists():
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_suffix(".part")
-        urllib.request.urlretrieve(SFACE_URL, tmp)
-        tmp.rename(dest)
-    return str(dest)
+    from .downloads import fetch_pinned
+    return str(fetch_pinned(SFACE_URL, FACE_DIR / "sface.onnx", SFACE_SHA256))
 
 
 @functools.lru_cache(maxsize=1)
@@ -371,10 +383,37 @@ def _confident_faces(image: np.ndarray) -> list:
     return [f for f in (faces if faces is not None else []) if f[-1] >= FACE_MIN_SCORE]
 
 
-def _face_feature(image: np.ndarray):
-    """The embedding of the one confident face in `image`; more than one isn't judged (two people: which is whose?)."""
+def frontal(face) -> bool:
+    """A YuNet row's face is turned to the camera and big enough, by its box's score and five points."""
+    right_eye, left_eye, nose, right_mouth, left_mouth = np.asarray(face[4:14], np.float64).reshape(5, 2)
+    eyes = left_eye - right_eye
+    d = float(np.linalg.norm(eyes))
+    if d < FACE_MIN_EYES or float(face[-1]) < FACE_JUDGE_SCORE:
+        return False
+    along = eyes / d
+    down = np.array([-along[1], along[0]])   # across the eyes' line, towards the chin (a tilted head counts upright)
+    middle = (right_eye + left_eye) / 2
+    length = float(((right_mouth + left_mouth) / 2 - middle) @ down)
+    if not FACE_LENGTH[0] <= length / d <= FACE_LENGTH[1]:
+        return False
+    return (abs(float((nose - middle) @ along)) / d <= FACE_MAX_YAW
+            and FACE_PITCH[0] <= float((nose - middle) @ down) / length <= FACE_PITCH[1])
+
+
+def judgeable(image: np.ndarray, face) -> bool:
+    """Whether SFace may judge this face of a shot's frame: `frontal`, and not smeared."""
+    if not frontal(face):
+        return False
+    import cv2
+    gray = cv2.cvtColor(_recognizer().alignCrop(image, face), cv2.COLOR_BGR2GRAY)
+    return float(cv2.Laplacian(gray, cv2.CV_64F).var()) >= FACE_MIN_SHARP
+
+
+def _face_feature(image: np.ndarray, judged: bool = False):
+    """The embedding of the one confident face in `image`; more than one isn't judged (two people: which is whose?).
+    `judged`: a shot's frame - a face turned away, too small or smeared gives None too (`judgeable`)."""
     faces = _confident_faces(image)
-    if len(faces) != 1:
+    if len(faces) != 1 or (judged and not judgeable(image, faces[0])):
         return None
     rec = _recognizer()
     return rec.feature(rec.alignCrop(image, faces[0]))
@@ -433,17 +472,18 @@ def face_picture(path: Path) -> tuple[Optional[tuple[int, int, int, int]], Optio
 
 
 def face_similarity(video: Path, reference: Path) -> Optional[float]:
-    """SFace cosine of the reference's face and the clip's last frame's face; None when not judged."""
+    """SFace cosine of the reference's face and the clip's last frame's face; None when not judged (either face is
+    turned away, too small or smeared: a continuation's start frame may be a profile)."""
     try:
         import cv2
         ref = imread((reference))
-        a = _face_feature(ref) if ref is not None else None
+        a = _face_feature(ref, judged=True) if ref is not None else None
         if a is None:
             return None
-        r = subprocess.run([config.FFMPEG, "-v", "error", "-sseof", "-0.1", "-i", str(video), "-frames:v", "1", "-f", "image2pipe",
+        r = proc.run([config.FFMPEG, "-v", "error", "-sseof", "-0.1", "-i", str(video), "-frames:v", "1", "-f", "image2pipe",
                             "-vcodec", "png", "-"], capture_output=True, creationflags=NO_WINDOW)
         frame = cv2.imdecode(np.frombuffer(r.stdout, np.uint8), cv2.IMREAD_COLOR) if r.stdout else None
-        b = _face_feature(frame) if frame is not None else None
+        b = _face_feature(frame, judged=True) if frame is not None else None
         return None if b is None else float(_recognizer().match(a, b, cv2.FaceRecognizerSF_FR_COSINE))
     except Exception:  # noqa: BLE001 - a check is a bonus, never a blocker
         return None
@@ -451,19 +491,37 @@ def face_similarity(video: Path, reference: Path) -> Optional[float]:
 
 def frames_at(video: Path, at: tuple[float, ...] = FACE_AT) -> list[np.ndarray]:
     """The shot's frames at these shares of its length (0 - the first, 1 - the last), full size, BGR."""
-    r = subprocess.run([config.FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,nb_frames",
+    r = proc.run([config.FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,nb_frames",
                         "-of", "csv=p=0", str(video)], capture_output=True, text=True, creationflags=NO_WINDOW)
     w, h, n = (int(v) for v in r.stdout.strip().split(",")[:3])
     idx = sorted({min(n - 1, round(a * (n - 1))) for a in at})
     pick = "+".join(f"eq(n,{i})" for i in idx)
-    r = subprocess.run([config.FFMPEG, "-v", "error", "-i", str(video), "-vf", f"select='{pick}'", "-fps_mode", "passthrough",
+    r = proc.run([config.FFMPEG, "-v", "error", "-i", str(video), "-vf", f"select='{pick}'", "-fps_mode", "passthrough",
                         "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], capture_output=True, creationflags=NO_WINDOW)
     return list(np.frombuffer(r.stdout, np.uint8).reshape(-1, h, w, 3))
 
 
+# GPU night trial 2026-12-12: a medium close-up whose camera slid from the face down to the trousers in 3 s passed every
+# check - hero_similarity's median only counts the frames that show a face. A close / medium shot that starts on a face
+# and ends without one lost its subject: severe, a retake.
+LOST_AT = (0.0, 0.2, 0.7, 0.85, 1.0)
+
+
+def face_lost(video: Path) -> Optional[float]:
+    """The share of the shot where its face is gone: a face in the first two of LOST_AT's frames and none in the last
+    three; None when the face stays (or was never there: a back, a stylized face YuNet does not find)."""
+    try:
+        seen = [bool(_confident_faces(np.ascontiguousarray(f))) for f in frames_at(video, LOST_AT)]
+        if len(seen) == len(LOST_AT) and seen[0] and seen[1] and not any(seen[2:]):
+            return LOST_AT[2]
+    except Exception:  # noqa: BLE001 - a check is a bonus, never a blocker
+        pass
+    return None
+
+
 def hero_similarity(video: Path, portrait: Path) -> Optional[float]:
-    """SFace cosine of the hero's portrait and the shot's face: the median over FACE_AT's frames that show one face;
-    None when the portrait has none or fewer than FACE_SEEN frames do."""
+    """SFace cosine of the hero's portrait and the shot's face: the median over FACE_AT's frames that show one face it
+    can judge (`judgeable`); None - cannot judge: the portrait has no face or fewer than FACE_SEEN frames do."""
     try:
         import cv2
         ref = imread((portrait))
@@ -472,7 +530,7 @@ def hero_similarity(video: Path, portrait: Path) -> Optional[float]:
             return None
         scores = []
         for f in frames_at(video):
-            b = _face_feature(np.ascontiguousarray(f))
+            b = _face_feature(np.ascontiguousarray(f), judged=True)
             if b is not None:
                 scores.append(float(_recognizer().match(a, b, cv2.FaceRecognizerSF_FR_COSINE)))
         return float(np.median(scores)) if len(scores) >= FACE_SEEN else None
@@ -482,9 +540,10 @@ def hero_similarity(video: Path, portrait: Path) -> Optional[float]:
 
 def heroes_similarity(video: Path, portraits: list[Path]) -> Optional[float]:
     """Several heroes in one shot (a film's scene, its «лица»): per portrait the SFace cosine to the likest face of a
-    frame, the median over FACE_AT's frames that show a face; the shot is as like as its least like hero, so a hero
-    missing from the shot (or turned into the other one) fails it. None when no portrait has one face or fewer than
-    FACE_SEEN frames show a face."""
+    frame, the median over FACE_AT's frames; the shot is as like as its least like hero, so a hero missing from the
+    shot (or turned into the other one) fails it. A frame counts when its faces can be judged - one with a turned face
+    beside them is left out (it may be the very hero looked for), a passer-by's small one is not minded. None when no
+    portrait has one face or fewer than FACE_SEEN frames count."""
     try:
         import cv2
         refs = []
@@ -500,9 +559,11 @@ def heroes_similarity(video: Path, portraits: list[Path]) -> Optional[float]:
         for f in frames_at(video):
             f = np.ascontiguousarray(f)
             faces = _confident_faces(f)
-            if not faces:
+            good = [judgeable(f, x) for x in faces]
+            widest = max((float(x[2]) for x in faces), default=0.0)
+            if not any(good) or any(not g and float(x[2]) >= widest / 2 for x, g in zip(faces, good)):
                 continue
-            feats = [rec.feature(rec.alignCrop(f, x)) for x in faces]
+            feats = [rec.feature(rec.alignCrop(f, x)) for x, g in zip(faces, good) if g]
             for k, a in enumerate(refs):
                 per[k].append(max(float(rec.match(a, b, cv2.FaceRecognizerSF_FR_COSINE)) for b in feats))
         if len(per[0]) < FACE_SEEN:
@@ -541,6 +602,8 @@ def check_clip(video: Path, reference: Optional[Path] = None, hero: Optional[Pat
         problems = find_problems(m, fps)
         if people and (mo := motion(m)) is not None and mo < STILL_DIFF:
             problems.append(Problem("still", 0.0, len(frames) / fps, mo))
+        if framing in HERO_MIN and (reference or hero) and (at := face_lost(video)) is not None:
+            problems.append(Problem("lost", at * len(frames) / fps, 0.0, 0.0))
         score = hero_similarity(video, hero) if judge else None
         if score is not None and score < HERO_MIN[framing]:
             problems.append(Problem("hero", 0.0, 0.0, score))
@@ -563,7 +626,7 @@ def check_clip(video: Path, reference: Optional[Path] = None, hero: Optional[Pat
 
 # The beat clip's `still`: EVERY scene is judged, not only those with people - the renderer
 # cuts a 3 s shot on the beat and a frozen one is a hole. Lines by framing, motion = the median frame-to-frame difference
-# at WIDTH (the same measure as STILL_DIFF). The 31 accepted scenes of clips 54-56 (2026-11-06, H3 final, 73 frames)
+# at WIDTH (the same measure as STILL_DIFF). 31 accepted scenes of trial beat clips (H3 final, 73 frames)
 # moved: macro 2.2-27 (median 4.7), medium 2.3-19 (6.5), wide 1.15-11 (3.9); the lowest are a pyro fountain at 1.15, sparks
 # 1.52 and rain of sparks 1.68. A line at 0.4-0.7 of the lowest of each framing keeps all of them and flags a picture that
 # barely lives (a frozen take measures < 0.3: FROZEN_DIFF is 0.25)

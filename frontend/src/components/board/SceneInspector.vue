@@ -12,6 +12,7 @@ import { useI18n } from 'vue-i18n'
 import Icon from '../Icon.vue'
 import PicLoraLine from '../PicLoraLine.vue'
 import HelpQ from '../HelpQ.vue'
+import SceneAngles from './SceneAngles.vue'
 import SceneStart from './SceneStart.vue'
 import SceneTakes from './SceneTakes.vue'
 import { S, banner } from '../../lib/store'
@@ -19,7 +20,7 @@ import { api, post } from '../../lib/api'
 import { P, liveWriter, projectCall, rewrite, scheduleSave } from '../../lib/project'
 import { vZoom } from '../../lib/zoom'
 import { authorOf, calmOf, canUndoRewrite, castName, forgetRewrite, foundLabel, foundLines, foundOf,hasPeople, inspTab as tab, isRaw, moreTake, openerOf, pct, problemsOf, rawTemplate, removeScenes, rewriteScene, taking, takesOf, undoRewriteOf } from '../../lib/board'
-import { CAMERAS, FRAMINGS, HOW_RU, LINE_WORDS } from '../../lib/consts'
+import { APERTURES, CAMERAS, EMOTIONS, FRAMINGS, HOW_RU, LENSES, LINE_WORDS } from '../../lib/consts'
 import { dec, mmss } from '../../lib/format'
 import type { Plan, Scene } from '../../lib/types'
 
@@ -158,6 +159,18 @@ function setBeats(e: Event) {
   scheduleSave()
 }
 const setField = (k: string, v: unknown) => { props.s[k] = v; scheduleSave() }
+// «План» picked by hand: the scene asked for this size (app/planner/prompts.camera_asked) - its first frame is drawn by it
+const setFraming = (v: string) => { props.s.framing = v; props.s.framing_set = true; scheduleSave() }
+// «Рисовать первый кадр по камере» (app/frames.cam_due): on by default when a size or a lens is set; off - shot from the words
+const camAsked = computed(() => props.s.kind === 'new' && !isRaw(props.s) && (!!props.s.lens || !!props.s.framing_set))
+const camFrame = computed(() => isFrame.value && !!props.s.frame?.cam)
+const setCamFrame = (on: boolean) => { if (on) delete props.s.cam_frame; else props.s.cam_frame = false; scheduleSave() }
+// «Объектив», «Диафрагма», «Эмоция»: 'none' («не задано») takes the field away - nothing goes into the prompt
+const setPick = (k: string, v: string) => { if (v === 'none') delete props.s[k]; else props.s[k] = v; scheduleSave() }
+// the lens and depth of a scene from a picture or a continuation live in the picture (prompts.optics): said, not hidden
+const opticsInFrame = computed(() => (!!props.s.lens || !!props.s.aperture) && (props.s.kind === 'continue' || !!props.s.start_photo))
+// «6 ракурсов» (SceneAngles.vue): the button here, the viewpoints and the pictures under the first frame
+const angleOpen = ref(false)
 // the last «Обновить сюжет» made from this scene: which scenes it rewrote and why
 const mine = computed(() => (props.p.propagated?.from && props.p.propagated.from === props.s.id ? props.p.propagated : null))
 const writing = computed(() => (P.proj ? liveWriter(P.proj.id) : null))
@@ -209,6 +222,7 @@ function endFile(f?: File) {
   fd.append('file', f)
   projectCall('POST', `/scenes/${P.sel}/end`, fd)
 }
+const toRawHere = () => { toRaw(); if (!props.detail) tab.value = 'scene' }   // its editor is on «Сцена»
 const toRaw = () => { Object.assign(props.s, { raw: props.s.prompt || '', locked: true, source: 'user' }); delete props.s.raw_ru; scheduleSave() }
 function fromRaw() {
   if (!confirm(t('board.insp.fromRawAsk'))) return
@@ -254,7 +268,9 @@ function del() {
         <button type="button" class="btn" :disabled="!!writing" @click="rewrite('translate', [P.sel])"><Icon name="spark" />{{ t('board.look.updatePrompt') }}</button></template>
       <div class="si-author"><span class="cs-who" :class="authorOf(s)">{{ t(`board.skel.who.${authorOf(s)}`) }}</span>
         <button type="button" class="ghost" :title="t('board.insp.ownWordsTitle')" @click="ownWords"><Icon name="pen" :size="14" />{{ t('board.insp.ownWords') }}</button>
-        <button v-if="!p.manual" type="button" class="ghost" :disabled="!!writing" :title="t('board.insp.rewriteItTitle')" @click="rewriteIt"><Icon name="spark" :size="14" />{{ t('board.insp.rewriteIt') }}</button></div>
+        <button v-if="!p.manual" type="button" class="ghost" :disabled="!!writing" :title="t('board.insp.rewriteItTitle')" @click="rewriteIt"><Icon name="spark" :size="14" />{{ t('board.insp.rewriteIt') }}</button>
+        <!-- the raw prompt in sight on every scene (it was at the bottom of the folded «Промт (EN)» only) -->
+        <button type="button" class="ghost" :title="t('board.insp.toRawTitle', { m: model?.short || t('board.insp.theModel') })" @click="toRawHere"><Icon name="text" :size="14" />{{ t('board.insp.toRawShort') }}</button></div>
       <button v-if="canUndoRewrite(s)" type="button" class="btn si-undo" :disabled="!!writing" :title="t('board.insp.undoRewriteTitle')" @click="undoRewriteOf(s)"><Icon name="back" :size="14" />{{ t('board.insp.undoRewriteLong') }}</button>
     </template>
 
@@ -277,20 +293,24 @@ function del() {
       <PicLoraLine v-if="canFrame" :models="['flux2']" />
       <div v-if="frameOld" class="warn-line"><Icon name="warn" :size="14" /><span>{{ t('board.insp.placeChanged') }}</span></div>
       <template v-if="!s.start_photo">
-        <span class="muted" style="font-size:13px">{{ t('board.insp.textOnly') }}</span>
+        <span class="muted" style="font-size:13px">{{ camAsked && canFrame && s.cam_frame !== false ? t('board.cameraBox.camFrameNext') : t('board.insp.textOnly') }}</span>
         <div class="acts"><button v-if="canFrame" type="button" class="btn" :disabled="framing" :title="t('board.insp.drawFrameTitle')" @click="drawFrame"><Icon name="spark" />{{ t('board.insp.drawFrame') }}</button>
           <label class="btn" style="cursor:pointer"><Icon name="image" />{{ t('board.insp.startPhoto') }}<input type="file" accept="image/png,image/jpeg,image/webp" hidden @change="startFile(($event.target as HTMLInputElement).files?.[0])"></label>
           <button v-if="proj.settings.photo" type="button" class="btn" @click="projectCall('POST', `/scenes/${P.sel}/start/hero`)"><Icon name="user" />{{ t('board.insp.heroPhoto') }}</button></div>
       </template>
       <template v-else>
         <div class="start-row"><img v-zoom :src="fileUrl(s.start_photo)" :alt="t('board.insp.firstFrameAlt', { n: s.index + 1 })">
-          <span>{{ isFrame ? t('board.insp.frameDrawn') : t('board.insp.startsFromPhoto') }}<small v-if="isFrame && s.frame?.face != null"> · {{ t('board.insp.frameFace', { x: pct(s.frame.face) }) }}</small><small>{{ isRaw(s) ? t('board.insp.startRaw', { line: 'Continue seamlessly from <Picture 1>.' })
+          <span>{{ camFrame ? t('board.cameraBox.camFrameDrawn') : isFrame ? t('board.insp.frameDrawn') : s.start_photo_src ? t('board.insp.startExtended') : t('board.insp.startsFromPhoto') }}<small v-if="isFrame && s.frame?.face != null"> · {{ t('board.insp.frameFace', { x: pct(s.frame.face) }) }}</small><small>{{ isRaw(s) ? t('board.insp.startRaw', { line: 'Continue seamlessly from <Picture 1>.' })
             : s.start_en ? t('board.insp.writerSees', { x: s.start_en }) : t('board.insp.writerNotLooked') }}</small></span></div>
         <div v-if="isFrame && s.frame && s.frame.ok === false" class="warn-line"><Icon name="warn" :size="14" /><span>{{ t('board.insp.frameBad') }}</span></div>
         <div class="acts"><button v-if="canFrame" type="button" class="btn" :disabled="framing" :title="t('board.insp.drawFrameTitle')" @click="drawFrame"><Icon name="spark" />{{ isFrame ? t('board.insp.drawFrameAgain') : t('board.insp.drawFrame') }}</button>
+          <button type="button" class="btn" :aria-expanded="angleOpen" :title="t('board.angles.btnTitle')" @click="angleOpen = !angleOpen"><Icon name="retake" />{{ t('board.angles.btn') }}</button>
           <button v-if="!isRaw(s) && !isFrame" type="button" class="btn" @click="rewrite('frame', [P.sel])"><Icon name="spark" />{{ t('board.insp.rewriteForPhoto') }}</button>
+          <button v-if="s.start_photo_src" type="button" class="btn" :title="t('board.insp.startOriginalTitle')" @click="projectCall('POST', `/scenes/${P.sel}/start/original`)"><Icon name="image" />{{ t('board.insp.startOriginal') }}</button>
           <label class="btn" style="cursor:pointer"><Icon name="image" />{{ t('board.look.otherPhoto') }}<input type="file" accept="image/png,image/jpeg,image/webp" hidden @change="startFile(($event.target as HTMLInputElement).files?.[0])"></label>
           <button type="button" class="btn" @click="projectCall('DELETE', `/scenes/${P.sel}/start`)"><Icon name="close" />{{ t('board.look.remove') }}</button></div>
+        <!-- «6 ракурсов»: which viewpoints, then the pictures, each one a first frame or a new scene -->
+        <SceneAngles :s="s" :open="angleOpen" />
       </template>
     </div>
 
@@ -314,8 +334,16 @@ function del() {
       <template v-if="!isRaw(s)">
       <div class="row2">
         <label><span class="lbl">{{ t('board.insp.camera') }} <HelpQ id="inspector" term="Камера" /></span><select class="field-in" :value="s.camera" @change="setField('camera', val($event))"><option v-for="(v, k) in CAMERAS" :key="k" :value="k">{{ v }}</option></select></label>
-        <label><span class="lbl">{{ t('board.insp.framing') }} <HelpQ id="inspector" term="План" /></span><select class="field-in" :value="s.framing" @change="setField('framing', val($event))"><option v-for="(v, k) in FRAMINGS" :key="k" :value="k">{{ v }}</option></select></label>
+        <label><span class="lbl">{{ t('board.insp.framing') }} <HelpQ id="inspector" term="План" /></span><select class="field-in" :value="s.framing" @change="setFraming(val($event))"><option v-for="(v, k) in FRAMINGS" :key="k" :value="k">{{ v }}</option></select></label>
       </div>
+      <!-- «Объектив», «Диафрагма», «Эмоция» (app/planner/prompts.py LENSES / APERTURES / EMOTIONS): «не задано» adds nothing -->
+      <div class="row2">
+        <label><span class="lbl">{{ t('board.cameraBox.lens') }} <HelpQ id="inspector" term="Объектив" /></span><select class="field-in" :value="s.lens || 'none'" @change="setPick('lens', val($event))"><option v-for="(v, k) in LENSES" :key="k" :value="k">{{ v }}</option></select></label>
+        <label><span class="lbl">{{ t('board.cameraBox.aperture') }} <HelpQ id="inspector" term="Диафрагма" /></span><select class="field-in" :value="s.aperture || 'none'" @change="setPick('aperture', val($event))"><option v-for="(v, k) in APERTURES" :key="k" :value="k">{{ v }}</option></select></label>
+      </div>
+      <label v-if="camAsked && canFrame" class="check-row"><input type="checkbox" :checked="s.cam_frame !== false" @change="setCamFrame(($event.target as HTMLInputElement).checked)">{{ t('board.cameraBox.camFrame') }} <HelpQ id="inspector" term="Кадр по камере" /></label>
+      <p v-if="opticsInFrame && !camFrame" class="muted small">{{ t('board.cameraBox.fromPicture') }}</p>
+      <label v-if="p.mode !== 'none'"><span class="lbl">{{ t('board.cameraBox.emotion') }} <HelpQ id="inspector" term="Эмоция" /></span><select class="field-in" :value="s.emotion || 'none'" @change="setPick('emotion', val($event))"><option v-for="(v, k) in EMOTIONS" :key="k" :value="k">{{ v }}</option></select></label>
       <!-- «Склейки внутри сцены»: each action a shot of its own, cut hard (app/planner/prompts.py shots_timeline) -->
       <label v-if="(s.beats_en || []).length > 1" class="check-row" :title="t('board.insp.cutsTitle')"><input type="checkbox" :checked="!!s.cuts" @change="setField('cuts', ($event.target as HTMLInputElement).checked || undefined)">{{ t('board.insp.cuts') }}</label>
       <p v-if="s.cuts" class="muted small">{{ model && model.id !== 'h3' ? t('board.insp.cutsH3', { m: model.name }) : (s.lines || []).some((l: any) => l.text) ? t('board.insp.cutsLines') : t('board.insp.cutsHint') }}</p>
@@ -385,8 +413,7 @@ function del() {
         <label style="margin-top:8px"><span class="lbl">{{ t('board.insp.beats') }} <HelpQ id="inspector" term="Действия по строкам" /> <small>{{ t('board.insp.beatsSub') }}</small></span>
           <textarea class="field-in" rows="4" :value="(s.beats_en || []).join('\n')" @change="setBeats" /></label>
         <pre v-if="!sent || sent.model === 'h3'">{{ s.prompt }}</pre>
-        <template v-else><span class="lbl">{{ t('board.insp.gets', { m: sent.name }) }} <small>{{ t('board.insp.getsSub') }}</small></span><pre>{{ sent.text }}</pre></template>
-        <button type="button" class="btn" :title="t('board.insp.toRawTitle', { m: model?.short || t('board.insp.theModel') })" @click="toRaw"><Icon name="pen" />{{ t('board.insp.toRaw') }}</button></details>
+        <template v-else><span class="lbl">{{ t('board.insp.gets', { m: sent.name }) }} <small>{{ t('board.insp.getsSub') }}</small></span><pre>{{ sent.text }}</pre></template></details>
     <!-- «Граф для ComfyUI»: what a new shot of the scene sends to the worker (app/render.py scene_graph_preview) -->
     <details class="graph-peek" @toggle="($event.target as HTMLDetailsElement).open && loadGraph()"><summary>{{ t('board.insp.graph') }} <small>{{ t('board.insp.graphSub') }}</small></summary>
       <p v-if="peek?.error" class="muted small">{{ peek.error }}</p>

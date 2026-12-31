@@ -21,6 +21,9 @@ sys.path.insert(0, str(ROOT))
 
 from app import config  # noqa: E402
 from app.llm import client  # noqa: E402
+from app import journal  # noqa: E402
+
+journal.record = lambda job: None   # these fake jobs are not the studio's history
 
 failed = 0
 

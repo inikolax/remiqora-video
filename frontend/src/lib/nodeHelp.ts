@@ -2,11 +2,13 @@
 // node itself, its links and the server's state - a node just added says what it needs («Соедините Идею: …»),
 // one that is ready says where it goes. The add menu, the node's card and its panel show them.
 import { GE, WHO_NAME, inputsOf, nodeOf, refLoraOf, tOf } from './graphDoc'
+import { PIC_NAMES, refModel, textModel } from './drawers'
 import { videoModel } from './store'
+import { picKind } from './tplAttach'
 import { t as tx } from '../i18n'
 
 export interface NodeHelp { what: string; ports: string }   // the icon: graphDoc.ICON; {m} - the graph's model
-const HELP_TYPES = ['idea', 'hero', 'writer', 'song', 'clip_writer', 'pool_writer', 'series', 'screenplay', 'prompt', 'photo', 'picture', 'scene', 'v2v', 'facefix', 'frame', 'sound', 'lora', 'join', 'montage', 'beat_montage', 'track',
+const HELP_TYPES = ['idea', 'hero', 'writer', 'song', 'clip_writer', 'pool_writer', 'series', 'screenplay', 'prompt', 'photo', 'footage', 'picture', 'scene', 'v2v', 'facefix', 'frame', 'sound', 'lora', 'join', 'montage', 'beat_montage', 'track',
   'music', 'output', 'note', 'group']
 const NO_PORTS = ['note', 'group']
 // read through t() when read: the texts follow the interface's language (locales/nodes.ts what / ports)
@@ -27,6 +29,11 @@ export function nodeWhat(t: string): string {
   }
   if (t === 'lora' && m && !LORA_MODELS.includes(m.id.replace(/^rq_/, '').replace(/^wan5b_fast$/, 'wan5b'))) return tx('nodes.what.loraNone', { m: m.short })
   return NODE_HELP[t]?.what || ''
+}
+// who draws a «Картинка»: the model the node names itself, else the one of «Настройки» for its kind
+export function drawerOf(d: Record<string, any>): string {
+  const own = picKind(d) === 'flux2' ? ['flux2', 'flux3'] : ['krea2', 'moss']
+  return PIC_NAMES[(own.includes(d.drawer) ? d.drawer : picKind(d) === 'flux2' ? refModel() : textModel()) as keyof typeof PIC_NAMES]
 }
 // who does a node's work, in the panel's header: a scene - the graph's model
 export const whoName = (who: string) => (who === 'h3' ? tx('nodes.shoots', { m: graphModel()?.name || 'H3' }) : WHO_NAME[who] || '')
@@ -52,8 +59,10 @@ export function nextStep(id: string): Next | null {
         return need(tx('nodes.next.ideaScene'))
       return tip(tx('nodes.next.ideaOk'))
     case 'hero':
-      if (!d.photo && !(d.en || '').trim()) return need(tx('nodes.next.heroNone'))
-      if (!(d.en || '').trim()) return need(tx('nodes.next.heroDescribe'))
+      if (!d.actor && !has(id, 'photo')) {   // an actor brings the look and the picture; a wired «фото» brings the picture
+        if (!d.photo && !(d.en || '').trim()) return need(tx('nodes.next.heroNone'))
+        if (!(d.en || '').trim()) return need(tx('nodes.next.heroDescribe'))
+      } else if (!d.actor && !(d.en || '').trim()) return need(tx('nodes.next.heroDescribe'))
       if (!outs(id).length) return need(tx('nodes.next.heroLink'))
       return tip(tx('nodes.next.heroOk'))
     case 'writer': {
@@ -73,11 +82,15 @@ export function nextStep(id: string): Next | null {
       if (!d.file) return need(tx('nodes.next.photoFile'))
       if (!outs(id).length) return need(tx('nodes.next.photoLink'))
       return null
+    case 'footage':
+      if (!d.file) return need(tx('nodes.next.footageFile'))
+      if (!outs(id).length) return need(tx('nodes.next.footageLink'))
+      return null
     case 'picture':
-      if (!has(id, 'text') && !(d.prompt || '').trim()) return need(tx('nodes.next.pictureText'))
-      if (d.model === 'flux2' && !has(id, 'ref')) return need(tx('nodes.next.pictureRef'))
+      if (!has(id, 'text') && !(d.prompt || '').trim() && !(d.outfit ?? st?.outfit_auto)) return need(tx('nodes.next.pictureText'))   // an outfit needs no text
+      if (picKind(d) === 'flux2' && !has(id, 'ref')) return need(tx('nodes.next.pictureRef', { m: drawerOf(d) }))
       if (!outs(id).length) return need(tx('nodes.next.pictureLink', { m: modelShort() }))
-      return st?.state === 'todo' ? tip(tx('nodes.next.pictureTodo')) : null
+      return st?.state === 'todo' ? tip(tx('nodes.next.pictureTodo', { m: drawerOf(d) })) : null
     case 'scene': {
       const ref = refLoraOf(id)?.v2v
       if (ref?.reads === 'clip' && !has(id, 'clip')) return need(tx('nodes.next.sceneClip'))

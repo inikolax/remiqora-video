@@ -1,0 +1,158 @@
+/* The video's own screen (stage 2 of the creation flow): the head with the video's line,
+   the ribbon of the six steps with their states, «Останавливаться» and the main button, the steps' panels. The ribbon's
+   own boxes are homemodes.css .fl-steps (one ribbon for the home and here). */
+
+/* the ribbon's states are drawn on the steps' tiles (StepMark.vue: done ✓, going on - a turning ring, waiting for you -
+   a pulse, out of date !); the fact under the name takes the state's colour */
+.fl-step[data-st="run"] .fl-f { color: #38bdf8; }
+.fl-step[data-st="wait"] .fl-f { color: var(--accent-hi); }
+.fl-step[data-st="stale"] .fl-f { color: var(--warn); }
+
+.pv { min-width: 0; }
+.pv-top { flex: none; display: flex; flex-direction: column; gap: 12px; padding: 16px 26px 14px; border-bottom: 1px solid var(--rule); }
+
+/* the head: the name and the video's line */
+.ph { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.ph-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.ph-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); }
+.ph-name input { min-width: 0; width: clamp(160px, 26vw, 380px); padding: 4px 6px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--text); font: 600 21px/1.25 var(--ui); letter-spacing: -.01em; }
+.ph-name input:hover { border-color: var(--rule-2); }
+.ph-name input:focus { border-color: var(--accent); background: var(--deep); outline: 0; }
+.ph-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.ph-chips .hv-pl { min-height: 34px; background: var(--panel); cursor: pointer; font: inherit; font-size: 13px; }
+.ph-chips .hv-pl:disabled { opacity: .55; cursor: default; }
+.ph-chips .ph-ro { cursor: default; }
+.ph-chips .ph-ro:hover { border-color: var(--rule-2); color: var(--soft); }
+.ph-acts { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.ph-acts .bb-save { margin-right: 4px; }
+.ph-branch { display: flex; align-items: center; gap: 6px; margin: 0; }
+.ph-pop { width: 320px; }
+
+/* the ribbon, «Останавливаться», the main button */
+.vfl { display: flex; align-items: stretch; gap: 14px; }
+.vfl-steps { flex: 1 1 auto; min-width: 0; }
+.vfl .fl-step:hover { --sm-bg: var(--hover); background: var(--hover); }
+.vfl .fl-step[aria-selected="true"] { --sm-bg: var(--accent-bg); background: var(--accent-bg); }
+.vfl .fl-step { min-width: 132px; }
+.vfl-side { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 8px; flex: none; }
+.vfl-stops { display: flex; align-items: center; gap: 8px; }
+.vfl-lbl { color: var(--muted); font-size: 12px; }
+.vfl-stops .fl-seg button { min-height: 30px; padding: 0 10px; font-size: 12.5px; }
+.vfl-go { display: flex; align-items: center; gap: 12px; }
+.vfl-status { color: var(--muted); font-size: 12.5px; max-width: 360px; text-align: right; }
+.vfl-status.warn { color: var(--warn); }
+.vfl-main { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px; border: 0; border-radius: 11px; background: var(--grad, linear-gradient(135deg, #9333ea, #db2777));
+  color: #fff; font: 600 14px var(--ui); white-space: nowrap; cursor: pointer; }
+.vfl-main.quiet { background: var(--panel); border: 1px solid var(--rule-2); color: var(--text); }
+.vfl-main:disabled { opacity: .6; cursor: default; }
+@media (max-width: 1180px) {
+  .vfl { flex-direction: column; }
+  .vfl-side { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .vfl-status { text-align: left; }
+}
+
+/* the notes over a panel: the autopilot waits, or stopped with an error */
+.pv-notes { padding: 14px 26px 0; }
+.pv-notes .ask { margin: 0; }
+.pv-banner { display: flex; align-items: flex-start; gap: 10px; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 12px; background: var(--accent-bg); }
+.pv-banner > .ic { flex: none; margin-top: 2px; color: var(--accent-hi); }
+.pv-banner b { font-weight: 600; }
+.pv-banner p { margin: 2px 0 0; color: var(--soft); font-size: 13.5px; }
+.pv-banner.warn { border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 9%, var(--panel)); }
+.pv-banner.warn > .ic { color: var(--warn); }
+
+/* a step's panel (all but «Сценарий», which is the cutting table) */
+/* the video's screen is one window high and its body does not scroll (body.board), so the panel scrolls in itself, the bar
+   on the window's edge; a narrow or low window lets the whole page scroll as the board does */
+.pv-panel { width: 100%; padding: 20px max(26px, calc((100% - 1268px) / 2)) 40px; display: flex; flex-direction: column; gap: 16px;
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.pv-panel > * { flex: none; }
+@media (max-width: 959px), (max-height: 560px) and (min-width: 960px) { .pv-panel { overflow: visible; flex: none; } }
+.pv-ph { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.pv-ph h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.pv-ph .muted { font-size: 13px; }
+.pv-empty { min-height: 200px; }
+.pv-shoot { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 22px; align-items: start; }
+.pv-shoot-set { margin-top: 0;   /* .shoot sinks to the bottom of the board's side panel; here it stays at the top of its column */ padding: 18px; border: 1px solid var(--rule); border-radius: 14px; background: var(--panel); }
+@media (max-width: 1000px) { .pv-shoot { grid-template-columns: minmax(0, 1fr); } }
+
+/* «Съёмка»: the summary and the shots */
+.sp { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.sp-sum { display: flex; flex-direction: column; gap: 10px; }
+.sp-shots { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.sp-shots .player { max-height: 46vh; }
+.sp .shots { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+@media (max-width: 1280px) { .sp { grid-template-columns: minmax(0, 1fr); } }
+
+/* «Кадры» */
+.fp { display: flex; flex-direction: column; gap: 14px; }
+.fp-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fp-acts .btn.acc { border-color: var(--accent); color: var(--accent-hi); }
+.fp-sheet { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; color: var(--muted); font-size: 13px; }
+.fp-sheet > span { display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; }
+.fp-acts .fp-sheet .btn { width: auto; min-width: 56px; }
+.fp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.fp-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; border: 1px solid var(--rule); border-radius: 12px; background: var(--panel); color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.fp-card:hover { border-color: var(--rule-3); }
+.fp-card img, .fp-empty { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: var(--deep); }
+.fp-empty { display: grid; place-items: center; padding: 12px; color: var(--muted); font-size: 12.5px; text-align: center; }
+.fp-b { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px 11px; }
+.fp-b b { font-size: 13.5px; font-weight: 600; }
+.fp-b small { color: var(--muted); font-size: 12.5px; }
+.fp-b small.like { color: var(--ok-hi); }
+.fp-b small.old { color: var(--warn); }
+
+/* «Монтаж» */
+.vfin { display: grid; grid-template-columns: minmax(0, 640px) minmax(0, 1fr); gap: 22px; align-items: start; }
+.vfin-side { display: flex; flex-direction: column; gap: 12px; }
+/* the finished video's actions: the download across the row, the three others in equal columns under it */
+.vfin-side { container-type: inline-size; }
+.vfin-side .acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+/* narrow side: two columns, the last action takes the whole row instead of hanging alone */
+@container (max-width: 520px) {
+  .vfin-side .acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vfin-side .acts > .btn:last-child { grid-column: 1 / -1; }
+}
+.vfin-side .acts > .btn { justify-content: center; white-space: nowrap; min-width: 0; }
+.vfin-dl { grid-column: 1 / -1; width: auto; justify-content: center; padding-inline: 20px; }
+.vfin-dl .p-lbl { min-width: 0; }
+.vfin-side .vv-more { align-items: flex-start; }
+.vfin-side .vv-more > .btn { width: auto; }
+@media (max-width: 1000px) { .vfin { grid-template-columns: minmax(0, 1fr); } }
+
+/* «Что переснимется» */
+.fca ul { margin: 8px 0 0; padding-left: 18px; color: var(--soft); }
+.fca li { margin: 3px 0; }
+.fca-cost { margin: 12px 0 4px; font-weight: 600; }
+
+@media (max-width: 760px) {
+  .pv-top { padding: 12px 14px; }
+  .pv-notes { padding: 12px 14px 0; }
+  .pv-panel { padding: 16px 14px 32px; }
+  .ph-name input { width: 100%; font-size: 19px; }
+  .ph-name { flex: 1 1 100%; }
+  .ph-acts { margin-left: 0; }
+  /* the video's settings in one row that scrolls sideways: on a phone five pills stood in three rows above the steps */
+  .ph-chips { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 2px 14px; }
+  .ph-chips::-webkit-scrollbar { display: none; }
+  .ph-chips .hv-pl { flex: none; }
+  /* the script's two buttons start their own line together, not one at each edge */
+  .pv-panel.sr-panel .pv-ph .grow { flex: 1 1 100%; height: 0; }
+  .vfl-go { flex-wrap: wrap; }
+  .vfl-stops { flex-wrap: wrap; }
+}
+
+/* «Инфо» under the shots' player: the shown shot's seed, model and prompt (Weave's «Show info») */
+.sp-info { margin: 8px 0 2px; font-size: 13px; }
+.sp-info > summary { display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--soft); list-style: none; min-height: 32px; }
+.sp-info > summary::-webkit-details-marker { display: none; }
+.sp-info > summary small { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sp-info .sp-prompt { margin: 6px 0 8px; max-height: 180px; overflow-y: auto; padding: 8px 10px; border-radius: 8px; background: var(--deep); border: 1px solid var(--rule);
+  color: var(--soft); font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; }
+
+/* a step whose work went on without something: its fact with a warning */
+.vfl .fl-f.fl-warn { color: var(--warn); }
+.vfl .fl-f.fl-warn .ic { margin-right: 4px; vertical-align: -1px; }
+.shot figcaption .bad { color: var(--bad); }
+.pv-notes + .pv-notes { padding-top: 10px; }
+.sb a.primary { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }

@@ -2,7 +2,7 @@
 
 A card says what a model can do (its own sound, Russian spoken lines, faces from photos, a picture made to a given
 track), its frame grid and longest scene, its sizes, how long a scene takes until this machine has measured it, its
-license, and which config keys name its weights («Модели и настройки» shows them). The project chooses the model
+license, and which config keys name its weights («Настройки» shows them). The project chooses the model
 (settings.video_model; none = H3, as every project before phase 10); everything that was H3's own - the size, the
 frame count, the cache key, the graph, the prompt - asks the card.
 
@@ -133,9 +133,27 @@ def installed() -> list[str]:
 
 
 def default() -> str:
-    """The model a NEW project, clip or graph shoots with: the first installed one (H3 -> LTX 2.5 -> LTX 2.3 -> WAN).
+    """The model a NEW project, clip or graph shoots with: the user's own default («Настройки» -> «Общие» -> «По
+    умолчанию») when its weights are there, else the first installed one (H3 -> LTX 2.5 -> LTX 2.3 -> WAN).
     Nothing installed: H3 as before, so the shot says which files are missing."""
+    from . import settings
+    own = settings.defaults()["video_model"]
+    if own and offered(own) and not weights_missing(CARDS[own]):
+        return own
     return (installed() or [DEFAULT])[0]
+
+
+def speed(c: Card) -> dict:
+    """Seconds of work for one second of video at 16:9, by quality, on the card the scenes run on now: from its own
+    recent shots (timings.py, the same figures the queue's estimate uses), the card's guess until measured. The model
+    pickers multiply it by the video's length."""
+    from . import timings
+    out = {}
+    for q in c.mp:
+        w, h = size(c, 16 / 9, q)
+        base = None if c.id == "h3" else c.base.get(q, c.base["draft"])
+        out[q] = round(timings.scene_seconds(timing_key(c, q), w, h, frames(c, 5), base) / 5, 2)
+    return out
 
 
 CLIP_MODEL = "ltx23"   # the model a clip from a song wants: it shoots to the song's track, the singers sing
@@ -152,8 +170,8 @@ def clip_default() -> str:
 def missing_text(c: Card, missing: list[str]) -> str:
     """The error for a model whose files are not there: which model to install and where."""
     files = ", ".join(missing)
-    return i18n.L(f"Нет файлов модели {c.name} ({files}): установите её в «Модели и настройки» → {c.name}",
-                  f"The model {c.name} is not installed (missing {files}): install it in «Models and settings» → {c.name}")
+    return i18n.L(f"Нет файлов модели {c.name} ({files}): установите её в «Настройки» → {c.name}",
+                  f"The model {c.name} is not installed (missing {files}): install it in «Settings» → {c.name}")
 
 
 def pick(model_id: str | None) -> str:
@@ -227,10 +245,14 @@ def timing_key(c: Card, quality: str, ref: bool = False) -> str:
 
 def weights_missing(c: Card) -> list[str]:
     """The card's weight files the worker would not find: on this computer, or in ENGINE=remote on the cloud server's
-    disk. H3's turbo LoRA only for a model without the speed-up inside (TURBO in its name, the Models page says the same)."""
+    disk. The speed-up LoRA of H3 and LTX 2.3 only for weights without it inside (TURBO / distilled in the name, the
+    Models page says the same)."""
     c = shooter(c)
+    from .engine.other_graphs import ltx23_lora
     from .models_page import has_file
     keys = list(c.keys) + (["H3_TURBO_LORA"] if c.id == "h3" and "turbo" not in config.H3_UNET.lower() else [])
+    if not ltx23_lora():
+        keys = [k for k in keys if k != "LTX23_LORA"]
     return [getattr(config, k) for k in keys if not has_file(k)]
 
 
@@ -284,15 +306,24 @@ def _beats(c: Card, beats: list[str]) -> str:
     return " ".join(keep)
 
 
+def _speed_view(c: Card) -> dict:
+    """`speed` (seconds per second of video, by quality) and `measured` (this card's warm shots of the model)."""
+    from . import timings
+    try:
+        return {"speed": speed(c), "measured": sum(timings.samples(timing_key(c, q)) for q in c.mp)}
+    except Exception:   # the picker shows no time rather than no models
+        return {}
+
+
 def public() -> list[dict]:
-    """The cards for the page (the model picker, «Модели и настройки»): installed ones first, then the missing ones
+    """The cards for the page (the model picker, «Настройки»): installed ones first, then the missing ones
     (the picker offers «Установить» for those); `default` marks the model a new project takes."""
     dflt = default()
     out = [{"id": c.id, "name": c.name, "short": c.short, "text": text_of(c), "sound": c.sound, "voice": c.voice, "refs": c.refs,
              "track": c.track, "ends": c.ends, "max_seconds": c.max_seconds, "grid_seconds": c.grid_seconds, "license": license_of(c), "steps": c.steps,
              "sizes": {q: dict(zip(("w", "h"), canvas(16 / 9, mp, c.step))) for q, mp in c.mp.items()}, "mp": c.mp, "step": c.step,
              "per_scene": c.base, "imported": bool(c.shoots_as), "color": c.color,   # an imported model is never offered, only named
-             "missing": weights_missing(c)} for c in CARDS.values()]
+             "missing": weights_missing(c), **({} if c.shoots_as else _speed_view(c))} for c in CARDS.values()]
     for x in out:
         x["installed"] = not x["missing"] and not x["imported"]
         x["default"] = x["id"] == dflt

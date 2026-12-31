@@ -1,5 +1,5 @@
 """Two languages, as in Remiqora: the interface's (ru / en - the page's switch in the header) and the texts' (any of
-LANGS - «Модели и настройки»): the language the user writes ideas and reads scenes in, which the writer writes the
+LANGS - «Настройки»): the language the user writes ideas and reads scenes in, which the writer writes the
 scene texts in and the translator goes from / to. Prompts for the video models stay English whatever both are.
 
 The server's messages follow the interface: L("…", "…") picks the Russian or the English one - for a request by its

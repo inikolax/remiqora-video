@@ -1,0 +1,5 @@
+/* The door at the bottom of the home (components/home/DoorLine.vue) */
+.pt-door { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 13px; }
+.pt-door button { min-height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--rule-2); background: none; color: var(--soft); font: 13px/1.2 var(--ui); cursor: pointer; }
+.pt-door button:hover:not(:disabled) { border-color: var(--accent); color: #fff; }
+.pt-door button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

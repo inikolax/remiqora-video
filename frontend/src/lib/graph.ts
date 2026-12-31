@@ -8,13 +8,17 @@ import type { Edge, Node } from '@vue-flow/core'
 import { castName } from './board'
 import { chainColor } from './consts'
 import type { Project } from './types'
+import type { FlowStep } from './flow'
 import { t } from '../i18n'
 
 export interface Rect { x: number; y: number; width: number; height: number }
 export interface SceneLink { index: number; written: boolean; start: 'prev' | 'photo' | null; from?: number | null; who: number[]; refs: number[] }
 export interface Port { id: string; label: string; type: string }
 export interface InfoData { icon: string; title: string; sub?: string; text?: string; img?: string | null; who: 'h3' | 'writer' | 'ffmpeg' | 'user'
-  inputs?: Port[]; outputs?: Port[]; note?: string }
+  inputs?: Port[]; outputs?: Port[]; note?: string; step?: FlowStep }
+// what the page knows besides the plan: the video's LoRA as they are applied (GET /api/projects/{pid}/loras - by hand,
+// from the look, from the actors, minus the ones taken out; a scene's own additions are a tag on its node); the look's name
+export interface GraphExtra { loras?: { name: string; strength: number; from: string }[]; look?: string }
 
 export const SCENE_W = 236, SCENE_H = 228, GAP_X = 104, GAP_Y = 56, ROW = 6
 const LEFT_X = 0, PHOTO_X = 330, SCENE_X = 660, SIDE_H = 250
@@ -27,7 +31,7 @@ export const PORT_COLOR: Record<string, string> = { look: 'var(--ok)', image: 'v
 
 const sceneCol = (r: number) => SCENE_X + r * (SCENE_W + GAP_X)
 
-export function build(proj: Project, links: SceneLink[]): { nodes: Node[]; edges: Edge[]; rows: number; top: Rect; all: Rect } {
+export function build(proj: Project, links: SceneLink[], extra: GraphExtra = {}): { nodes: Node[]; edges: Edge[]; rows: number; top: Rect; all: Rect } {
   const plan = proj.plan!, st = proj.settings, nodes: Node[] = [], edges: Edge[] = []
   const people = plan.mode !== 'none', cast = (plan.cast || []) as Record<string, any>[]
   const fileUrl = (name: string) => `/api/projects/${proj.id}/files/${encodeURIComponent(name)}`
@@ -49,15 +53,23 @@ export function build(proj: Project, links: SceneLink[]): { nodes: Node[]; edges
   let y = 0
   const left = (id: string, data: InfoData, h = SIDE_H) => { nodes.push({ id, type: 'info', position: { x: LEFT_X, y }, data, draggable: false, connectable: false }); y += h }
   if (people) {
-    cast.forEach((c, k) => left(`hero-${k}`, { icon: 'user', title: cast.length > 1 ? castName(c, k) : t('graph.hero'), who: 'writer', img: castPhoto(c),
+    cast.forEach((c, k) => left(`hero-${k}`, { icon: 'user', title: cast.length > 1 || c.name ? castName(c, k) : t('graph.hero'), who: 'writer', img: castPhoto(c), step: 'cast',
       text: c.ru || '', sub: c.from_photo ? t('graph.fromPhoto') : '',
       outputs: [{ id: 'look', label: t('graph.look'), type: 'look' }, ...(castPhoto(c) ? [{ id: 'photo', label: t('graph.photo'), type: 'face' }] : [])] }, 280))
   } else {
-    left('world', { icon: 'layers', title: t('graph.world'), who: 'writer', text: plan.world?.ru || '', outputs: [{ id: 'look', label: t('graph.worldPort'), type: 'look' }] })
+    left('world', { icon: 'layers', title: t('graph.world'), who: 'writer', text: plan.world?.ru || '', step: 'cast', outputs: [{ id: 'look', label: t('graph.worldPort'), type: 'look' }] })
   }
-  if (plan.style_en) left('style', { icon: 'spark', title: t('graph.style'), who: 'writer', text: plan.style_en, note: t('graph.everyScene') }, 200)
-  const loras = (st.loras || []) as Record<string, any>[]
-  if (loras.length) left('lora', { icon: 'layers', title: 'LoRA', who: 'user', text: loras.map((l) => `${String(l.id).split(/[\\/]/).pop()} · ${l.strength}`).join('\n'), note: t('graph.allScenes') }, 180)
+  if (plan.style_en || extra.look) left('style', { icon: 'spark', title: extra.look ? t('graph.lookN', { name: extra.look }) : t('graph.style'), who: 'writer', text: plan.style_en || '', note: t('graph.everyScene'), step: 'frames' }, 200)
+  // the places («Места»): a picture each and the scenes in it
+  for (const x of (plan.places || []) as Record<string, any>[]) {
+    const ns = plan.scenes.filter((sc) => sc.place === x.id).map((sc) => sc.index + 1)
+    if (ns.length) left(`place-${x.id}`, { icon: 'pin', title: x.name_ru || x.en || t('graph.place'), who: 'user', img: x.photo ? fileUrl(x.photo) : null, step: 'places',
+      text: t('graph.placeScenes', { n: ns.join(', ') }) }, x.photo ? 250 : 130)
+  }
+  // the video's LoRA as they are applied (the look's and the actors' too); without the server's list - settings.loras
+  const loras = extra.loras || ((st.loras || []) as Record<string, any>[]).map((l) => ({ name: String(l.id).split(/[\\/]/).pop() || '', strength: l.strength, from: '' }))
+  if (loras.length) left('lora', { icon: 'layers', title: 'LoRA', who: 'user', step: 'shoot', note: t('graph.allScenes'),
+    text: loras.map((l) => `${l.name} · ${l.strength}${l.from ? ` · ${l.from}` : ''}`).join('\n') }, 180)
 
   // what each scene is made of
   const link = (id: string, source: string, sourceHandle: string, target: string, targetHandle: string, type: string, extra: Partial<Edge> = {}) =>
@@ -70,7 +82,7 @@ export function build(proj: Project, links: SceneLink[]): { nodes: Node[]; edges
       link(`f${i}`, `scene-${f}`, 'frame', `scene-${i}`, 'start', 'frame', { type: wraps ? 'smoothstep' : 'default', style: { stroke: chainColor(s.chain) } })
     } else if (l.start === 'photo') {
       nodes.push({ id: `photo-${i}`, type: 'info', position: { x: PHOTO_X, y: pos[i].y }, draggable: false, connectable: false,
-        data: { icon: 'image', title: t('graph.scenePhoto', { n: i + 1 }), who: 'user', img: fileUrl(s.start_photo), outputs: [{ id: 'image', label: t('graph.frame'), type: 'image' }] } as InfoData })
+        data: { icon: 'image', title: t('graph.scenePhoto', { n: i + 1 }), who: 'user', img: fileUrl(s.start_photo), step: 'frames', outputs: [{ id: 'image', label: t('graph.frame'), type: 'image' }] } as InfoData })
       link(`p${i}`, `photo-${i}`, 'image', `scene-${i}`, 'start', 'image')
     }
     // the look: where a chain opens, and where a continuation changes who is in it
@@ -86,18 +98,18 @@ export function build(proj: Project, links: SceneLink[]): { nodes: Node[]; edges
   // the right column: the assembly, the music, the output
   const rx = sceneCol(cols) + 40, track = st.track
   nodes.push({ id: 'join', type: 'info', position: { x: rx, y: 0 }, draggable: false, connectable: false,
-    data: { icon: 'film', title: t('graph.join'), who: 'ffmpeg', text: t('graph.joinText'),
+    data: { icon: 'film', title: t('graph.join'), who: 'ffmpeg', text: t('graph.joinText'), step: 'edit',
       inputs: [{ id: 'clips', label: t('graph.scenesPort'), type: 'clip' }], outputs: [{ id: 'video', label: t('graph.videoPort'), type: 'video' }] } as InfoData })
   let last = 'join'
   if (track) {
     nodes.push({ id: 'music', type: 'info', position: { x: rx, y: 230 }, draggable: false, connectable: false,
-      data: { icon: 'music', title: t('graph.music'), who: 'ffmpeg', sub: track.name, text: t('graph.musicText', { a: Math.round((track.volume ?? 0.9) * 100), b: Math.round((track.scene_volume ?? 0.3) * 100) }),
+      data: { icon: 'music', title: t('graph.music'), who: 'ffmpeg', sub: track.name, step: 'edit', text: t('graph.musicText', { a: Math.round((track.volume ?? 0.9) * 100), b: Math.round((track.scene_volume ?? 0.3) * 100) }),
         inputs: [{ id: 'video', label: t('graph.videoPort'), type: 'video' }], outputs: [{ id: 'video', label: t('graph.withSound'), type: 'video' }] } as InfoData })
     link('jm', 'join', 'video', 'music', 'video', 'video')
     last = 'music'
   }
   nodes.push({ id: 'out', type: 'info', position: { x: rx, y: track ? 460 : 230 }, draggable: false, connectable: false,
-    data: { icon: 'download', title: t('graph.output'), who: 'ffmpeg', inputs: [{ id: 'video', label: t('graph.videoPort'), type: 'video' }] } as InfoData })
+    data: { icon: 'download', title: t('graph.output'), who: 'ffmpeg', step: 'edit', inputs: [{ id: 'video', label: t('graph.videoPort'), type: 'video' }] } as InfoData })
   link('o', last, 'video', 'out', 'video', 'video')
   // rectangles from the known sizes: the canvas draws only the nodes on screen, and a node it has not drawn has no
   // size, so its own fitView would leave it out. `top` - what a long video opens on: the first rows, what they are

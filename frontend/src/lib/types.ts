@@ -10,7 +10,11 @@ export interface VideoModel {
   default?: boolean    // the model a new project takes
   imported?: boolean   // shots brought from remiqora-video: named on a scene, never offered
   color: string        // the shelf's ribbon and filter dots, «Настройки»'s disk bar
+  speed?: Record<string, number>   // seconds of work per second of video at 16:9, by quality, on the card that shoots now (timings.py)
+  measured?: number                // this card's warm shots of the model: 0 - the speed is the card's guess
 }
+// «По умолчанию» (Settings -> «Общие»): what a new video and a new canvas start from; "" / 0 - the studio decides
+export interface OwnDefaults { video_model: string; picture_model: string; aspect: string; seconds: number; quality: string }
 // phase 11: a song for a clip (app/song.py public): its parts, bars, chorus, the sung lines with their times, loudness
 export interface Song {
   id: string; name: string; duration: number; bpm: number; bar_s: number; bars: number[]
@@ -26,6 +30,9 @@ export interface Config {
   default_video_model?: string   // the first installed one (H3, LTX 2.5, LTX 2.3, WAN): a NEW project/clip/graph shoots with it
   clip_video_model?: string   // a NEW clip from a song: the first installed one that shoots to the track (LTX 2.3), else the first installed
   no_video_model?: boolean       // not one video model is installed
+  drawers?: { text: 'krea2' | 'moss' | 'flux2' | 'flux3'; ref: 'flux2' | 'flux3' }   // who draws pictures by «Настройки»: from words, by reference
+  defaults?: OwnDefaults         // the user's own defaults
+  gpu?: string                   // the card the models' times are of («RTX 4080», a rented card's name)
   problems: string[]
   max_prompt: number
   fps: number
@@ -45,7 +52,10 @@ export interface Job {
   error: string | null
   stop_after?: boolean
   created?: number
+  started?: number | null
   finished?: number
+  queue_pos?: number             // a waiting job's place in the line (1 = next), 0 otherwise
+  can_retry?: boolean            // «Повторить»: a failed or cancelled job the server can run again
   params: Record<string, any>
   progress: Record<string, any>
   result?: any
@@ -72,7 +82,7 @@ export interface Lora {
   v2v?: V2VProfile   // a LoRA that reads a clip (app/v2v.py)
 }
 export interface V2VProfile { engine: string; reads: 'clip' | 'voice'; identity?: number; voice_secs?: number
-  prompt: 'none' | 'optional' | 'required'; template: string; lead: string; stages: number; out: 'video' | 'matte'
+  prompt: 'none' | 'optional' | 'required'; picture?: 'none' | 'optional' | 'required'; template: string; lead: string; stages: number; out: 'video' | 'matte' | 'hdr'
   scale: number; ref_down: number; max_frames: number; sound: string; note: string; own: boolean; known: boolean }
 export type Scene = Record<string, any>
 export type Plan = Record<string, any> & { scenes: Scene[]; cast?: Record<string, any>[] }

@@ -2,7 +2,7 @@
 // The footer, one line about this machine (after Remiqora Video's AppFooter): who made it, the studio's promise
 // (everything runs here), the writer - its model as chosen, or what keeps it from starting, a link to its settings
 // (it is chosen there, not in the header) - and the way to the help and the scenarios, and the code's version.
-// Remiqora's «Модели и лицензии» waits (lib/credits.ts): the user wants it out for now.
+// Remiqora's «Модели и лицензии» waits (its old lib/credits.ts is gone): the user wants it out for now.
 // Not on the one-screen-high pages (the lab, the graph, the montage).
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'

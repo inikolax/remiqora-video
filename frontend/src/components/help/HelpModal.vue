@@ -5,7 +5,7 @@ import { nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '../Icon.vue'
 
-const props = defineProps<{ open: boolean; title: string; icon?: string; wide?: boolean; narrow?: boolean; gradient?: boolean }>()
+const props = defineProps<{ open: boolean; title: string; icon?: string; wide?: boolean; xl?: boolean; narrow?: boolean; gradient?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const panel = ref<HTMLElement | null>(null)
@@ -41,7 +41,7 @@ onUnmounted(() => { document.removeEventListener('keydown', onKey, true); docume
   <Teleport to="body">
     <Transition name="hm-fade">
       <div v-if="open" class="hm-back" @click.self="emit('close')">
-        <div ref="panel" class="hm-panel" :class="{ wide, narrow }" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1">
+        <div ref="panel" class="hm-panel" :class="{ wide, xl, narrow }" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1">
           <header class="hm-head">
             <span v-if="icon" class="hm-icon"><Icon :name="icon" :size="18" /></span>
             <h2 :class="{ grad: gradient }">{{ title }}</h2>

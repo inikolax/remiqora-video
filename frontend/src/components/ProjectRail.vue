@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// The header's rail: which video this is (a switch to the recent ones) and its stages with their state - the
-// storyboard's scenes and «проверь», how much of the video is shot, whether the montage is the user's own. On the
-// home screen it is «Новый ролик»; in the lab and on a graph the same place says so, so the header keeps its shape.
+// The header's rail: which video this is (a switch to the recent ones). The video's own screen carries its six steps
+// on the page (VideoFlow.vue), so the rail says nothing more there; from the cutting room and the storyboard's graph it
+// leads back to the video's screen («Ролик» with how much is shot). On the home screen it is «Новый ролик»; in the lab
+// and on a graph the same place says so, so the header keeps its shape.
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -17,30 +18,24 @@ const view = computed(() => String(route.name || ''))
 const routeId = computed(() => String(route.params.id || ''))
 
 // the video this screen is about: a storyboard (P.proj) or a graph (by the route's id in the shelf's list)
-const board = computed(() => (['board', 'video', 'graph', 'edit'].includes(view.value) && P.proj && P.proj.id === routeId.value ? P.proj : null))
+const board = computed(() => (['board', 'graph', 'edit'].includes(view.value) && P.proj && P.proj.id === routeId.value ? P.proj : null))
 const graphProj = computed(() => (['gedit', 'gmontage'].includes(view.value) ? S.projects.find((p) => p.id === routeId.value) || null : null))
 const title = computed(() => board.value?.name || graphProj.value?.name || '')
 const kindIcon = (k?: string) => (k === 'graph' ? 'layers' : k === 'clip' ? 'music' : 'film')
 
-// a stage's state, in words: the storyboard's size and marks, the shot share, the montage
-const est = computed(() => (board.value && P.est ? P.est[board.value.settings?.quality || 'draft'] : null))
+// away from the video's screen (the cutting room, the graph): the way back to it, with how much is shot, and where
+// you are
 const scenes = computed(() => board.value?.plan?.scenes || [])
-const checks = computed(() => scenes.value.filter((s: any) => s.status === 'check').length)
 const shot = computed(() => shotCount(scenes.value.length))
 const stages = computed(() => {
   const p = board.value
-  if (!p) return []
-  const id = p.id, written = !!p.plan
+  if (!p || view.value === 'board') return []
   const s = shot.value
   return [
-    { key: 'idea', label: t('header.step.idea'), to: '/', on: false, done: true, sub: '' },
-    { key: 'board', label: t('header.step.board'), to: `/p/${id}`, on: view.value === 'board' || view.value === 'graph', done: written,
-      sub: written ? t('header.scenes', scenes.value.length) : '', warn: checks.value ? t('header.checks', { n: checks.value }) : '' },
-    { key: 'video', label: t('header.step.video'), to: written ? `/p/${id}/video` : null, on: view.value === 'video', done: !!s && s.done === s.all,
-      sub: !written ? '' : !s ? '' : s.done === s.all ? t('header.shotAll') : s.done ? t('header.shot', s) : t('header.notShot'),
-      fill: s && s.all ? s.done / s.all : 0 },
-    { key: 'edit', label: t('header.step.edit'), to: written ? `/p/${id}/edit` : null, on: view.value === 'edit', done: false,
-      sub: !written ? '' : est.value?.reedit ? t('header.editChanged') : p.edit ? t('header.editOwn') : '' },
+    { key: 'video', label: t('header.step.video'), to: `/p/${p.id}`, on: false, done: !!s && s.done === s.all, warn: '',
+      sub: !s ? '' : s.done === s.all ? t('header.shotAll') : s.done ? t('header.shot', s) : t('header.notShot'), fill: s && s.all ? s.done / s.all : 0 },
+    { key: view.value, label: view.value === 'edit' ? t('header.step.edit') : t('header.graph'), to: null, on: true, done: false, warn: '',
+      sub: view.value === 'edit' ? (p.edit ? t('header.editOwn') : '') : t('header.graphSub'), fill: 0 },
   ]
 })
 
@@ -104,6 +99,6 @@ onUnmounted(() => { document.removeEventListener('click', away); document.remove
       <span v-else class="stage on" aria-current="page"><b>{{ t('header.graph') }}</b><small>{{ t('header.graphSub') }}</small></span>
       <span v-if="view === 'gmontage'" class="stage on" aria-current="page"><b>{{ t('header.montage') }}</b><small>{{ t('header.nodeMontage') }}</small></span>
     </nav>
-    <span v-else-if="view === 'lab'" class="rail-note">{{ t('header.labSub') }}<GuideButton guide="lab" /></span>
+    <span v-else-if="view === 'lab'" class="rail-note"><span>{{ t('header.labSub') }}</span><GuideButton guide="lab" /></span>
   </div>
 </template>

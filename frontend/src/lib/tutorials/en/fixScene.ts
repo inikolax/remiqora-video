@@ -7,7 +7,7 @@ export default scenario('fix-scene', 'Fix one scene',
   meta('A take of a 5 s draft scene: about 1.5 min on H3, about 30 s on LTX. Only this scene and the continuations after it are reshot. You need a shot draft.')
   + steps(
     step('Find the scene',
-      'Open the video from the list on the home screen. On the storyboard every card shows the last frame of the shot scene; a click opens the inspector on the right. On the «Video» screen, clicking a scene in the strip at the bottom shows it in the player.'),
+      'Open the video from the Library («Videos»). On the storyboard every card shows the last frame of the shot scene; a click opens the inspector on the right. On the «Shooting» step, clicking a scene in the strip at the bottom shows it in the player.'),
     step('Shoot another take',
       '<p>Often a scene is fine as text, it was just unlucky with randomness. In the inspector, in the «Takes» block: «Another take» shoots the scene again with a new seed, now and on its own, as a separate task in the queue. Earlier takes are kept.</p>'
       + '<p>The thumbnails are all of the scene\'s takes; a click chooses which one goes into the video and into the continuations after it. × removes a take from the list; the file stays in the cache. The card shows «take 2/3».</p>',
@@ -23,7 +23,7 @@ export default scenario('fix-scene', 'Fix one scene',
       '<p>A yellow line on a card is a «check» mark: what the code considers a mistake in the text (walking with no direction toward the camera, a long line, text in the frame). It is advice, not a ban.</p>'
       + '<p>«In the clip: frozen for 2.5 s» is a check of the shot clip. Serious ones — black frames, «frozen», a jump, a long blur — are reshot automatically once with a different seed; for the rest, look at that spot yourself.</p>'),
     step('Shoot what changed',
-      'In the shooting panel, under the button, you see how many scenes come from the cache and how many will be shot. On the «Video» screen the button becomes «Shoot what changed»: the edited scene and the continuations after it are shot, the rest come from the cache, then everything is joined.',
+      'On the «Shooting» step, under the button, you see how many scenes come from the cache and how many will be shot. The video’s main button becomes «Reshoot the stale»: the edited scene and the continuations after it are shot, the rest come from the cache, then everything is joined.',
       'A scene\'s cache key holds the prompt, seed, model, length, LoRA and start frame. If any of them changes, the scene is reshot.'),
     step('Or pick another take in the montage',
       'If a scene has several takes, the clip panel in the montage has «Take»: the clip can use any of them, the storyboard doesn\'t change. A different take before a continuation gives a jump at the seam — a yellow triangle marks it.'),

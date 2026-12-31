@@ -40,6 +40,19 @@ def hero_lines(hero: Optional[dict]) -> tuple[str, str]:
     return hero_lib.faceless_line(card), hero_lib.faceless_head(card)
 
 
+def hero_warn(c: "graph.Ctx", n: dict) -> Optional[str]:
+    """A hero wired to the pool writer that is not faceless: the pool is written with the default faceless hero
+    (hero_lines), its look, photo or actor are not used - said, not dropped silently. None: nothing to say."""
+    _, _, hero = inputs(c, n)
+    if not hero or hero_lib.is_faceless(hero.get("data") or {}):
+        return None
+    name = graph.hero_name(hero, 0)
+    return i18n.L(f"«Сценарист пула» снимает героя без лица: «{name}» не такой — пул пишется с героем по умолчанию. "
+                  "Выберите у героя вид «Без лица» или отключите его",
+                  f"The «Pool writer» shoots a faceless hero: «{name}» is not one — the pool is written with the default hero. "
+                  "Set the hero's kind to «Faceless» or unwire it")
+
+
 def hero_brief(hero: Optional[dict]) -> dict:
     """What the user said about the hero, {text, own, hidden, base, keep}: `text` the user's words (empty = the preset as
     it is), `own` «Свой герой» (the text alone), `hidden` the faceless rules, `base` the preset's line the words are details of
@@ -229,6 +242,7 @@ def expand(pid: str, wid: str, edited: str = "ask") -> dict:
             if sid not in wired and sid not in known:
                 g["edges"].append({"id": uuid.uuid4().hex[:8], "source": sid, "sourceHandle": "clip", "target": bm["id"], "targetHandle": "clips"})
         bm["data"]["order"] = shots
+        d["laid"] = graph.plan_sig(w)
 
     return {**graph.update(pid, go), "kept": kept}
 

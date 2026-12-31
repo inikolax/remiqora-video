@@ -13,7 +13,8 @@ render.assemble put it together - a continuation loses its first frame, which re
    "sounds": [{"id", "file", "name", "start": s, "in": s, "out": s, "vol": x, "fade_in": s, "fade_out": s}],
    "overlays": [{"id", "scene", "take", "start": s, "in": s, "out": s}],   - «Поверх»: a piece of a scene's shot over
                                      the video from `start` (its picture only: the sound and the timing are the clips')
-   "duck": 0..1}                     - how much the track gives way to the scenes' sound
+   "duck": 0..1,                     - how much the track gives way to the scenes' sound
+   "captions": {...}}                - the words on screen (captions.py), burnt over everything else
 A version 1 montage (one clip per scene, no ids) reads as it is. resolve() reads it against the current storyboard:
 a scene that is gone leaves, a new one stands after the scene before it, a reshot one keeps its clips; the clips of
 a chain always stand together. render() builds the picture with the scenes' sound in whole frames (the sound never
@@ -22,15 +23,18 @@ mix() lays the sounds and the track over it.
 """
 from __future__ import annotations
 
+import contextlib
+import functools
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import uuid
 from pathlib import Path
 from typing import Optional
 
-from . import config
+from . import captions, config, fsio, proc
 from .engine import graphs
 from .engine.comfy import EngineError
 from . import i18n
@@ -171,6 +175,27 @@ def resolve(proj: dict, keys: list[Optional[str]], cached: list[bool], takes: Op
     return lay(items, proj.get("edit") or {}, folder)
 
 
+# 2026-12-11, canvas trial: a singer's close-up with a jump 10 frames in (a «cut» the check found in both takes; the
+# better kept) - the montage cut the 8-frame warm-up and played the 2 frames before the jump, a flash of another face.
+# A clip's scene is shot a little longer than its bar: a jump in that slack after the warm-up is cut off with it
+HEAD_CUT_MAX = 0.25   # s: at most this much later than the warm-up (a singer's lips slip that much from the words)
+
+
+def past_head_cut(video: Path, first_in: float, length: float, want: float) -> float:
+    """Where a clip's scene starts in its shot: `first_in` (after its warm-up), or just after a «cut» the shot's check
+    found (<key>.checks.json) close after it, when the shot is still long enough for its bar from there."""
+    try:
+        probs = json.loads(video.with_suffix(".checks.json").read_text(encoding="utf-8")).get("problems") or []
+    except (OSError, ValueError, AttributeError):
+        return first_in
+    best = first_in
+    for p in probs:
+        at = float(p.get("at") or 0) if isinstance(p, dict) and p.get("code") == "cut" else -1.0
+        if first_in < at <= first_in + HEAD_CUT_MAX + FRAME / 2 and at + want <= length + FRAME / 2:
+            best = max(best, _frame(at))
+    return best
+
+
 def lay(items: list[dict], ed: dict, folder: Optional[Path], unshot: Optional[int] = None) -> dict:
     """The montage as it will be built, from its scenes (a storyboard's or the inputs of a graph's «Монтаж»): items
     [{id, index, name, chain, kind, from, chosen, shot: {key, file, png, src} | None, takes: [{seed, key, cached,
@@ -233,6 +258,8 @@ def lay(items: list[dict], ed: dict, folder: Optional[Path], unshot: Optional[in
         # a continuation untouched: its first frame repeats the last one before it; a clip's scene from a picture
         # starts after its warm-up (`pre`, render.preroll)
         first_in = FRAME if cont else float(s.get("pre") or 0.0)
+        if not cont and s.get("want") and "in" not in c and sh:   # a jump just after the warm-up: begin after it
+            first_in = past_head_cut(Path(sh["src"]), first_in, length, float(s["want"]))
         a = _frame(min(_num(c.get("in", first_in), 0.0, length, first_in), length - MIN_CLIP))
         end = length if feeds or not s.get("want") else min(length, a + float(s["want"]))   # a clip's scene: on its bar
         b = _frame(min(max(a + MIN_CLIP, _num(c.get("out") or end, 0.0, length, end)), length))
@@ -294,7 +321,7 @@ def lay(items: list[dict], ed: dict, folder: Optional[Path], unshot: Optional[in
                     if sid in by_id and (color := color_of(value))}
     return {"clips": clips, "off": off, "off_names": {x: by_id[x].get("name") or "" for x in off}, "sounds": sounds,
             "overlays": overlays, "scene_colors": scene_colors,
-            "duck": round(_num(ed.get("duck"), 0, 1, 0), 2), **look_of(ed, folder),
+            "duck": round(_num(ed.get("duck"), 0, 1, 0), 2), **look_of(ed, folder), **captions_of(ed),
             "duration": round(t / FPS, 3), "complete": all(c["file"] for c in clips) and bool(clips), "changed": bool(ed)}
 
 
@@ -344,7 +371,13 @@ def stored(body: dict) -> dict:
             scene_colors[sid] = color
     return {"version": 2, "clips": clips, "off": [str(x) for x in body.get("off") or []], "sounds": sounds,
             **({"overlays": overlays} if overlays else {}), "scene_colors": scene_colors,
-            "duck": round(_num(body.get("duck"), 0, 1, 0), 2), **look_of(body, None)}
+            "duck": round(_num(body.get("duck"), 0, 1, 0), 2), **look_of(body, None), **captions_of(body)}
+
+
+def captions_of(ed: dict) -> dict:
+    """The words on screen as kept (captions.clean); a montage that never had them has no such key."""
+    c = captions.clean(ed.get("captions"))
+    return {"captions": c} if c else {}
 
 
 def look_of(ed: dict, folder: Optional[Path]) -> dict:
@@ -418,6 +451,8 @@ def signature(ed: dict) -> str:
         parts = [parts, {"clip_colors": colors, "scene_colors": scene_colors}]
     if ed.get("overlays"):   # only with them: a video built before stays «built»
         parts = [parts, {"overlays": [(o["file"], o["start"], o["in"], o["out"]) for o in ed["overlays"]]}]
+    if words := captions.key_of(ed.get("captions")):   # only when burnt: switched off, the key is the one without them
+        parts = [parts, {"captions": words}]
     return hashlib.sha1(json.dumps(parts).encode()).hexdigest()[:12]
 
 
@@ -425,7 +460,7 @@ def _stats(src: str, a: float, b: float) -> Optional[tuple[list[float], list[flo
     """A clip's colour between `a` and `b` seconds of its shot: the mean and spread of R, G, B (0-255) over a few
     small frames; None when it can't be read."""
     import numpy as np
-    r = subprocess.run([config.FFMPEG, "-v", "error", "-ss", f"{a:.3f}", "-t", f"{max(0.1, b - a):.3f}", "-i", src,
+    r = proc.run([config.FFMPEG, "-v", "error", "-ss", f"{a:.3f}", "-t", f"{max(0.1, b - a):.3f}", "-i", src,
                         "-vf", "fps=3,scale=96:-2", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, creationflags=NO_WINDOW)
     px = np.frombuffer(r.stdout, np.uint8).reshape(-1, 3).astype(np.float64) if r.returncode == 0 and r.stdout else None
     if px is None or len(px) < 100:
@@ -467,10 +502,49 @@ def cuts(ed: dict) -> list[int]:
     return sorted(set(out))
 
 
+FFMPEG_MIN = 7   # «-/filter_complex <file>» (the montage's and the mix's filter graph from a file) came in ffmpeg 7.0
+
+
+@functools.lru_cache(maxsize=8)
+def _ffmpeg_major(exe: str) -> Optional[int]:
+    """ffmpeg's major version from `-version`; None: it did not run, or a git build («N-118000-g…», a date) - those
+    are new."""
+    try:
+        r = proc.run([exe, "-version"], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r"ffmpeg version n?(\d+)\.(\d+)", r.stdout or "")
+    return int(m.group(1)) if m else None
+
+
+def ffmpeg_problem(exe=None) -> Optional[str]:
+    """A line for the user when the ffmpeg in use is older than 7 (the montage of two scenes and the mix need it), else
+    None. Read once per path (the «Настройки» check and every montage)."""
+    major = _ffmpeg_major(str(exe or config.FFMPEG))
+    if major is None or major >= FFMPEG_MIN:
+        return None
+    return i18n.L(f"Нужен ffmpeg {FFMPEG_MIN} или новее, а найден {major}.x ({exe or config.FFMPEG}): монтаж из двух и более сцен и сведение звука "
+                  f"с ним не работают. Поставьте свежий ffmpeg и укажите его в «Настройки» → «ffmpeg».",
+                  f"ffmpeg {FFMPEG_MIN} or newer is needed, but {major}.x was found ({exe or config.FFMPEG}): the montage of two or more scenes "
+                  f"and the sound mix do not work with it. Install a recent ffmpeg and set it in «Settings» → «ffmpeg».")
+
+
+def _need_new_ffmpeg() -> None:
+    if problem := ffmpeg_problem():
+        raise EngineError(problem)
+
+
 def _ffmpeg(args: list[str], what: str = "") -> None:
-    r = subprocess.run([config.FFMPEG, "-y", "-v", "error", *args], capture_output=True, text=True, creationflags=NO_WINDOW)
+    r = proc.run([config.FFMPEG, "-y", "-v", "error", *args], capture_output=True, text=True, creationflags=NO_WINDOW)
     if r.returncode:
         raise EngineError(f"ffmpeg ({what or i18n.L('монтаж', 'montage')}): " + (r.stderr or "").strip()[-800:])
+
+
+def filter_value(s: str) -> str:
+    """A value (a file path) inside a filter graph, escaped for both of ffmpeg's levels: the option's (\\ ' :) and then
+    the graph's (\\ ' [ ] , ;). A project folder or LUT with an apostrophe broke the old quoting."""
+    one = s.replace("\\", "\\\\").replace("'", "\\'").replace(":", "\\:")
+    return "".join("\\" + c if c in "\\'[],;" else c for c in one)
 
 
 def _script(parts: list[str], dest: Path) -> Path:
@@ -491,8 +565,9 @@ def render(ed: dict, folder: Path, dest: Path, size: Optional[tuple[int, int]] =
     c0 = clips[0]
     look = look_of(ed, folder)
     overlays = [o for o in ed.get("overlays") or [] if o.get("src")]   # one not shot yet is left out (its file is in the signature)
+    words = captions.burning(ed.get("captions"))
     if len(clips) == 1 and c0["in"] == 0 and abs(c0["out"] - c0["length"]) < FRAME / 2 and c0["speed"] == 1 and c0["vol"] == 1 and not size \
-            and not look and not c0.get("color") and not c0.get("scene_color") and not overlays:
+            and not look and not c0.get("color") and not c0.get("scene_color") and not overlays and not words:
         shutil.copyfile(c0["src"], dest)
         return []
     fit = f",scale={size[0]}:{size[1]}:force_original_aspect_ratio=increase:flags=lanczos,crop={size[0]}:{size[1]},setsar=1" if size else ""
@@ -538,12 +613,11 @@ def render(ed: dict, folder: Path, dest: Path, size: Optional[tuple[int, int]] =
             parts.append(f"[{a}][a{k}]acrossfade=d={at(td)}[aj{k}]")
             length += n - td
         v, a = f"vj{k}", f"aj{k}"
+    w, h = size or (0, 0)
+    if (overlays or words) and not size:
+        from .render import video_size
+        w, h = video_size(Path(c0["src"])) or (0, 0)
     if overlays:   # «Поверх»: each piece over the joined picture on its frames (before the look, so the look covers it too)
-        if size:
-            w, h = size
-        else:
-            from .render import video_size
-            w, h = video_size(Path(c0["src"])) or (0, 0)
         for j, o in enumerate(overlays):
             idx = len(clips) + j
             args += ["-i", o["src"]]
@@ -554,12 +628,12 @@ def render(ed: dict, folder: Path, dest: Path, size: Optional[tuple[int, int]] =
             parts.append(f"[{v}][o{j}]overlay=0:0:eof_action=pass:enable='between(t,{vt(s0)},{vt(s0 + n)})',format=yuv420p[vo{j}]")
             v = f"vo{j}"
     if look.get("grade"):   # the look over the whole video, frame for frame
-        lut = (folder / look["lut"]).as_posix().replace(":", "\\:") if look["grade"] == "lut" else ""
+        lut = filter_value((folder / look["lut"]).as_posix()) if look["grade"] == "lut" else ""
         mix = look.get("lut_mix", 1) if lut else 1
         if mix < 1:   # the LUT part of the way: the graded picture blended over the one as it is
-            parts.append(f"[{v}]split[gl0][gl1];[gl1]lut3d=file='{lut}'[gl2];[gl0][gl2]blend=all_mode=normal:all_opacity={mix},format=yuv420p[vg]")
+            parts.append(f"[{v}]split[gl0][gl1];[gl1]lut3d=file={lut}[gl2];[gl0][gl2]blend=all_mode=normal:all_opacity={mix},format=yuv420p[vg]")
         else:
-            parts.append(f"[{v}]" + (f"lut3d=file='{lut}'" if lut else GRADES[look["grade"]]) + ",format=yuv420p[vg]")
+            parts.append(f"[{v}]" + (f"lut3d=file={lut}" if lut else GRADES[look["grade"]]) + ",format=yuv420p[vg]")
         v = "vg"
     if grade := color_filter(look.get("color")):
         parts.append(f"[{v}]{grade.lstrip(',')},format=yuv420p[vgc]")
@@ -569,13 +643,26 @@ def render(ed: dict, folder: Path, dest: Path, size: Optional[tuple[int, int]] =
         fin += [f"noise=alls={round(look['grain'] * GRAIN_MAX)}:allf=t"] if look.get("grain") else []
         parts.append(f"[{v}]{','.join(fin)},format=yuv420p[vfin]")
         v = "vfin"
-    script = _script(parts, dest)
+    _need_new_ffmpeg()
+    subs = dest.with_suffix(".captions.ass")
     try:
-        _ffmpeg(args + ["-/filter_complex", str(script), "-map", f"[{v}]", "-map", f"[{a}]",
-                        "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p",
-                        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(dest)])
+        if words:   # over everything: no look, vignette or grain touches the letters
+            if not w or not h:
+                raise EngineError(i18n.L("Не прочитать размер кадра: слова не наложить", "Cannot read the frame size: the captions can't be drawn"))
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            parts.append(f"[{v}]{captions.burn_filter(words, (w, h), subs)},format=yuv420p[vcap]")
+            v = "vcap"
+        script = _script(parts, dest)
+        try:
+            # with captions the file appears only when it is whole
+            with fsio.output(dest) if words else contextlib.nullcontext(dest) as out:
+                _ffmpeg(args + ["-/filter_complex", str(script), "-map", f"[{v}]", "-map", f"[{a}]",
+                                "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p",
+                                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out)])
+        finally:
+            script.unlink(missing_ok=True)
     finally:
-        script.unlink(missing_ok=True)
+        subs.unlink(missing_ok=True)
     return cuts(ed)
 
 
@@ -624,6 +711,7 @@ def mix(ed: dict, folder: Path, video: Path, track: Optional[dict], dest: Path) 
                      f"aformat=channel_layouts=stereo,volume={x['vol']}{fades},adelay={ms}|{ms}[x{j}]")
         mixed.append(f"[x{j}]")
     parts.append(f"{''.join(mixed)}amix=inputs={len(mixed)}:duration=first:normalize=0,alimiter=limit=0.95[a]")
+    _need_new_ffmpeg()
     script = _script(parts, dest)
     try:
         _ffmpeg(args + ["-/filter_complex", str(script), "-map", "0:v", "-map", "[a]", "-c:v", "copy",
@@ -649,7 +737,7 @@ def peaks(path: Path) -> list[int]:
         pass
     import array
     rate = 8000
-    r = subprocess.run([config.FFMPEG, "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(rate), "-f", "s16le", "-"],
+    r = proc.run([config.FFMPEG, "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(rate), "-f", "s16le", "-"],
                        capture_output=True, creationflags=NO_WINDOW)
     a = array.array("h", r.stdout)
     step = rate // PEAKS_PER_S

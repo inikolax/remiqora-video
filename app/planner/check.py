@@ -27,6 +27,9 @@ def plan(p: dict) -> dict:
             c.pop("tries")
     for x in p.get("places") or []:
         _bare(x, "photo")
+    for x in p.get("items") or []:   # the Library items' photos (items.items_for): files in the project too
+        if isinstance(x, dict):
+            _bare(x, "photo")
     for s in p.get("scenes") or []:
         _bare(s, "start_photo")
         _bare(s, "end_photo")
@@ -55,6 +58,31 @@ def plan(p: dict) -> dict:
                 s.pop("takes")
         if s.get("loras") is not None and not isinstance(s["loras"], list):
             s.pop("loras")   # a scene's own LoRA: a list ([] = none); anything else - the video's
+        if "lora_extra" in s:   # «Только для этой сцены»: additions over the video's LoRA [{id, strength}]
+            x = [{"id": str(v["id"]), "strength": v.get("strength", 0.8), **({"name": v["name"]} if v.get("name") else {})}
+                 for v in s["lora_extra"] or [] if isinstance(v, dict) and v.get("id")] if isinstance(s["lora_extra"], list) else []
+            if x:
+                s["lora_extra"] = x
+            else:
+                s.pop("lora_extra")
+        # «План» picked by hand (`framing_set`, prompts.camera_asked) and «Рисовать первый кадр по камере» switched off
+        # (`cam_frame` false, frames.cam_wanted): true / false or nothing
+        if "framing_set" in s and s["framing_set"] is not True:
+            s.pop("framing_set")
+        if "cam_frame" in s and s["cam_frame"] is not False:
+            s.pop("cam_frame")
+        if s.get("cam_frame") is False and str(s.get("start_photo") or "").startswith("frame_") and (s.get("frame") or {}).get("auto"):
+            for k in ("start_photo", "start_en", "frame"):   # switched off: the frame «Снять ролик» drew goes, the words shoot it
+                s.pop(k, None)
+        for k, known in (("lens", prompts.LENSES), ("aperture", prompts.APERTURES), ("emotion", prompts.EMOTIONS)):
+            if k in s and s[k] not in known:   # «Объектив», «Диафрагма», «Эмоция»: a known pick or nothing («не задано»)
+                s.pop(k)
+        if "angles" in s:   # «6 ракурсов» (angles.py): the pictures offered, bare file names in the project
+            s["angles"] = [{"key": str(x.get("key") or ""), "file": x["file"]} for x in s["angles"] or [] if isinstance(x, dict)
+                           and isinstance(x.get("file"), str) and Path(x["file"]).name == x["file"] and x["file"] not in (".", "..")] \
+                if isinstance(s["angles"], list) else []
+            if not s["angles"]:
+                s.pop("angles")
         if "facefix" in s:   # «Починить лица» (facefix.py): {mode, strength} or nothing
             ff = s["facefix"]
             from .. import facefix

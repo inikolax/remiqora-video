@@ -1,0 +1,65 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 270,
+ "name": "Картинка → сцена",
+ "about": "Krea 2 рисует первый кадр, сцена начинается с него.",
+ "nodes": [
+  {
+   "id": "pic",
+   "type": "picture",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Первый кадр",
+    "seed": 8070,
+    "prompt": "Photorealistic, natural light, sharp focus. A small bookshop in the afternoon, tall wooden shelves; an adult woman, about 30, with short dark hair and round glasses, in a mustard cardigan, stands with an open book, waist-up."
+   }
+  },
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 0,
+    "y": 320
+   },
+   "data": {
+    "title": "Ваша сцена",
+    "text": "Continue seamlessly from <Picture 1>. Everything stays as in the picture: the same people, objects, place, light, colours and framing.\n\nCamera: static camera, the framing of the picture.\n\nTimeline:\n[0s-3s] The person breathes and turns a page.\n[3s-5s] A soft smile, in the same pose and place.\n\nAudio: the quiet sound of the place, no music.\n\nNo new people."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Ваша сцена",
+    "takes": [
+     8071
+    ],
+    "take": 0
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "pic-image-s1-start",
+   "source": "pic",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p1-text-s1-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  }
+ ]
+}

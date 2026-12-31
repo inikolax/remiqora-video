@@ -1,0 +1,136 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 240,
+ "name": "Short and long",
+ "about": "Two joins from the same scenes: the long one takes both, the short one the first.",
+ "nodes": [
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Your scene",
+    "text": "Realistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene: a greenhouse full of plants; an adult man, about 55, with grey hair, in a brown cardigan.\n\nCamera: medium shot, slow push-in.\n\nTimeline:\n[0s-3s] He waters a row of pots.\n[3s-5s] He straightens up and looks at the leaves.\n\nAudio: dripping water, birds outside."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Your scene",
+    "takes": [
+     8041
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "p2",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 320
+   },
+   "data": {
+    "title": "Next",
+    "text": "Continue seamlessly from <Picture 1>.\n\nRealistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene continues in the same place.\n\nCamera: close-up, static camera.\n\nTimeline:\n[0s-3s] Their hands touch a leaf.\n[3s-5s] They look into the camera.\n\nAudio: a quiet hum."
+   }
+  },
+  {
+   "id": "s2",
+   "type": "scene",
+   "position": {
+    "x": 720,
+    "y": 0
+   },
+   "data": {
+    "title": "Next",
+    "takes": [
+     8042
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "jl",
+   "type": "join",
+   "position": {
+    "x": 1080,
+    "y": 0
+   },
+   "data": {
+    "title": "Long",
+    "order": [
+     "s1",
+     "s2"
+    ]
+   }
+  },
+  {
+   "id": "js",
+   "type": "join",
+   "position": {
+    "x": 1080,
+    "y": 320
+   },
+   "data": {
+    "title": "Short",
+    "order": [
+     "s1"
+    ]
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "p1-text-s1-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s1-frame-s2-start",
+   "source": "s1",
+   "sourceHandle": "frame",
+   "target": "s2",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p2-text-s2-prompt",
+   "source": "p2",
+   "sourceHandle": "text",
+   "target": "s2",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s1-clip-jl-clips",
+   "source": "s1",
+   "sourceHandle": "clip",
+   "target": "jl",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "s2-clip-jl-clips",
+   "source": "s2",
+   "sourceHandle": "clip",
+   "target": "jl",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "s1-clip-js-clips",
+   "source": "s1",
+   "sourceHandle": "clip",
+   "target": "js",
+   "targetHandle": "clips"
+  }
+ ]
+}

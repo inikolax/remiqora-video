@@ -7,13 +7,15 @@
 // its weights by role. 2026-10-28: the nav is a tree of groups (Видео / Фото / Сценарист / Общее), every model's card
 // has the same parts - «О модели», «Веса», «Параметры» (settings.NUMBERS), «LoRA» (its own folders and files); Ref2VA
 // and the H3 LoRA sit under H3.
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '../components/Icon.vue'
 import FolderList from '../components/FolderList.vue'
 import GuideButton from '../components/help/GuideButton.vue'
 import CloudPanel from '../components/CloudPanel.vue'
 import SettingsGeneral from '../components/SettingsGeneral.vue'
+import WeightsPick from '../components/WeightsPick.vue'
+import { SCALE, clampStrength } from '../lib/loraCatalog'
 import { api, post } from '../lib/api'
 import { S, banner, keep, loadLlms, loadLoras } from '../lib/store'
 import { gb, mins } from '../lib/format'
@@ -25,13 +27,13 @@ const GROUPS: [string, [string, string, string][]][] = [
   ['general', [['general', '', 'gear']]],   // «Общие»: the app-wide settings, above everything
   ['where', [['cloud', '', 'cloud']]],   // «Где работают модели»: this computer, a rented server, the user's own (CloudPanel)
   ['video', [['h3', '', 'film'], ['ltx25', 'LTX 2.5', 'clapper'], ['ltx23', 'LTX 2.3', 'music'], ['wan5b', 'WAN 2.2 5B', 'image']]],
-  ['photo', [['krea', '', 'brush'], ['flux2', '', 'spark']]],
+  ['photo', [['krea', '', 'brush'], ['moss', '', 'brush'], ['flux2', '', 'spark'], ['flux3', '', 'spark']]],
   ['writer', [['llm', '', 'spark']]],
 ]
 const KEYS = GROUPS.flatMap(([, xs]) => xs.map(([k]) => k)).concat('ref')
 const secName = (k: string, name: string) => name || t(`models.sec.${k}`)
 // the disk bar: a video model in its own colour (its card), the rest in these
-const WEIGHTS = ['h3', 'ltx25', 'ltx23', 'wan5b', 'krea', 'flux2']   // the sections whose weights are slots (Ref2VA's sit on H3's card)
+const WEIGHTS = ['h3', 'ltx25', 'ltx23', 'wan5b', 'krea', 'moss', 'flux2', 'flux3']   // the sections whose weights are slots (Ref2VA's sit on H3's card)
 // Krea's LoRA: their kind and whether they fit Krea 2 (app/krea_loras.py)
 const KIND: Record<string, string> = { lora: 'LoRA', lokr: 'LoKr', loha: 'LoHa', dora: 'DoRA' }
 const kindName = (k: string) => KIND[k] || (k === 'weights' || k === 'unreadable' ? t(`models.kind.${k}`) : k)
@@ -41,7 +43,8 @@ const specs = computed<{ v: string; l: string; n?: string }[]>(() => {
   if (c) return [{ v: `≈ ${mins(c.per_scene)}`, l: t('models.spec.scene', { v: c.size }), n: c.measured ? t('models.byMeasures', { n: c.measured }) : t('models.estimate') },
     { v: String(c.steps), l: t('models.spec.steps') }, { v: t('models.spec.secs', { n: c.max_seconds }), l: t('models.spec.longest') }]
   if (sel.value === 'krea') return [{ v: '8', l: t('models.spec.kreaSteps') }, { v: t('models.spec.kreaPicV'), l: t('models.spec.kreaPic') }]
-  if (sel.value === 'flux2') return [{ v: t('models.spec.fluxPicV'), l: t('models.spec.fluxPic') }, { v: t('models.spec.vramV'), l: t('models.spec.vram') }, { v: t('models.spec.upTo3'), l: t('models.spec.fluxRefs') }]
+  if (sel.value === 'flux2') return [{ v: t('models.spec.fluxPicV'), l: t('models.spec.fluxPic') }, { v: t('models.spec.vramV'), l: t('models.spec.vram') }, { v: t('models.spec.upTo5'), l: t('models.spec.fluxRefs') }]
+  if (sel.value === 'flux3') return [{ v: t('models.spec.flux3PicV'), l: t('models.spec.fluxPic') }, { v: '16', l: t('models.spec.steps') }, { v: t('models.spec.upTo5'), l: t('models.spec.fluxRefs') }]
   return []
 })
 // what a video model can do, as marks; «no sound» is a mark that something is missing
@@ -59,7 +62,7 @@ const runs = computed(() => {
   if (w.mode === 'server') return { icon: 'link', text: w.host || t('cloud.navSub.server'), title: t('models.runsServer') }
   return { icon: 'film', text: t('cloud.navSub.local'), title: t('models.runsLocal') }
 })
-const license = computed(() => sec.value?.card?.license || (sel.value === 'krea' ? 'Krea 2 Community License' : sel.value === 'flux2' ? 'Apache-2.0' : ''))
+const license = computed(() => sec.value?.card?.license || (sel.value === 'krea' ? 'Krea 2 Community License' : sel.value === 'flux2' || sel.value === 'moss' ? 'Apache-2.0' : sel.value === 'flux3' ? 'FLUX Kommunity License' : ''))
 // the LoRA list draws pictures only when some LoRA has one, a column of empty squares says nothing
 const loraPics = computed(() => shownLoras.value.some((l) => l.preview))
 const snap = ref<Record<string, any> | null>(null)
@@ -173,6 +176,8 @@ const isH3Repo = (repo?: string) => repo === 'Comfy-Org/MiniMax-H3' || repo === 
 async function call(path: string, body?: unknown) {
   try { snap.value = await post(path, body || {}); err.value = '' } catch (e) { err.value = (e as Error).message }
 }
+// who draws pictures changed: the forms' LoRA lists and the graph's «Кто рисует» read it from S.cfg
+watch(() => snap.value?.drawers, (d) => { if (d && S.cfg) S.cfg.drawers = d })
 const setting = (values: Record<string, unknown>) => call('/api/models/settings', { values })
 const open = (path: string) => post('/api/models/open', { path }).catch((e) => banner(e.message))
 async function pickPath(kind: string, start?: string) {
@@ -192,6 +197,7 @@ async function engFree() {
   await load()
 }
 // the writer's model: the default for every job, and the one this page uses now (the header has no picker any more)
+const mainSlot = computed(() => sec.value?.slots?.find((s: any) => s.main && s.files.some((f: any) => f.installed)))   // a video model's main weights
 const llmDefault = (name: string) => setting({ LLM_MODEL: name }).then(loadLlms).then(() => { if (S.llms?.default) { S.llm = S.llms.default; keep() } })
 const val = (e: Event) => (e.target as HTMLInputElement).value
 // a parameter typed: within its bounds, saved on change
@@ -207,7 +213,7 @@ const draft = reactive<Record<string, number>>({})
 const strengthOf = (l: Record<string, any>) => draft[l.id] ?? l.strength ?? 0.8
 async function saveStrength(l: Record<string, any>, v: number | null) {
   if (v != null && !Number.isFinite(v)) return
-  await call('/api/loras/strength', { id: l.id, model: sel.value, strength: v == null ? null : Math.min(5, Math.max(-5, v)) })
+  await call('/api/loras/strength', { id: l.id, model: sel.value, strength: v == null ? null : clampStrength(v) })   // the one scale (lib/loraCatalog SCALE)
   delete draft[l.id]
   loadLoras()
 }
@@ -217,6 +223,16 @@ const shownLoras = computed(() => {
   return q ? all.filter((l) => `${l.name} ${l.folder} ${l.trigger}`.toLowerCase().includes(q)) : all
 })
 watch(sel, () => { loraFind.value = '' })
+// a phone: the sections are a row that scrolls sideways (review.css); the open one is brought into sight, the page itself stays put
+const navEl = ref<HTMLElement | null>(null)
+function showOn() {
+  nextTick(() => {
+    const nav = navEl.value, a = nav?.querySelector<HTMLElement>('a.on')
+    if (!nav || !a || nav.scrollWidth <= nav.clientWidth) return
+    nav.scrollTo({ left: a.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2, behavior: 'smooth' })
+  })
+}
+watch([sel, () => !!snap.value], showOn)
 const spareOpen = reactive<Record<string, boolean>>({})
 const mainFiles = (slot: Record<string, any>) => (slot.ok ? slot.files.filter((f: any) => f.selected || row(f).running) : slot.files)
 const spareFiles = (slot: Record<string, any>) => (slot.ok ? slot.files.filter((f: any) => !f.selected && !row(f).running) : [])
@@ -225,13 +241,15 @@ const spareFiles = (slot: Record<string, any>) => (slot.ok ? slot.files.filter((
 const page = ref<HTMLElement | null>(null)
 const typing = () => { const a = document.activeElement as HTMLInputElement | null; return !!(a && page.value?.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'radio') }
 let timer: ReturnType<typeof setTimeout> | undefined
+let alive = true   // false once the page is left: the poll is not re-armed
 function schedule() {
   clearTimeout(timer)
+  if (!alive) return
   timer = setTimeout(async () => { if (!typing()) await load(); schedule() }, snap.value?.downloading ? 1500 : 10000)
 }
 watch(() => !!snap.value?.downloading, schedule)
 onMounted(async () => { await load(); schedule() })
-onUnmounted(() => clearTimeout(timer))
+onUnmounted(() => { alive = false; clearTimeout(timer) })
 
 // one weight file: what it is, where it lies or would go, where it comes from
 function row(f: Record<string, any>) {
@@ -254,7 +272,7 @@ function row(f: Record<string, any>) {
           <ul class="legend"><li v-for="x in share" :key="x.g"><i :style="{ background: x.color }" />{{ x.name }} <b>{{ gbs(x.gb) }}</b></li></ul></div></div>
       <div v-if="err" class="warn-line" role="alert"><Icon name="warn" :size="14" />{{ err }}</div>
       <div class="models-grid">
-        <nav class="m-nav" :aria-label="t('models.sections')">
+        <nav ref="navEl" class="m-nav" :aria-label="t('models.sections')">
           <!-- a group of one model is that model's row (the writer); a group of several gets a quiet title with its size -->
           <template v-for="[g, items] in GROUPS" :key="g">
             <template v-if="g === 'general'" />
@@ -265,7 +283,7 @@ function row(f: Record<string, any>) {
                 <span v-if="k === 'general'" class="m-where"><Icon name="gear" :size="15" /><span>{{ t('settings.general') }}</span></span>
                 <span v-else-if="k === 'cloud'" class="m-where"><Icon :name="whereIcon" :size="15" /><span>{{ t(`cloud.navSub.${snap.engine_mode || 'local'}`) }}<template v-if="snap.where?.provider"> · {{ snap.where.provider }}</template>
                   <small class="sub-t">{{ whereLine }}</small></span></span>
-                <span v-else>{{ k === 'llm' ? llmName : secName(k, nm) }}<small v-if="k === 'krea' || k === 'flux2'" class="sub-t">{{ t(`models.sub.${k}`) }}</small></span>
+                <span v-else>{{ k === 'llm' ? llmName : secName(k, nm) }}<small v-if="['krea', 'moss', 'flux2', 'flux3'].includes(k)" class="sub-t">{{ t(`models.sub.${k}`) }}</small></span>
                 <small class="m-size" :class="{ bad: !rowOk(k) && !rowAbsent(k) }" :title="rowOk(k) ? t('models.allThere') : t('models.missing')">{{ rowOk(k) ? (rowGb(k) ? gbs(rowGb(k)) : '') : rowAbsent(k) ? t('models.notInstalled') : t(snap!.cloud_files ? 'models.noFilesCloud' : 'models.noFiles') }}</small></router-link>
             </template>
           </template>
@@ -295,6 +313,16 @@ function row(f: Record<string, any>) {
             <p class="muted">{{ t('models.fluxText') }}</p>
             <div v-if="sec.problem" class="warn-line"><Icon name="warn" :size="14" />{{ sec.problem }}</div>
           </template>
+          <template v-else-if="sel === 'moss'">
+            <div class="m-title"><h2>{{ t('models.sec.moss') }}</h2><span v-if="runs" class="m-runs" :title="runs.title"><Icon :name="runs.icon" :size="14" />{{ runs.text }}</span><span class="pill-state" :class="{ on: snap.engine.state === 'ready' }">{{ snap.engine.state === 'ready' ? t('models.workerOn') : t('models.unloaded') }}</span></div>
+            <p class="muted">{{ t('models.mossText') }}</p>
+            <div v-if="sec.problem" class="warn-line"><Icon name="warn" :size="14" />{{ sec.problem }}</div>
+          </template>
+          <template v-else-if="sel === 'flux3'">
+            <div class="m-title"><h2>{{ t('models.sec.flux3') }}</h2><span v-if="runs" class="m-runs" :title="runs.title"><Icon :name="runs.icon" :size="14" />{{ runs.text }}</span><span class="pill-state" :class="{ on: snap.engine.state === 'ready' }">{{ snap.engine.state === 'ready' ? t('models.workerOn') : t('models.unloaded') }}</span></div>
+            <p class="muted">{{ t('models.flux3Text') }}</p>
+            <div v-if="sec.problem" class="warn-line"><Icon name="warn" :size="14" />{{ sec.problem }}</div>
+          </template>
           <template v-else-if="sel === 'llm'">
             <div class="m-title"><h2>{{ t('models.sec.llm') }}</h2><span v-if="runs" class="m-runs" :title="runs.title"><Icon :name="runs.icon" :size="14" />{{ runs.text }}</span><span v-if="!sec.server_ok" class="warn-line"><Icon name="warn" :size="14" />{{ t('models.noServer', { v: sec.server }) }}</span></div>
             <p class="muted">{{ snap.cloud_files ? t('models.llmCloud') : t('models.llmText') }}</p>
@@ -311,6 +339,8 @@ function row(f: Record<string, any>) {
               <p v-if="license" class="m-lic" :class="{ region: sel === 'h3' || sel === 'ref' }" :title="license"><Icon :name="sel === 'h3' || sel === 'ref' ? 'warn' : 'note'" :size="13" />{{ license }}<template v-if="sel === 'h3' || sel === 'ref'"> · <a href="https://huggingface.co/MiniMaxAI/MiniMax-H3" target="_blank" rel="noopener">{{ t('models.h3Link') }}</a></template></p>
             </div>
           </div>
+
+          <WeightsPick v-if="mainSlot" :name="sec.card?.name || sec.title" :slot-view="mainSlot" @pick="(n) => setting({ [mainSlot.key]: n })" />
 
           <div v-if="TABS.length > 1" class="m-tabs" role="tablist" :aria-label="t('models.parts')" @keydown="tabKey">
             <button v-for="k in TABS" :key="k" type="button" role="tab" :data-tab="k" :aria-selected="k === tab" :tabindex="k === tab ? 0 : -1"
@@ -333,7 +363,7 @@ function row(f: Record<string, any>) {
             <p class="muted">{{ t('models.h3Licence') }} <a href="https://huggingface.co/MiniMaxAI/MiniMax-H3" target="_blank" rel="noopener">{{ t('models.h3Link') }}</a></p>
             <label class="check-row"><input v-model="h3Accepted" type="checkbox"><span>{{ t('models.h3Accept') }}</span></label></div>
           <div v-for="slot in sg.slots" :key="slot.key" class="slot">
-            <div class="slot-head"><i class="m-dot" :class="slot.ok ? 'ok' : 'bad'" /><b>{{ slot.title }}</b><span class="muted slot-text">{{ slot.ok ? slot.text : t(cloudSnap ? 'models.fileMissingCloud' : 'models.fileMissing') }}</span></div>
+            <div class="slot-head"><i class="m-dot" :class="slot.ok ? 'ok' : slot.optional ? '' : 'bad'" /><b>{{ slot.title }}</b><span class="muted slot-text">{{ slot.ok ? slot.text : t(cloudSnap ? 'models.fileMissingCloud' : 'models.fileMissing') }}</span></div>
             <p v-if="!slot.ok" class="muted">{{ slot.text }}</p>
             <template v-for="f in [...mainFiles(slot), ...(spareOpen[slot.key] ? spareFiles(slot) : [])]" :key="f.name + f.folder">
             <div class="w-row" :class="{ sel: f.selected, spare: !f.selected && slot.ok }">
@@ -403,6 +433,10 @@ function row(f: Record<string, any>) {
                 <span v-if="p.kind === 'switch'" class="row-inline"><input type="checkbox" :aria-label="p.title" :checked="p.value" @change="setting({ [p.key]: ($event.target as HTMLInputElement).checked })">
                   <span class="muted small">{{ p.value ? t('models.switchOn') : t('models.switchOff') }}</span>
                   <button v-if="p.own" type="button" class="ghost" :title="t('models.switchDefault', { v: p.default ? t('models.switchOn') : t('models.switchOff') })" @click="setting({ [p.key]: '' })">{{ t('models.reset') }}</button></span>
+                <template v-else-if="p.kind === 'choice'"><span class="row-inline"><select class="field-in" :aria-label="p.title" :value="p.value" @change="setting({ [p.key]: val($event) })">
+                    <option v-for="o in p.options" :key="o.id" :value="o.id" :disabled="!!o.problem && p.value !== o.id">{{ o.name }}{{ o.problem ? ` · ${t('models.notReady')}` : '' }}</option></select>
+                  <button v-if="p.own" type="button" class="ghost" :title="t('models.paramDefault', { v: p.options.find((o: any) => o.id === p.default)?.name })" @click="setting({ [p.key]: '' })">{{ t('models.reset') }}</button></span>
+                  <span v-if="p.options.find((o: any) => o.id === p.value)?.problem" class="warn-line small"><Icon name="warn" :size="12" />{{ p.options.find((o: any) => o.id === p.value).problem }}</span></template>
                 <span v-else class="row-inline"><input class="field-in" type="number" :aria-label="p.name || p.key" :min="p.min" :max="p.max" :step="p.step" :value="p.value" @change="setParam(p, val($event))">
                   <button v-if="p.own" type="button" class="ghost" :title="t('models.paramDefault', { v: fmt(p.default) })" @click="setting({ [p.key]: '' })">{{ t('models.reset') }}</button></span>
                 <span class="muted small p-text">{{ p.text }}</span></label>
@@ -429,7 +463,7 @@ function row(f: Record<string, any>) {
                 <span v-if="l.verdict !== 'blocked' && !l.v2v" class="lo-str" :class="{ own: l.own }">
                   <input type="range" min="0" max="1.5" step="0.05" :value="strengthOf(l)" :aria-label="t('models.strengthAria', { name: l.name })"
                     @input="draft[l.id] = +val($event)" @change="saveStrength(l, +val($event))">
-                  <input class="field-in lo-num" type="number" min="-5" max="5" step="0.05" :value="+strengthOf(l).toFixed(2)" :aria-label="t('models.strengthAria', { name: l.name })"
+                  <input class="field-in lo-num" type="number" :min="SCALE.min" :max="SCALE.max" :step="SCALE.step" :value="+strengthOf(l).toFixed(2)" :aria-label="t('models.strengthAria', { name: l.name })"
                     @change="saveStrength(l, +val($event))">
                   <button type="button" class="ghost lo-reset" :style="{ visibility: l.own ? 'visible' : 'hidden' }" :title="t('models.strengthReset')" :aria-label="t('models.strengthReset')"
                     @click="saveStrength(l, null)"><Icon name="reset" :size="14" /></button></span>

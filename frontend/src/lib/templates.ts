@@ -3,12 +3,13 @@
 // like any graph: unknown node types and links between ports of other types are dropped.
 import { api, post } from './api'
 import { t } from '../i18n'
+import { textName } from './drawers'
 
 export const FORMAT = 'h3studio-graph-template'
 export interface Tpl { id: string; name: string; about: string; own: boolean; nodes: any[]; edges: any[]; saved?: number | null }
 
 // what a node is, for the picture: who works (the canvas's header colours)
-const WHO_OF: Record<string, string> = { idea: 'user', hero: 'writer', writer: 'writer', prompt: 'user', photo: 'user', picture: 'krea', scene: 'h3',
+const WHO_OF: Record<string, string> = { idea: 'user', hero: 'writer', writer: 'writer', prompt: 'user', photo: 'user', footage: 'user', picture: 'krea', scene: 'h3',
   frame: 'ffmpeg', lora: 'user', join: 'ffmpeg', track: 'user', music: 'ffmpeg', output: 'ffmpeg', note: 'note', group: 'group' }
 const COLOR: Record<string, string> = { h3: '#a855f7', writer: '#22c55e', ffmpeg: '#378ADD', krea: '#f59e0b', user: '#8a8a9b', note: '#b59a3a', group: '#3a3a48' }
 const SIZE = (t: string) => (t === 'scene' ? [240, 220] : t === 'group' ? [0, 0] : [240, 130])
@@ -41,14 +42,14 @@ export function summary(tp: { nodes: any[]; edges?: any[] }) {
   if (s) parts.push(t('shelf.tpl.scenes', s))
   if (o) parts.push(t('shelf.tpl.outputs', o))
   if (c('writer')) parts.push(t('shelf.tpl.writer'))
-  if (c('picture')) parts.push('Krea 2')
+  if (c('picture')) parts.push(textName())
   if (c('track')) parts.push(t('shelf.tpl.track'))
   if (tp.nodes.some((n) => n.type === 'hero') && tp.edges?.some?.((e: any) => e.targetHandle === 'faces')) parts.push('Ref2VA')
   return parts.join(' · ')
 }
 
 // a node's data without what belongs to its project: files, the writer's result
-const KEEP_OUT = ['file', 'photo', 'plan', 'sig', 'from', 'scene']
+const KEEP_OUT = ['file', 'photo', 'poster', 'plan', 'sig', 'from', 'scene']
 export function portable(nodes: any[], edges: any[]) {
   const ids = new Set(nodes.map((n) => n.id))
   return {

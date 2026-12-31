@@ -10,14 +10,14 @@ export default scenario('photo', 'Bring a photo to life',
     step('Pick a picture',
       'A png, jpg or webp of the same shape as the video\'s frame. A photo of another shape is cropped at the edges around the center: a vertical phone shot in a 16:9 video loses its top and bottom, and the head may go out of frame.'),
     step('Upload the photo on the home screen',
-      '<p>The «Writer» way, the «Photo» field: drag the picture in or click. Choose «First frame» («bring the photo to life»): the video starts exactly from this picture. «Look only» is different: the writer describes the hero from the photo in words, and the photo doesn\'t get into the frame.</p>'
+      '<p>The «Photo» button under the field (or drag the picture). Choose «first frame»: the video starts exactly with this picture. «hero» is different: the face is taken from the photo and the start of the shot is drawn.</p>'
       + go('/', 'Open the home screen'),
-      'If the shape doesn\'t match, there is a yellow line «Photo of another shape: edges will be cropped to …» and a button «Use 9:16» (or another frame closer to the photo).'),
+      'If the shape differs, the studio warns that the edges will be cropped; choose a «Format» closer to the photo.'),
     step('Write what happens next',
-      'In «Idea», what happens after this moment: «she turns toward the sea, the wind lifts her hair, she smiles». What is in the photo the writer sees by itself: the pose, the place, the light. «Who\'s in frame» as usual; with «No people» the photo is always the first frame.'),
-    step('Choose the model and click «Write the scenes»',
+      'In the idea field, what happens after this moment: «she turns toward the sea, the wind lifts her hair, she smiles». What is in the photo the writer sees by itself: the pose, the place, the light. «Who\'s in the shot» is in «Pro», the «Script» step.'),
+    step('Choose the model and click «Make the video»',
       'Any model can animate a picture: H3 with a voice in the video\'s language, LTX faster, WAN without sound. The writer describes the photo and writes the first scene from it; then continuations and new scenes follow, as in any video.',
-      'A writer without vision won\'t take the photo: «Model … doesn\'t see pictures» — choose another one in the header.'),
+      'A writer without vision won\'t take the photo: «Model … doesn\'t see pictures» — choose another one in «Settings».'),
     step('Check the first scene',
       '<p>In the first scene\'s inspector, under «First frame»: «The scene will start from this photo» and the line «The writer sees: …». Changed the picture («Another photo»)? Click «Rewrite for the photo», otherwise the text drifts away from the photo and the face changes. «Remove» shoots the scene from the text only.</p>'
       + '<p>You can start any other new scene from a photo too: «Start from photo» or «From the hero\'s photo».</p>'),
@@ -28,8 +28,8 @@ export default scenario('photo', 'Bring a photo to life',
       '<p>Lab: «Start frame» — drag a picture in, and set the frame to «as the frame» so it isn\'t cropped. The first line of the prompt is <code>Continue seamlessly from &lt;Picture 1&gt;.</code>, then the movement and the camera. «Describe the person» gives the look in English for the prompt.</p>'
       + go('/lab', 'Open the Lab')),
     step('No photo? Draw one',
-      'Graph: on the home screen «Graph» → «Choose a template» → «Picture → scene». The «Picture» node — Krea 2 draws from a prompt at the size of the video\'s frame, about 3.5 s; its «picture» output goes into the «start» input of a Scene. The «Bring a photo to life» template does the same with your own picture in the «Photo» node.',
+      'Graph: on the canvas select a scene, «Templates» → pieces → «Picture → scene». The «Picture» node — Krea 2 draws from a prompt at the size of the video\'s frame, about 3.5 s; its «picture» output goes into the «start» input of a Scene. The «Bring a photo to life» template does the same with your own picture in the «Photo» node.',
       'The first picture after video takes about 10 s: the video model is unloaded. You need the Krea 2 weights.'),
   )
   + tip('The photo sets the first frame, the prompt sets what comes next. Don\'t describe another place or other clothes in the idea: the model will drift from the picture toward the text.')
-  + `<p class="note">Next: ${see('idea', 'The «Idea» screen')} · ${see('inspector', 'Scene inspector')} · ${see('tut-hero', 'Your own hero')} · ${see('graph-nodes', 'Graph nodes')}</p>`, GROUP_EN)
+  + `<p class="note">Next: ${see('idea', 'The home page')} · ${see('inspector', 'Scene inspector')} · ${see('tut-hero', 'Your own hero')} · ${see('graph-nodes', 'Graph nodes')}</p>`, GROUP_EN)

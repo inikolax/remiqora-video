@@ -1,0 +1,489 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 127,
+ "name": "Looks on the beat",
+ "about": "One person with four Library items, the looks changing on the song's beat.",
+ "nodes": [
+  {
+   "id": "note",
+   "type": "note",
+   "position": {
+    "x": 0,
+    "y": -440
+   },
+   "data": {
+    "text": "First: put a full-height photo into «Hero», choose Library items in the four «Item» nodes, a song into «Song», then «Make the video».\n\n- FLUX draws the hero with each item: draw the pictures first and check them\n- a 3 s scene from each picture, the beat montage changes the looks on the song's beats\n- fewer than four items: delete the whole extra row\n\nOnly your own pictures and videos, or ones you have the rights to, with the people in them agreeing."
+   }
+  },
+  {
+   "id": "g1",
+   "type": "group",
+   "position": {
+    "x": -20,
+    "y": -60
+   },
+   "data": {
+    "title": "What you give",
+    "w": 700,
+    "h": 2660
+   }
+  },
+  {
+   "id": "g2",
+   "type": "group",
+   "position": {
+    "x": 700,
+    "y": -60
+   },
+   "data": {
+    "title": "Shooting",
+    "w": 1020,
+    "h": 2660
+   }
+  },
+  {
+   "id": "g3",
+   "type": "group",
+   "position": {
+    "x": 1740,
+    "y": -60
+   },
+   "data": {
+    "title": "Assembly",
+    "w": 660,
+    "h": 2660
+   }
+  },
+  {
+   "id": "h",
+   "type": "hero",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Hero",
+    "gender": "female"
+   }
+  },
+  {
+   "id": "it1",
+   "type": "item",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Item 1"
+   }
+  },
+  {
+   "id": "k1",
+   "type": "picture",
+   "position": {
+    "x": 720,
+    "y": 0
+   },
+   "data": {
+    "title": "Look 1",
+    "model": "flux2",
+    "outfit": true,
+    "seed": 6701,
+    "prompt": ""
+   }
+  },
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 1060,
+    "y": 0
+   },
+   "data": {
+    "title": "Motion 1",
+    "text": "Continue seamlessly from <Picture 1>. Everything stays as in the picture: the same person, clothes, place, light and framing.\n\nCamera: slow push in.\n\nTimeline:\n[0s-3s] The person stands tall, shifts the weight to one hip and looks into the camera.\n\nAudio: quiet studio tone."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 1400,
+    "y": 0
+   },
+   "data": {
+    "title": "Look 1",
+    "seconds": 3,
+    "role": "hero",
+    "takes": [
+     6711
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "it2",
+   "type": "item",
+   "position": {
+    "x": 360,
+    "y": 600
+   },
+   "data": {
+    "title": "Item 2"
+   }
+  },
+  {
+   "id": "k2",
+   "type": "picture",
+   "position": {
+    "x": 720,
+    "y": 600
+   },
+   "data": {
+    "title": "Look 2",
+    "model": "flux2",
+    "outfit": true,
+    "seed": 6702,
+    "prompt": ""
+   }
+  },
+  {
+   "id": "p2",
+   "type": "prompt",
+   "position": {
+    "x": 1060,
+    "y": 600
+   },
+   "data": {
+    "title": "Motion 2",
+    "text": "Continue seamlessly from <Picture 1>. Everything stays as in the picture: the same person, clothes, place, light and framing.\n\nCamera: static camera.\n\nTimeline:\n[0s-3s] The person turns the head and smiles slightly, the fabric moves.\n\nAudio: quiet studio tone."
+   }
+  },
+  {
+   "id": "s2",
+   "type": "scene",
+   "position": {
+    "x": 1400,
+    "y": 600
+   },
+   "data": {
+    "title": "Look 2",
+    "seconds": 3,
+    "role": "close",
+    "takes": [
+     6712
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "it3",
+   "type": "item",
+   "position": {
+    "x": 360,
+    "y": 1200
+   },
+   "data": {
+    "title": "Item 3"
+   }
+  },
+  {
+   "id": "k3",
+   "type": "picture",
+   "position": {
+    "x": 720,
+    "y": 1200
+   },
+   "data": {
+    "title": "Look 3",
+    "model": "flux2",
+    "outfit": true,
+    "seed": 6703,
+    "prompt": ""
+   }
+  },
+  {
+   "id": "p3",
+   "type": "prompt",
+   "position": {
+    "x": 1060,
+    "y": 1200
+   },
+   "data": {
+    "title": "Motion 3",
+    "text": "Continue seamlessly from <Picture 1>. Everything stays as in the picture: the same person, clothes, place, light and framing.\n\nCamera: quick push in.\n\nTimeline:\n[0s-3s] The person takes one bold step towards the camera and stops.\n\nAudio: quiet studio tone."
+   }
+  },
+  {
+   "id": "s3",
+   "type": "scene",
+   "position": {
+    "x": 1400,
+    "y": 1200
+   },
+   "data": {
+    "title": "Look 3",
+    "seconds": 3,
+    "role": "atmos",
+    "takes": [
+     6713
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "it4",
+   "type": "item",
+   "position": {
+    "x": 360,
+    "y": 1800
+   },
+   "data": {
+    "title": "Item 4"
+   }
+  },
+  {
+   "id": "k4",
+   "type": "picture",
+   "position": {
+    "x": 720,
+    "y": 1800
+   },
+   "data": {
+    "title": "Look 4",
+    "model": "flux2",
+    "outfit": true,
+    "seed": 6704,
+    "prompt": ""
+   }
+  },
+  {
+   "id": "p4",
+   "type": "prompt",
+   "position": {
+    "x": 1060,
+    "y": 1800
+   },
+   "data": {
+    "title": "Motion 4",
+    "text": "Continue seamlessly from <Picture 1>. Everything stays as in the picture: the same person, clothes, place, light and framing.\n\nCamera: slow orbit to the right.\n\nTimeline:\n[0s-3s] The person turns half around and looks back over the shoulder.\n\nAudio: quiet studio tone."
+   }
+  },
+  {
+   "id": "s4",
+   "type": "scene",
+   "position": {
+    "x": 1400,
+    "y": 1800
+   },
+   "data": {
+    "title": "Look 4",
+    "seconds": 3,
+    "role": "hero",
+    "takes": [
+     6714
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "song",
+   "type": "song",
+   "position": {
+    "x": 0,
+    "y": 600
+   },
+   "data": {
+    "title": "Song",
+    "length": "whole"
+   }
+  },
+  {
+   "id": "bm",
+   "type": "beat_montage",
+   "position": {
+    "x": 1760,
+    "y": 0
+   },
+   "data": {
+    "title": "Beat montage",
+    "preset": "techno"
+   }
+  },
+  {
+   "id": "o",
+   "type": "output",
+   "position": {
+    "x": 2080,
+    "y": 0
+   },
+   "data": {
+    "title": "Video",
+    "output": {
+     "size": "off",
+     "hdr": false,
+     "fps48": false
+    },
+    "phone": true,
+    "cover": true
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "h-image-k1-ref",
+   "source": "h",
+   "sourceHandle": "image",
+   "target": "k1",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "it1-image-k1-ref",
+   "source": "it1",
+   "sourceHandle": "image",
+   "target": "k1",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "k1-image-s1-start",
+   "source": "k1",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p1-text-s1-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s1-clip-bm-clips",
+   "source": "s1",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "h-image-k2-ref",
+   "source": "h",
+   "sourceHandle": "image",
+   "target": "k2",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "it2-image-k2-ref",
+   "source": "it2",
+   "sourceHandle": "image",
+   "target": "k2",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "k2-image-s2-start",
+   "source": "k2",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p2-text-s2-prompt",
+   "source": "p2",
+   "sourceHandle": "text",
+   "target": "s2",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s2-clip-bm-clips",
+   "source": "s2",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "h-image-k3-ref",
+   "source": "h",
+   "sourceHandle": "image",
+   "target": "k3",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "it3-image-k3-ref",
+   "source": "it3",
+   "sourceHandle": "image",
+   "target": "k3",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "k3-image-s3-start",
+   "source": "k3",
+   "sourceHandle": "image",
+   "target": "s3",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p3-text-s3-prompt",
+   "source": "p3",
+   "sourceHandle": "text",
+   "target": "s3",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s3-clip-bm-clips",
+   "source": "s3",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "h-image-k4-ref",
+   "source": "h",
+   "sourceHandle": "image",
+   "target": "k4",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "it4-image-k4-ref",
+   "source": "it4",
+   "sourceHandle": "image",
+   "target": "k4",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "k4-image-s4-start",
+   "source": "k4",
+   "sourceHandle": "image",
+   "target": "s4",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p4-text-s4-prompt",
+   "source": "p4",
+   "sourceHandle": "text",
+   "target": "s4",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s4-clip-bm-clips",
+   "source": "s4",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "song-song-bm-track",
+   "source": "song",
+   "sourceHandle": "song",
+   "target": "bm",
+   "targetHandle": "track"
+  },
+  {
+   "id": "bm-video-o-video",
+   "source": "bm",
+   "sourceHandle": "video",
+   "target": "o",
+   "targetHandle": "video"
+  }
+ ]
+}

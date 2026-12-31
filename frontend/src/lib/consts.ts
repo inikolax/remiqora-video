@@ -20,7 +20,14 @@ export const LENGTHS = [15, 30, 45, 60, 300, 600]   // seconds; past 3 min the w
 export const ASPECTS: [string, number, number][] = [['16:9', 18, 10], ['9:16', 10, 18], ['1:1', 14, 14]]
 export const CAMERAS: Record<string, string> = table('board.cam',
   ['static', 'push_in', 'pull_back', 'track_side', 'track_front', 'follow', 'orbit', 'pan', 'rise', 'handheld'])
-export const FRAMINGS: Record<string, string> = table('board.framing', ['wide', 'medium', 'close'])
+// the seven shot sizes, wide to tight (the server's prompts.FRAMING)
+export const FRAMINGS: Record<string, string> = table('board.framing', ['extreme_wide', 'wide', 'full', 'medium', 'medium_close', 'close', 'detail'])
+// «Объектив», «Диафрагма», «Эмоция» of a scene (prompts.LENSES / APERTURES / EMOTIONS): 'none' - «не задано», the field left out
+export const LENSES: Record<string, string> = table('board.lens', ['none', 'wide_24', 'lens_35', 'lens_50', 'portrait_85', 'tele_135', 'macro'])
+export const APERTURES: Record<string, string> = table('board.aperture', ['none', 'deep', 'normal', 'shallow', 'bokeh'])
+export const EMOTIONS: Record<string, string> = table('board.emotion', ['none', 'joy', 'tenderness', 'calm', 'surprise', 'resolve', 'sadness', 'anxiety', 'rage'])
+// «6 ракурсов» (app/angles.py ANGLES), in the server's order
+export const ANGLES: Record<string, string> = table('board.angle', ['side', 'behind', 'high', 'low', 'close', 'wide'])
 export const GENDERS: [string, string][] = [pair('female', 'board.gender.female'), pair('male', 'board.gender.male'), pair('other', 'board.gender.other')]
 // what a hero is (rules_v 4 plans; no kind = a person); the icon of each in lib/icons.ts
 export const KINDS: [string, string][] = [pair('person', 'board.kind.person'), pair('animal', 'board.kind.animal'), pair('robot', 'board.kind.robot'), pair('creature', 'board.kind.creature')]

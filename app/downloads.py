@@ -1,13 +1,16 @@
 """Weights from Hugging Face, one file at a time, in the background (phase 6, after Remiqora's Models page).
 
 A file goes to <folder>/<name>.part and is renamed when its size matches what Hugging Face says; a cut or stopped
-download continues from the .part (HTTP Range). The token, if any, is kept in data/hf_token and only sent to
-huggingface.co. Sizes come from Hugging Face's API when the page asks, never written into the code.
+download continues from the .part (HTTP Range). The token, if any, is kept in data/hf_token sealed for this Windows user
+(DPAPI, as the cloud keys) and only sent to huggingface.co: `resolve/` answers with a redirect to a download host, and
+urllib copies every header to it - our opener drops Authorization when a redirect leaves huggingface.co. Sizes come from
+Hugging Face's API when the page asks, never written into the code.
 """
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import threading
 import time
@@ -19,6 +22,7 @@ from typing import Optional
 
 from . import config
 from . import i18n
+from .cloud import keys
 
 HF = "https://huggingface.co"
 TOKEN_FILE = config.DATA_DIR / "hf_token"
@@ -43,19 +47,22 @@ def pin(repo: str, path: str) -> Optional[dict]:
     try:
         mt = mf.stat().st_mtime
         if mt != _pins[0]:
-            sets = json.loads(mf.read_text(encoding="utf-8")).get("sets", {})
-            _pins = (mt, {(f["repo"], f["path"]): f for s in sets.values() for f in s.get("files", []) if f.get("repo") and f.get("path")})
+            m = json.loads(mf.read_text(encoding="utf-8"))
+            files = [f for s in m.get("sets", {}).values() for f in s.get("files", [])] + m.get("optional", [])
+            _pins = (mt, {(f["repo"], f["path"]): f for f in files if f.get("repo") and f.get("path")})
     except (OSError, ValueError, AttributeError):
         _pins = (-1.0, {})
     return _pins[1].get((repo, path))
 
 
 def _token() -> Optional[str]:
-    try:
-        t = TOKEN_FILE.read_text(encoding="utf-8").strip()
-        return t or None
-    except OSError:
-        return None
+    t = keys.unseal_file(TOKEN_FILE)
+    if t and not TOKEN_FILE.read_bytes().startswith(keys.SEALED):   # a plain token of an older version: sealed now
+        try:
+            keys.seal_file(TOKEN_FILE, t)
+        except OSError:
+            pass
+    return t
 
 
 def has_token() -> bool:
@@ -63,17 +70,69 @@ def has_token() -> bool:
 
 
 def set_token(token: Optional[str]) -> None:
-    if token:
-        TOKEN_FILE.write_text(token.strip(), encoding="utf-8")
+    if token and token.strip():
+        keys.seal_file(TOKEN_FILE, token)
     else:
         TOKEN_FILE.unlink(missing_ok=True)
 
 
+HF_HOST = "huggingface.co"
+
+
+class _AuthStaysHome(urllib.request.HTTPRedirectHandler):
+    """A redirect off huggingface.co (resolve/ -> the CDN with a signed address) loses the token."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urllib.parse.urlparse(newurl).hostname != HF_HOST:
+            for k in [k for k in new.headers if k.lower() == "authorization"]:
+                del new.headers[k]
+            for k in [k for k in new.unredirected_hdrs if k.lower() == "authorization"]:
+                del new.unredirected_hdrs[k]
+        return new
+
+
+_OPENER = urllib.request.build_opener(_AuthStaysHome)
+
+
+def urlopen(req: urllib.request.Request, timeout: float):
+    return _OPENER.open(req, timeout=timeout)
+
+
 def _request(url: str, headers: Optional[dict] = None) -> urllib.request.Request:
     h = {"User-Agent": "h3studio"}
-    if (t := _token()) and urllib.parse.urlparse(url).hostname == "huggingface.co":
+    if (t := _token()) and urllib.parse.urlparse(url).hostname == HF_HOST:
         h["Authorization"] = f"Bearer {t}"
     return urllib.request.Request(url, headers={**h, **(headers or {})})
+
+
+_fetch_lock = threading.Lock()
+
+
+def fetch_pinned(url: str, dest: Path, sha256: str, timeout: float = 60) -> Path:
+    """A small model file (the face and voice checks' ONNX) at a pinned revision: downloaded with a timeout through a
+    .part, its sha256 checked before it lands in `dest` (os.replace: a file another thread put there meanwhile is
+    simply replaced by the same bytes). -> dest. Raises DownloadError (in the UI's language)."""
+    with _fetch_lock:
+        if dest.exists():
+            return dest
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        part = dest.with_name(dest.name + ".part")
+        h = hashlib.sha256()
+        try:
+            with urlopen(_request(url), timeout=timeout) as r, open(part, "wb") as f:
+                while block := r.read(1 << 20):
+                    h.update(block)
+                    f.write(block)
+        except (OSError, ValueError) as e:
+            part.unlink(missing_ok=True)
+            raise DownloadError(i18n.L(f"Не скачать {dest.name}: {_http_error(e)}", f"Cannot download {dest.name}: {_http_error(e)}")) from e
+        if h.hexdigest() != sha256:
+            part.unlink(missing_ok=True)
+            raise DownloadError(i18n.L(f"{dest.name}: не сошлась контрольная сумма sha256 — файл удалён",
+                                       f"{dest.name}: the sha256 checksum does not match — the file was deleted"))
+        os.replace(part, dest)
+        return dest
 
 
 def _http_error(e: Exception) -> str:
@@ -99,7 +158,7 @@ def size(repo: str, path: str, rev: str = "main") -> Optional[int]:
         return n   # asked a moment ago and failed: the page must not wait on the network every time
     try:
         url = f"{HF}/api/models/{repo}/tree/{urllib.parse.quote(rev, safe='')}" + (f"/{urllib.parse.quote(folder)}" if folder else "")
-        with urllib.request.urlopen(_request(url), timeout=10) as r:
+        with urlopen(_request(url), timeout=10) as r:
             for f in json.load(r):
                 if f.get("path") and f.get("type") == "file":
                     _sizes[(repo, f["path"]) if rev == "main" else (repo, f["path"], rev)] = (time.time(), int((f.get("lfs") or {}).get("size") or f.get("size") or 0) or None)
@@ -157,7 +216,7 @@ class Download:
             url = f"{HF}/{self.repo}/resolve/{urllib.parse.quote(self.rev, safe='')}/{urllib.parse.quote(self.path)}"
             req = _request(url, {"Range": f"bytes={have}-"} if have else None)
             try:
-                r = urllib.request.urlopen(req, timeout=60)
+                r = urlopen(req, timeout=60)
             except urllib.error.HTTPError as e:
                 if e.code == 416 and self.total and have >= self.total:   # the .part is already whole
                     r = None
@@ -208,6 +267,9 @@ class Download:
             self.status, self.error = "failed", str(e)
         except (urllib.error.URLError, OSError) as e:
             self.status, self.error = "failed", _http_error(e) if isinstance(e, urllib.error.URLError) else i18n.L(f"Ошибка записи: {e}", f"Write error: {e}")
+        except Exception as e:  # noqa: BLE001 - http.client.HTTPException, ValueError...: never a download «running» forever
+            self.status, self.error = "failed", i18n.L(f"Скачивание прервалось: {type(e).__name__}: {e}",
+                                                       f"The download broke off: {type(e).__name__}: {e}")
 
     @staticmethod
     def _sha256(path: Path) -> str:
@@ -267,17 +329,21 @@ def active() -> Optional[Download]:
     return _current if _current and _current.status == "running" else None
 
 
+_start_lock = threading.Lock()
+
+
 def start(repo: str, path: str, folder: Path, rev: str = "main") -> Download:
     global _current
-    if active():
-        raise DownloadError(i18n.L("Уже идёт скачивание: файлы качаются по одному", "A download is already running: files download one at a time"))
     # the file's name lands in `folder`: a pasted link's «%5C» (a backslash on Windows) or «..» must not lead out of it
     name = path.rsplit("/", 1)[-1]
     if not name or name in (".", "..") or any(ch in name for ch in '\\:*?"<>|'):
         raise DownloadError(i18n.L(f"Такое имя файла не годится: {name}", f"This file name can't be used: {name}"))
-    d = Download(repo, path, folder, rev)
-    _current = _last[(repo, path)] = d
-    threading.Thread(target=d.run, daemon=True).start()
+    with _start_lock:   # two clicks at once start one download, not two threads on the same .part
+        if active():
+            raise DownloadError(i18n.L("Уже идёт скачивание: файлы качаются по одному", "A download is already running: files download one at a time"))
+        d = Download(repo, path, folder, rev)
+        _current = _last[(repo, path)] = d
+        threading.Thread(target=d.run, daemon=True).start()
     return d
 
 

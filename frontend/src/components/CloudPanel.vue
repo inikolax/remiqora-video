@@ -176,8 +176,10 @@ async function addMore() {
 const setAutoStop = (m: number) => { autoStop.value = m; if (pod.value) act(() => api('/api/cloud/auto_stop', { method: 'PUT', body: { minutes: m } })) }
 
 let timer: ReturnType<typeof setTimeout> | undefined
+let alive = true   // false once the panel is left: the poll is not re-armed
 function schedule() {
   clearTimeout(timer)
+  if (!alive) return
   timer = setTimeout(async () => { await load(); schedule() }, deploying.value || live.value.status === 'starting' ? 3000 : 15000)
 }
 watch(deploying, (now, was) => { schedule(); if (was && !now && !dep.value.error) banner(t('cloud.deployed'), 'info') })
@@ -192,7 +194,7 @@ onMounted(async () => {
   schedule()
 })
 onMounted(() => { tick = setInterval(() => { now.value = Date.now() }, 1000) })
-onUnmounted(() => { clearTimeout(timer); clearInterval(tick) })
+onUnmounted(() => { alive = false; clearTimeout(timer); clearInterval(tick) })
 </script>
 
 <template>

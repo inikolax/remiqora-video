@@ -20,11 +20,14 @@ function humanize(detail: unknown): string {
 
 export async function api<T = any>(url: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
   const isForm = opts.body instanceof FormData
+  const json = opts.body && !isForm ? JSON.stringify(opts.body) : undefined
   const r = await fetch(url, {
     method: opts.method,
+    // a small save outlives the tab closing (keepalive requests are capped near 64 KiB, so only small bodies take it)
+    ...(opts.method === 'PUT' && json && json.length < 60000 ? { keepalive: true } : {}),
     // the server answers in the page's language (app/i18n.py)
     headers: { 'X-Lang': currentLocale(), ...(isForm ? {} : { 'Content-Type': 'application/json' }) },
-    body: opts.body ? (isForm ? (opts.body as FormData) : JSON.stringify(opts.body)) : undefined,
+    body: opts.body ? (isForm ? (opts.body as FormData) : json) : undefined,
   })
   if (!r.ok) {
     let msg = r.statusText, detail: unknown

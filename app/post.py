@@ -11,12 +11,14 @@ command line can't, players go by the PQ tags.
 """
 from __future__ import annotations
 
+import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
 from typing import Optional
 
-from . import config
+from . import children, config, fsio
 from .engine import graphs
 from .engine.comfy import EngineError
 from . import i18n
@@ -42,9 +44,14 @@ def output_of(settings: dict) -> dict:
     return out
 
 
+def hdr_on(out: dict) -> bool:
+    """HDR is made only by rtx_vsr's TrueHDR: without the tool the file is SDR and must not be named «_hdr»."""
+    return bool(out.get("hdr")) and out.get("size") != "off" and config.RTX_VSR.exists()
+
+
 def tag(out: dict) -> Optional[str]:
     """The suffix of the finished file: video_draft_4k_hdr_48fps.mp4; None when there is nothing to do."""
-    parts = [p for p in (out["size"] if out["size"] != "off" else None, "hdr" if out["hdr"] else None,
+    parts = [p for p in (out["size"] if out["size"] != "off" else None, "hdr" if hdr_on(out) else None,
                          "48fps" if out["fps48"] else None) if p]
     return "_".join(parts) or None
 
@@ -71,7 +78,7 @@ def seconds(out: dict, video_seconds: float, w: int, h: int) -> float:
 
 
 def _run(args: list[str], what: str, cwd: Optional[Path] = None) -> None:
-    r = subprocess.run(args, capture_output=True, text=True, cwd=cwd, creationflags=NO_WINDOW)
+    r = children.run(args, capture_output=True, text=True, cwd=cwd, creationflags=NO_WINDOW)
     if r.returncode:
         raise EngineError(f"{what}: " + (r.stderr or r.stdout or "").strip()[-600:])
 
@@ -79,7 +86,7 @@ def _run(args: list[str], what: str, cwd: Optional[Path] = None) -> None:
 def interpolate(src: Path, work: Path, cuts: list[int]) -> tuple[Path, int]:
     """RIFE x2: the video's frames -> work/rife/%05d.png at 48 fps. Returns (the folder, frame count)."""
     if not config.RIFE_BIN.exists():
-        raise EngineError(i18n.L(f"Нет RIFE: {config.RIFE_BIN} («Модели и настройки» или RIFE_BIN в .env)", f"No RIFE: {config.RIFE_BIN} («Models and settings» or RIFE_BIN in .env)"))
+        raise EngineError(i18n.L(f"Нет RIFE: {config.RIFE_BIN} («Настройки» или RIFE_BIN в .env)", f"No RIFE: {config.RIFE_BIN} («Settings» or RIFE_BIN in .env)"))
     frames, mid = work / "src", work / "rife"
     shutil.rmtree(work, ignore_errors=True)
     frames.mkdir(parents=True)
@@ -100,7 +107,7 @@ def interpolate(src: Path, work: Path, cuts: list[int]) -> tuple[Path, int]:
 def probe(src: Path, w: int, h: int) -> tuple[int, int, int | float]:
     """(width, height, fps) of the video's first stream; the given w, h and the project's 24 fps when ffprobe can't say."""
     try:
-        r = subprocess.run([config.FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate",
+        r = children.run([config.FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate",
                             "-of", "csv=p=0", str(src)], capture_output=True, text=True, creationflags=NO_WINDOW)
         pw, ph, rate = r.stdout.strip().split(",")[:3]
         num, _, den = rate.partition("/")
@@ -112,8 +119,24 @@ def probe(src: Path, w: int, h: int) -> tuple[int, int, int | float]:
     return w, h, graphs.FPS
 
 
+def _reap(p: subprocess.Popen, timeout: float = 60) -> int:
+    """The exit code; a process still alive a minute after the encoder ended is hung: killed, -1."""
+    try:
+        return p.wait(timeout)
+    except subprocess.TimeoutExpired:
+        children.kill(p)
+        return -1
+
+
 def finish(src: Path, dest: Path, w: int, h: int, aspect: str, out: dict, cuts: list[int], work: Path) -> tuple[int, int, int]:
-    """src (the assembled video with its sound) -> dest. Returns (width, height, fps)."""
+    """src (the assembled video with its sound) -> dest. Returns (width, height, fps).
+    The encoders write a temp name beside dest; dest appears only when the video is whole (a failed NVENC, a full disk
+    or a closed studio leaves nothing that a «ready if the file exists» check would take)."""
+    with fsio.output(dest) as tmp:
+        return _finish(src, tmp, w, h, aspect, out, cuts, work)
+
+
+def _finish(src: Path, dest: Path, w: int, h: int, aspect: str, out: dict, cuts: list[int], work: Path) -> tuple[int, int, int]:
     # The caller's w / h / FPS describe a scene video, but the input may be something else (a «Бит-монтаж» is 1080x1920
     # or 540x960 at 30 / 60 fps): the decoder, rtx_vsr and the encoder go by what the file really is.
     w, h, src_fps = probe(src, w, h)
@@ -144,12 +167,7 @@ def finish(src: Path, dest: Path, w: int, h: int, aspect: str, out: dict, cuts: 
                              str(dest)], "ffmpeg")
         shutil.rmtree(work, ignore_errors=True)
         return ow, oh, fps
-    dec = subprocess.Popen([config.FFMPEG, "-v", "error", *dec_in, "-f", "rawvideo", "-pix_fmt", "rgba", "-"],
-                           stdout=subprocess.PIPE, creationflags=NO_WINDOW)
     vsr_args = [str(config.RTX_VSR), str(w), str(h), str(ow), str(oh), "4"] + (["hdr", str(HDR_NITS)] if out["hdr"] else [])
-    vsr = subprocess.Popen(vsr_args, stdin=dec.stdout, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           cwd=config.RTX_VSR.parent, creationflags=NO_WINDOW)
-    dec.stdout.close()
     raw = ["-f", "rawvideo", "-pix_fmt", "x2bgr10le" if out["hdr"] else "rgba", "-s", f"{ow}x{oh}", "-framerate", str(fps), "-i", "-"]
     if out["hdr"]:
         # the frames carry no colour properties of their own: setparams gives them, or NVENC writes "unknown"
@@ -162,16 +180,68 @@ def finish(src: Path, dest: Path, w: int, h: int, aspect: str, out: dict, cuts: 
         video = ["-c:v", "hevc_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", "19", "-pix_fmt", "yuv420p", "-tag:v", "hvc1"]
     else:
         video = ["-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p"]
-    encp = subprocess.run(enc + raw + ["-i", str(src), "-map", "0:v", "-map", "1:a", *video, "-c:a", "copy",
-                                       "-movflags", "+faststart", str(dest)],   # no -shortest: it cut frames off the end
-                          stdin=vsr.stdout, capture_output=True, text=True, creationflags=NO_WINDOW)
-    vsr.stdout.close()
-    err = vsr.stderr.read().decode("utf-8", "replace") if vsr.stderr else ""
-    shutil.rmtree(work, ignore_errors=True)
-    if dec.wait() or vsr.wait() or encp.returncode:
-        raise EngineError(i18n.L(f"RTX не сработал (ffmpeg {dec.returncode}, rtx_vsr {vsr.returncode}, кодер {encp.returncode}): ", f"RTX failed (ffmpeg {dec.returncode}, rtx_vsr {vsr.returncode}, encoder {encp.returncode}): ")
+    # rtx_vsr's stderr goes to a file, not a pipe: a pipe nobody reads until the end can fill and stall the chain.
+    # Whatever happens (an exception, a cancel), dec and vsr are killed in `finally` - none outlives the call.
+    work.mkdir(parents=True, exist_ok=True)
+    errf = work / "rtx_vsr.err"
+    dec = vsr = None
+    try:
+        with open(errf, "wb") as ef:
+            dec = children.Popen([config.FFMPEG, "-v", "error", *dec_in, "-f", "rawvideo", "-pix_fmt", "rgba", "-"],
+                                 stdout=subprocess.PIPE, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
+            vsr = children.Popen(vsr_args, stdin=dec.stdout, stdout=subprocess.PIPE, stderr=ef,
+                                 cwd=config.RTX_VSR.parent, creationflags=NO_WINDOW)
+            dec.stdout.close()
+            encp = children.run(enc + raw + ["-i", str(src), "-map", "0:v", "-map", "1:a", *video, "-c:a", "copy",
+                                               "-movflags", "+faststart", str(dest)],   # no -shortest: it cut frames off the end
+                                  stdin=vsr.stdout, capture_output=True, text=True, creationflags=NO_WINDOW)
+            vsr.stdout.close()
+            rc_dec, rc_vsr = _reap(dec), _reap(vsr)
+        err = errf.read_text(encoding="utf-8", errors="replace") if errf.exists() else ""
+    finally:
+        for p in (vsr, dec):
+            if p is not None:
+                children.kill(p)
+        shutil.rmtree(work, ignore_errors=True)
+    if rc_dec or rc_vsr or encp.returncode:
+        raise EngineError(i18n.L(f"RTX не сработал (ffmpeg {rc_dec}, rtx_vsr {rc_vsr}, кодер {encp.returncode}): ", f"RTX failed (ffmpeg {rc_dec}, rtx_vsr {rc_vsr}, encoder {encp.returncode}): ")
                           + (encp.stderr or err or "").strip()[-500:])
     return ow, oh, fps
+
+
+TRACK_LUFS = -14.0   # a video with a song or a track: the streaming platforms' reference loudness (remiqora-video's video.py)
+TRACK_TP = -1.5      # its true peak ceiling, dBTP
+LOUD_SKIP_LU = 1.0   # already this close to TRACK_LUFS (a beat montage is mastered to it): left as it is
+
+
+def _loud_measure(src: Path) -> Optional[dict]:
+    """ffmpeg loudnorm's first pass over a video's sound: its measurements, None without sound or for silence."""
+    r = children.run([config.FFMPEG, "-hide_banner", "-nostats", "-i", str(src), "-vn", "-af",
+                      f"loudnorm=I={TRACK_LUFS}:TP={TRACK_TP}:LRA=11:print_format=json", "-f", "null", "-"],
+                     capture_output=True, text=True, creationflags=NO_WINDOW)
+    m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", r.stderr or "", re.S)
+    try:
+        meas = json.loads(m.group(0)) if m else None
+    except ValueError:
+        return None
+    if not meas or meas.get("input_i") in (None, "-inf", "inf") or float(meas["input_i"]) < -70:
+        return None
+    return meas
+
+
+def loudnorm(src: Path, dest: Path) -> Optional[dict]:
+    """The finished video's sound to TRACK_LUFS (two-pass linear loudnorm, true peak TRACK_TP; loudnorm itself turns
+    dynamic where the gain would pass the ceiling), the picture copied. -> {"from", "to"} LUFS, or None when it was
+    left as it is (no sound, silence, already within LOUD_SKIP_LU): then `dest` is not written."""
+    meas = _loud_measure(src)
+    if meas is None or abs(float(meas["input_i"]) - TRACK_LUFS) <= LOUD_SKIP_LU:
+        return None
+    af = (f"loudnorm=I={TRACK_LUFS}:TP={TRACK_TP}:LRA=11:measured_I={meas['input_i']}:measured_TP={meas['input_tp']}:"
+          f"measured_LRA={meas['input_lra']}:measured_thresh={meas['input_thresh']}:offset={meas['target_offset']}:linear=true")
+    with fsio.output(dest) as tmp:
+        _run([config.FFMPEG, "-y", "-v", "error", "-i", str(src), "-map", "0:v", "-map", "0:a", "-c:v", "copy", "-af", af,
+              "-ar", "48000", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(tmp)], i18n.L("ffmpeg (громкость)", "ffmpeg (loudness)"))
+    return {"from": round(float(meas["input_i"]), 1), "to": TRACK_LUFS}
 
 
 PHONE_AUDIO_K = 128      # the phone copy's sound, kbit/s
@@ -228,7 +298,7 @@ def phone_copy(src: Path, dest: Path, max_mb: float = 10.0) -> dict:
         os.replace(part, dest)
     finally:
         part.unlink(missing_ok=True)   # a failed or oversize encode leaves nothing behind
-    r = subprocess.run([config.FFMPEG, "-hide_banner", "-i", str(dest)], capture_output=True, text=True, creationflags=NO_WINDOW)
+    r = children.run([config.FFMPEG, "-hide_banner", "-i", str(dest)], capture_output=True, text=True, creationflags=NO_WINDOW)
     import re
     m = re.search(r"Video:.*?,\s*(\d{3,4})x(\d{3,4})", r.stderr or "")
     if m:

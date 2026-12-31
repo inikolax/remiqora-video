@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// The montage's timeline, after Remiqora's DAW lanes: a ruler (a click or a drag moves the playhead), the video
+// The montage's timeline, after Remiqora's DAW lanes: a ruler (a click or a drag moves the playhead), «Слова»
+// (CaptionLane), the video
 // lane (each clip a strip of its shot's frame, trimmed by its edges - the clips after it close up, the player shows
 // the frame at the cut; dragged by its body, a clip carries its whole chain to another place), the scenes' sound
 // that goes with them (its waveform), the music lane (your track from its offset, its fades), the sounds from
@@ -10,6 +11,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '../Icon.vue'
 import WaveBars from './WaveBars.vue'
+import CaptionLane from './CaptionLane.vue'
 import { ED, OVL, SEAM, SEAM_ICON, SEAM_NAME, SND, TR_NAME, addOverlay, chainsOf, fileUrl, moveChain, seamKind, snapT, tc, touch, trim, trimOverlay, xn, type Clip, type Overlay, type Sound } from '../../lib/edit'
 import { chainColor } from '../../lib/consts'
 import { dec, mmss } from '../../lib/format'
@@ -191,6 +193,8 @@ function soundDown(e: PointerEvent, s: Sound) {
           <template v-if="ED.magnet && ED.beats.length && ED.px * 60 / (ED.bpm || 120) >= 5">
             <i v-for="b in ED.beats" :key="'b' + b" class="et-beat" :class="{ bar: ED.bars.includes(b) }" :style="{ left: `${x(b)}px` }" /></template></div>
       </div>
+      <!-- «Слова»: the captions burnt over everything -->
+      <CaptionLane :seek="seek" />
       <!-- «Поверх»: pieces of shots over the video, their picture only -->
       <div class="et-row et-over" :class="{ empty: !ED.overlays.length }">
         <div class="et-head"><Icon name="layers" :size="14" />{{ t('edit.overLane') }}</div>

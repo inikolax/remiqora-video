@@ -5,7 +5,7 @@ import { P, lastRender, liveRender } from './project'
 import { mins } from './format'
 import { t } from '../i18n'
 
-export interface ShotRow { index: number; status: string; key?: string; seconds?: number; estimate?: number; png: string | null; mp4: string | null }
+export interface ShotRow { index: number; status: string; key?: string; seconds?: number; estimate?: number; png: string | null; mp4: string | null; error?: string }
 export interface ShotText { cap: string; tone: string; pct: number | null; st: string }
 
 export function useShots(id: () => string) {
@@ -16,6 +16,11 @@ export function useShots(id: () => string) {
   const run = computed(() => (job.value && job.value.status === 'running' ? job.value : null))
   const last = computed(() => lastRender(id()))
 
+  // a scene the last render could not shoot (render.run `failed`)
+  const failedOf = (sv: any, id: string | undefined, i: number): ShotRow => {
+    const f = (sv.failed || []).find((y: any) => y.id === id)
+    return { index: i, status: f ? 'failed' : 'none', png: null, mp4: null, error: f?.why }
+  }
   const rows = computed<ShotRow[]>(() => {
     const pl = P.proj?.plan, j = job.value || last.value, sv = saved.value
     if (!pl) return []   // the project is still loading
@@ -24,7 +29,7 @@ export function useShots(id: () => string) {
         mp4: r.key && (r.status === 'done' || r.status === 'cached') ? `scenes/${r.key}.mp4` : null }))
     }
     // the last render's shots by the scene's id (a render before the ids: by its place)
-    if (sv) return pl.scenes.map((s, i) => { const x = sv.shots.find((y: any) => (y.id ? y.id === s.id : y.index === i)); return x ? { index: i, status: x.cached ? 'cached' : 'done', key: x.key, seconds: x.seconds, png: x.png, mp4: x.file } : { index: i, status: 'none', png: null, mp4: null } })
+    if (sv) return pl.scenes.map((s, i) => { const x = sv.shots.find((y: any) => (y.id ? y.id === s.id : y.index === i)); return x ? { index: i, status: x.cached ? 'cached' : 'done', key: x.key, seconds: x.seconds, png: x.png, mp4: x.file } : failedOf(sv, s.id, i) })
     return pl.scenes.map((s) => ({ index: s.index, status: 'none', png: null, mp4: null }))
   })
   const ready = computed(() => rows.value.filter((r) => r.status === 'done' || r.status === 'cached').length)
@@ -42,8 +47,9 @@ export function useShots(id: () => string) {
     else if (r.status === 'running') cap = j && j.phase === 'sampling' && j.steps ? t('video.shot.step', { step: j.step, steps: j.steps }) : j && (j.phase === 'loading' || j.phase === 'starting') ? t('video.shot.loading') : j ? t('video.shot.preparing') : ''
     else if (r.status === 'queued') cap = P.proj?.plan?.scenes[i]?.kind === 'continue' ? t('video.shot.waitsFrame', { i }) : t('video.shot.queued')
     else if (r.status === 'skipped') cap = t('video.shot.skipped')
+    else if (r.status === 'failed') { cap = r.error || ''; tone = 'bad' }
     const pct = r.status === 'running' && j ? Math.round(j.phase === 'sampling' ? 8 + (j.steps ? 84 * j.step / j.steps : 0) : ['decoding', 'saving'].includes(j.phase) ? 95 : 4) : null
-    const st = r.status === 'done' || r.status === 'cached' ? t('video.shot.done') : r.status === 'running' ? `~${mins(sceneLeft(r))}` : r.status === 'queued' ? t('video.shot.queued') : r.status === 'skipped' ? '' : t('video.shot.none')
+    const st = r.status === 'done' || r.status === 'cached' ? t('video.shot.done') : r.status === 'running' ? `~${mins(sceneLeft(r))}` : r.status === 'queued' ? t('video.shot.queued') : r.status === 'skipped' ? '' : r.status === 'failed' ? t('video.shot.failed') : t('video.shot.none')
     return { cap, tone, pct, st }
   }
 

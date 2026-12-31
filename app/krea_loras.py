@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Optional
 
 from . import config, lora_prefs
-from .loras import _find_preview, _sidecar_trigger, read_header
+from .loras import _find_preview, _sidecar_trigger, read_header, tag_trigger
 from . import i18n
 
 HIDDEN = 6144       # Krea 2's width: the input side of attn.wq / wk / wv / gate
@@ -64,6 +64,7 @@ def inspect(path: Path, info: KreaLora) -> KreaLora:
     for k in _META_TRIGGERS:
         if not info.trigger and meta.get(k):
             info.trigger = str(meta[k])
+    info.trigger = info.trigger or tag_trigger(meta)
     keys = list(header)
     has = lambda s: any(s in k for k in keys)  # noqa: E731
     for k in keys:   # the rank: the small side of a lora_A / lora_down

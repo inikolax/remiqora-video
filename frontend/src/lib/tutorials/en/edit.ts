@@ -7,7 +7,7 @@ export default scenario('edit', 'Montage and export to DaVinci Resolve',
   meta('10 minutes · no video model: scenes come from the cache · you need a shot video; for the export, DaVinci Resolve') +
   steps(
     step('Open the montage',
-      '<p>«Montage» is the fourth step in the header on «Storyboard», or the «Montage» button on the «Video» screen. At the top, the project bar with «Build video»; below it, the player above the timeline, and a panel on the side. Space plays, <kbd>←</kbd> <kbd>→</kbd> step a frame.</p>'),
+      '<p>The «Montage» step on the video’s screen → «Open the montage». At the top, the project bar with «Build video»; below it, the player above the timeline, and a panel on the side. Space plays, <kbd>←</kbd> <kbd>→</kbd> step a frame.</p>'),
     step('Trim and split clips',
       '<p>Drag a clip\'s left or right edge to trim its start or end; the scenes after it shift by themselves. For precision, «Start» and «End» in the clip panel, the ‹ › arrows step a frame. <kbd>S</kbd> («Split») splits the clip at the playhead, <kbd>Ctrl</kbd> <kbd>D</kbd> («Copy») places a copy right after it. «Speed» is 0.5–2×, picture and sound together. If there are other takes, «Take» shows thumbnails.</p>',
       'A clip is no shorter than 0.5 s. «Reset» restores the whole scene.'),
@@ -28,4 +28,4 @@ export default scenario('edit', 'Montage and export to DaVinci Resolve',
   ) +
   tip('<b>What arrives in Resolve.</b> Scenes with their own sound, trims, speed, dissolves and volume; the track and sounds on their own tracks, with fades. A flash becomes a «Flash» marker. An unshot scene becomes an empty gap of its length, «Scene N — not shot»: shoot it and export again. «Ducks under scenes» and the video color don\'t carry over — your own LUT is placed next to the timeline.') +
   tip('A graph node\'s montage («Open montage») is the same editor, but it doesn\'t export to Resolve yet.') +
-  `<p class="note">Next: ${see('edit', 'Montage — reference')} · ${see('tut-final', 'Final')} · ${see('video', 'The «Video» screen')}</p>`, GROUP_EN)
+  `<p class="note">Next: ${see('edit', 'Montage — reference')} · ${see('tut-final', 'Final')} · ${see('video', 'The video’s screen')}</p>`, GROUP_EN)

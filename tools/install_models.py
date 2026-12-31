@@ -191,13 +191,57 @@ class Refused(Exception):
     """Hugging Face said no: a token is needed, or the license is not accepted. Trying again will not help."""
 
 
+SEALED = b"DPAPI1:"   # the studio's data/hf_token is sealed for its Windows user (app/cloud/keys.seal_file)
+
+
+def _unseal(raw: bytes) -> str:
+    """The studio's sealed token (DPAPI, this Windows user), with ctypes only; a plain file as it is."""
+    if not raw.startswith(SEALED):
+        return raw.decode("utf-8", "replace").strip()
+    if sys.platform != "win32":
+        return raw[len(SEALED):].decode("utf-8", "replace").strip()
+    import ctypes
+    from ctypes import wintypes
+
+    class Blob(ctypes.Structure):
+        _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+    data = raw[len(SEALED):]
+    buf = ctypes.create_string_buffer(data, len(data))
+    src, out = Blob(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char))), Blob()
+    if not ctypes.windll.crypt32.CryptUnprotectData(ctypes.byref(src), None, None, None, None, 0x1, ctypes.byref(out)):
+        return ""   # another Windows user's file
+    try:
+        return ctypes.string_at(out.pbData, out.cbData).decode("utf-8", "replace").strip()
+    finally:
+        ctypes.windll.kernel32.LocalFree(ctypes.cast(out.pbData, ctypes.c_void_p))
+
+
 def token(args) -> str | None:
     if t := (args.token or os.environ.get("HF_TOKEN") or "").strip():
         return t
     for f in ([Path(args.token_file)] if args.token_file else []) + [ROOT / "data" / "hf_token"]:
-        if f.exists() and (t := f.read_text(encoding="utf-8").strip()):
-            return t
+        try:
+            if f.exists() and (t := _unseal(f.read_bytes())):
+                return t
+        except OSError:
+            continue
     return None
+
+
+class _AuthStaysHome(urllib.request.HTTPRedirectHandler):
+    """resolve/ redirects to a download host: the token must not follow it there (urllib copies every header)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urllib.parse.urlparse(newurl).hostname != "huggingface.co":
+            for k in [k for k in new.headers if k.lower() == "authorization"]:
+                del new.headers[k]
+            for k in [k for k in new.unredirected_hdrs if k.lower() == "authorization"]:
+                del new.unredirected_hdrs[k]
+        return new
+
+
+OPENER = urllib.request.build_opener(_AuthStaysHome)
 
 
 def find(name: str, size: int, kind: str, roots: list[Path]) -> Path | None:
@@ -314,7 +358,7 @@ def download(f: dict, dest: Path, tok: str | None, on_bytes) -> None:
                     headers["Authorization"] = f"Bearer {tok}"
                 if have:
                     headers["Range"] = f"bytes={have}-"
-                with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as r:
+                with OPENER.open(urllib.request.Request(url, headers=headers), timeout=60) as r:
                     seen = server_total(r)
                     if seen is not None and seen != total:
                         raise ChangedError(changed_message(total, seen))

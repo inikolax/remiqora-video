@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT))
 
 from app import config, models_page, picture, videomodels  # noqa: E402
 from app.cloud import files  # noqa: E402
+config.PIC_TEXT_MODEL = "krea2"   # not this machine's own choice («Настройки» → «Картинки по тексту»)
 
 failed = 0
 

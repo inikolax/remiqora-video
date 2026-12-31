@@ -168,6 +168,34 @@ def run() -> None:
         g2 = graph.load(pid)
         ok(sorted(n["id"] for n in g2["nodes"]) == ids_before and len(g2["edges"]) == len(g["edges"]), "expanded again: the same nodes and wires")
 
+        print("«Развернуть» again: the person's own «лица» stay; the home's first frame starts scene 1")
+        gm = graph.load(pid)
+        sc1 = next(n for n in gm["nodes"] if n["type"] == "scene" and n["data"].get("scene") == 1)
+        sc0 = next(n for n in gm["nodes"] if n["type"] == "scene" and n["data"].get("scene") == 0)
+        gm["edges"].append({"id": "mine1", "source": h2, "sourceHandle": "image", "target": sc1["id"], "targetHandle": "faces"})
+        gm["nodes"].append({"id": "ff1", "type": "photo", "position": {"x": 0, "y": 0}, "data": {"file": "x.png", "start_for": wid}})
+        graph._write(pid, gm)
+        graph.expand(pid, wid)
+        graph.expand(pid, wid)
+        c = graph.Ctx(projects.load(pid), graph.load(pid))
+        ok([s for s, _ in c.inputs(sc1["id"], "faces")] == [h2], "a «лица» the person drew onto a scene stays after «Развернуть»")
+        ok([s for s, _ in c.inputs(sc0["id"], "faces")] == [h1, h2] and [s for s, _ in c.inputs(sc0["id"], "start")] == ["ff1"],
+           "the writer's own «лица» are not doubled; the first frame is scene 1's «старт»")
+        gm = graph.load(pid)
+        for n in gm["nodes"]:
+            n["data"].pop("wired", None)   # a canvas from before `wired`
+        graph._write(pid, gm)
+        graph.expand(pid, wid)
+        c = graph.Ctx(projects.load(pid), graph.load(pid))
+        ok([s for s, _ in c.inputs(sc1["id"], "faces")] == [h2] and [s for s, _ in c.inputs(sc0["id"], "faces")] == [h1, h2],
+           "an older canvas: the hero the writer puts into a scene is its own, the other face the person's")
+
+        gm = graph.load(pid)   # back to the plain canvas for the checks below
+        gm["edges"] = [e for e in gm["edges"] if e["id"] != "mine1" and "ff1" not in (e["source"], e["target"])]
+        gm["nodes"] = [n for n in gm["nodes"] if n["id"] != "ff1"]
+        graph._write(pid, gm)
+        graph.expand(pid, wid)
+
         print("«Проверять лица»: each scene by its heroes")
         ok(graph.face_judged(c, mid) and not graph.evaluate_node(c, mid).warn, "the montage judges without «лицо»: no warning")
         tmp = Path(c.folder) / "t.png"

@@ -60,7 +60,7 @@ with tempfile.TemporaryDirectory() as d:
             seen.append(req.full_url)
             return Resp(body)
         with mock.patch.object(downloads.config, "ROOT", d), mock.patch.object(downloads, "_pins", (-1.0, {})), \
-                mock.patch.object(downloads, "size", lambda *a, **k: None), mock.patch.object(downloads.urllib.request, "urlopen", fake):
+                mock.patch.object(downloads, "size", lambda *a, **k: None), mock.patch.object(downloads, "urlopen", fake):
             dl = downloads.Download(repo, path, folder, rev)
             dl.run()
         return dl, seen
@@ -101,7 +101,7 @@ with tempfile.TemporaryDirectory() as d:
             calls.append(req)
             return Resp(b"y" * fd["bytes"])
         err = None
-        with mock.patch.object(im.urllib.request, "urlopen", fake), mock.patch.object(im.time, "sleep"), redirect_stdout(io.StringIO()):
+        with mock.patch.object(im.OPENER, "open", fake), mock.patch.object(im.time, "sleep"), redirect_stdout(io.StringIO()):
             try:
                 im.download(fd, dest, None, lambda n: None)
             except OSError as e:

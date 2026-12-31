@@ -1,0 +1,188 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 130,
+ "name": "Свои кадры в бит",
+ "about": "Ваши видео, нарезанные под песню: переходы и удары ставит «Бит-монтаж», без видеокарты для съёмки.",
+ "nodes": [
+  {
+   "id": "note",
+   "type": "note",
+   "position": {
+    "x": 0,
+    "y": -360
+   },
+   "data": {
+    "text": "Сначала: положите свои видео в узлы слева и песню в «Песня», потом «Сделать ролик».\n\n- в каждый узел — своё видео; из длинного вырежьте кусок: «С какой секунды» и «Сколько секунд»\n- роль решает, где кадр встанет: герой на сильные доли, крупный план, атмосфера между, удар на дроп\n- пустые узлы пропускаются (нужно хотя бы одно видео); нужно больше — добавьте «Своё видео» и соедините с «Бит-монтажом»\n- ролик вертикальный, 9:16: видео другой формы обрезается по краям\n\nТолько свои видео или те, на которые у вас есть права, и люди в них согласны."
+   }
+  },
+  {
+   "id": "g1",
+   "type": "group",
+   "position": {
+    "x": -20,
+    "y": -60
+   },
+   "data": {
+    "title": "Что даю",
+    "w": 660,
+    "h": 1140
+   }
+  },
+  {
+   "id": "g2",
+   "type": "group",
+   "position": {
+    "x": 680,
+    "y": -60
+   },
+   "data": {
+    "title": "Сборка",
+    "w": 660,
+    "h": 1140
+   }
+  },
+  {
+   "id": "f1",
+   "type": "footage",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Главный кадр",
+    "start": 0,
+    "seconds": null,
+    "role": "hero"
+   }
+  },
+  {
+   "id": "f2",
+   "type": "footage",
+   "position": {
+    "x": 320,
+    "y": 0
+   },
+   "data": {
+    "title": "Крупный план",
+    "start": 0,
+    "seconds": null,
+    "role": "close"
+   }
+  },
+  {
+   "id": "f3",
+   "type": "footage",
+   "position": {
+    "x": 0,
+    "y": 420
+   },
+   "data": {
+    "title": "Атмосфера",
+    "start": 0,
+    "seconds": null,
+    "role": "atmos"
+   }
+  },
+  {
+   "id": "f4",
+   "type": "footage",
+   "position": {
+    "x": 320,
+    "y": 420
+   },
+   "data": {
+    "title": "Яркий момент",
+    "start": 0,
+    "seconds": null,
+    "role": "impact"
+   }
+  },
+  {
+   "id": "song",
+   "type": "song",
+   "position": {
+    "x": 0,
+    "y": 840
+   },
+   "data": {
+    "title": "Песня",
+    "length": "whole"
+   }
+  },
+  {
+   "id": "bm",
+   "type": "beat_montage",
+   "position": {
+    "x": 700,
+    "y": 0
+   },
+   "data": {
+    "title": "Бит-монтаж",
+    "preset": "techno"
+   }
+  },
+  {
+   "id": "o",
+   "type": "output",
+   "position": {
+    "x": 1020,
+    "y": 0
+   },
+   "data": {
+    "title": "Ролик",
+    "output": {
+     "size": "off",
+     "hdr": false,
+     "fps48": false
+    },
+    "phone": true,
+    "cover": true
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "f1-clip-bm-clips",
+   "source": "f1",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "f2-clip-bm-clips",
+   "source": "f2",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "f3-clip-bm-clips",
+   "source": "f3",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "f4-clip-bm-clips",
+   "source": "f4",
+   "sourceHandle": "clip",
+   "target": "bm",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "song-song-bm-track",
+   "source": "song",
+   "sourceHandle": "song",
+   "target": "bm",
+   "targetHandle": "track"
+  },
+  {
+   "id": "bm-video-o-video",
+   "source": "bm",
+   "sourceHandle": "video",
+   "target": "o",
+   "targetHandle": "video"
+  }
+ ]
+}

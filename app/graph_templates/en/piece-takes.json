@@ -1,0 +1,89 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 220,
+ "name": "Three takes",
+ "about": "One prompt — three scenes with different seeds: pick the best.",
+ "nodes": [
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 0,
+    "y": 320
+   },
+   "data": {
+    "title": "Prompt",
+    "text": "Realistic live-action cinematic look, soft natural light, shallow depth of field.\n\nScene: a narrow old-town lane at noon; an adult man, about 25, in a blue denim jacket.\n\nCamera: wide full-body shot, static camera.\n\nTimeline:\n[0s-3s] He walks toward the camera.\n[3s-5s] He waves and stops.\n\nAudio: footsteps, distant voices."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Take 1",
+    "takes": [
+     8021
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "s2",
+   "type": "scene",
+   "position": {
+    "x": 360,
+    "y": 320
+   },
+   "data": {
+    "title": "Take 2",
+    "takes": [
+     8022
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "s3",
+   "type": "scene",
+   "position": {
+    "x": 360,
+    "y": 640
+   },
+   "data": {
+    "title": "Take 3",
+    "takes": [
+     8023
+    ],
+    "take": 0
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "p1-text-s1-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "p1-text-s2-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s2",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "p1-text-s3-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s3",
+   "targetHandle": "prompt"
+  }
+ ]
+}

@@ -1,19 +1,73 @@
 {
  "format": "h3studio-graph-template",
  "version": 1,
- "order": 5,
- "name": "Fashion glow-up",
- "about": "One photo → a vertical fashion clip: FLUX.2 Klein puts the same person into five looks, each a 4 s scene; joined into a video and, with a song, cut to its beat.",
+ "order": 80,
+ "name": "Fashion walk",
+ "about": "One photo → a vertical clip: FLUX.2 Klein dresses the same person in five looks, each a 4 s scene; a join and, with a song, a cut to the beat.",
  "nodes": [
   {
-   "id": "note",
-   "type": "note",
+   "id": "g-give",
+   "type": "group",
    "position": {
-    "x": 0,
-    "y": -600
+    "x": -30,
+    "y": -70
    },
    "data": {
-    "text": "Fashion glow-up: one photo → a vertical fashion clip in the spirit of the «at home → night out» transitions.\n\n1. Create the graph in 9:16 and upload a photo into the «Photo» node: facing the camera, the face large, even light.\n2. Five FLUX.2 Klein «Pictures» take the photo as their reference and draw the same person at home, on a night street, in a lobby, on a runway and on a cover. Each is the first frame of its own «Scene» (4 s); the photo also goes into the «faces» input so that Ref2VA keeps the face.\n3. «Shoot all»: «Join» → «Output» gives a video of about 20 s and a phone copy. Put a song into «Song» and «Beat montage» cuts the same scenes to the beat of its drop into the second «Output»; without a song that branch simply waits.\n4. The looks change in the «Pictures» prompts. In the scene prompts don't describe the place or the clothes: the picture gives them."
+    "title": "What you give",
+    "w": 320,
+    "h": 700
+   }
+  },
+  {
+   "id": "g-script",
+   "type": "group",
+   "position": {
+    "x": 330,
+    "y": -70
+   },
+   "data": {
+    "title": "Script",
+    "w": 320,
+    "h": 1660
+   }
+  },
+  {
+   "id": "g-frames",
+   "type": "group",
+   "position": {
+    "x": 690,
+    "y": -70
+   },
+   "data": {
+    "title": "Frames",
+    "w": 320,
+    "h": 1660
+   }
+  },
+  {
+   "id": "g-shoot",
+   "type": "group",
+   "position": {
+    "x": 1050,
+    "y": -70
+   },
+   "data": {
+    "title": "Shooting",
+    "w": 320,
+    "h": 1660
+   }
+  },
+  {
+   "id": "g-build",
+   "type": "group",
+   "position": {
+    "x": 1410,
+    "y": 250
+   },
+   "data": {
+    "title": "Assembly",
+    "w": 680,
+    "h": 1020
    }
   },
   {
@@ -21,7 +75,7 @@
    "type": "photo",
    "position": {
     "x": 0,
-    "y": 600
+    "y": 0
    },
    "data": {
     "title": "Photo"
@@ -31,7 +85,7 @@
    "id": "k1",
    "type": "picture",
    "position": {
-    "x": 360,
+    "x": 720,
     "y": 0
    },
    "data": {
@@ -45,7 +99,7 @@
    "id": "k2",
    "type": "picture",
    "position": {
-    "x": 360,
+    "x": 720,
     "y": 320
    },
    "data": {
@@ -59,7 +113,7 @@
    "id": "k3",
    "type": "picture",
    "position": {
-    "x": 360,
+    "x": 720,
     "y": 640
    },
    "data": {
@@ -73,7 +127,7 @@
    "id": "k4",
    "type": "picture",
    "position": {
-    "x": 360,
+    "x": 720,
     "y": 960
    },
    "data": {
@@ -87,7 +141,7 @@
    "id": "k5",
    "type": "picture",
    "position": {
-    "x": 360,
+    "x": 720,
     "y": 1280
    },
    "data": {
@@ -101,7 +155,7 @@
    "id": "p1",
    "type": "prompt",
    "position": {
-    "x": 720,
+    "x": 360,
     "y": 0
    },
    "data": {
@@ -113,7 +167,7 @@
    "id": "p2",
    "type": "prompt",
    "position": {
-    "x": 720,
+    "x": 360,
     "y": 320
    },
    "data": {
@@ -125,7 +179,7 @@
    "id": "p3",
    "type": "prompt",
    "position": {
-    "x": 720,
+    "x": 360,
     "y": 640
    },
    "data": {
@@ -137,7 +191,7 @@
    "id": "p4",
    "type": "prompt",
    "position": {
-    "x": 720,
+    "x": 360,
     "y": 960
    },
    "data": {
@@ -149,7 +203,7 @@
    "id": "p5",
    "type": "prompt",
    "position": {
-    "x": 720,
+    "x": 360,
     "y": 1280
    },
    "data": {
@@ -281,8 +335,8 @@
    "id": "song",
    "type": "song",
    "position": {
-    "x": 1080,
-    "y": 1700
+    "x": 0,
+    "y": 320
    },
    "data": {
     "title": "Song (optional)",
@@ -294,7 +348,7 @@
    "type": "beat_montage",
    "position": {
     "x": 1440,
-    "y": 1100
+    "y": 960
    },
    "data": {
     "title": "Beat montage",
@@ -306,7 +360,7 @@
    "type": "output",
    "position": {
     "x": 1800,
-    "y": 1100
+    "y": 960
    },
    "data": {
     "title": "On the beat",
@@ -317,6 +371,17 @@
     },
     "phone": true,
     "cover": true
+   }
+  },
+  {
+   "id": "note",
+   "type": "note",
+   "position": {
+    "x": -30,
+    "y": -310
+   },
+   "data": {
+    "text": "First choose 9:16 and upload a photo into «Photo» (a large face). The song is optional: without it the «To the beat» branch is not shot."
    }
   }
  ],

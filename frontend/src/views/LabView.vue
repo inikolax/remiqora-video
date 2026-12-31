@@ -10,6 +10,7 @@ import PresetMenu from '../components/lab/PresetMenu.vue'
 import PromptSheet from '../components/lab/PromptSheet.vue'
 import SceneForm from '../components/lab/SceneForm.vue'
 import { api, post } from '../lib/api'
+import { takeHandoff } from '../lib/sendTo'
 import { S, banner, loadLoras, lorasFor, modelName, onJobEnd, pickVideo, pollJobs } from '../lib/store'
 import { minsTenth as mins, secs, when as whenTs } from '../lib/format'
 import { PARTS, PART_COLOR, type Lang, labelSide, markup, paragraphs } from '../lib/promptParts'
@@ -176,7 +177,7 @@ async function translate() {
   catch (e) { tr.value = { state: 'error', text: (e as Error).message }; return }
   while (job.status === 'queued' || job.status === 'running') {
     await new Promise((ok) => setTimeout(ok, 1000))
-    try { job = await api(`/api/jobs/${job.id}`) } catch { return }
+    try { job = await api(`/api/jobs/${job.id}`) } catch (e) { tr.value = { state: 'error', text: (e as Error).message }; return }
     tr.value = { state: job.status === 'queued' ? 'queue' : 'wait', secs: Math.round(job.elapsed || 0) }
   }
   if (job.status !== 'done' || !job.result?.en) { tr.value = { state: 'error', text: job.error || t('lab.noTranslation') }; return }
@@ -196,7 +197,7 @@ async function translateFields() {
   catch (e) { tr.value = { state: 'error', text: (e as Error).message }; return }
   while (job.status === 'queued' || job.status === 'running') {
     await new Promise((ok) => setTimeout(ok, 1000))
-    try { job = await api(`/api/jobs/${job.id}`) } catch { return }
+    try { job = await api(`/api/jobs/${job.id}`) } catch (e) { tr.value = { state: 'error', text: (e as Error).message }; return }
     tr.value = { state: job.status === 'queued' ? 'queue' : 'wait', secs: Math.round(job.elapsed || 0) }
   }
   const r = job.result
@@ -301,7 +302,7 @@ async function describeFrame() {
   catch (e) { hero.value = { state: 'error', text: (e as Error).message }; return }
   while (job.status === 'queued' || job.status === 'running') {
     await new Promise((ok) => setTimeout(ok, 1000))
-    try { job = await api(`/api/jobs/${job.id}`) } catch { return }
+    try { job = await api(`/api/jobs/${job.id}`) } catch (e) { hero.value = { state: 'error', text: (e as Error).message }; return }
     if (job.status === 'queued') hero.value = { state: 'queue' }
   }
   if (job.status !== 'done') { hero.value = { state: 'error', text: job.error || t('lab.failed') }; return }
@@ -481,9 +482,7 @@ function watchTake(v: Take) { show(v, true); monitor.value?.scrollTo({ top: 0, b
 const openFolder = (which: string) => post(`/api/open-folder/${which}`)
 let off: () => void, loraTimer: ReturnType<typeof setInterval>
 onMounted(async () => {
-  if (F.frame) fetch(F.frame.url, { method: 'HEAD' }).then((r) => { if (!r.ok) setFrame(null) }).catch(() => {})
-  await loadVideos()
-  show(videos.value[0] || null)
+  // the listeners, the timer and the job hook first: leaving during the load must not leave them behind
   // a take of the lab is done: watch it; a failed one says why
   off = onJobEnd(async (j) => {
     if (j.kind !== 'scene') return
@@ -498,6 +497,12 @@ onMounted(async () => {
   document.addEventListener('keydown', escKey)
   addEventListener('resize', away)
   if (benchBody.value) fitObs.observe(benchBody.value)
+  if (F.frame) fetch(F.frame.url, { method: 'HEAD' }).then((r) => { if (!r.ok) setFrame(null) }).catch(() => {})
+  // a frame sent here from another screen («В лабораторию», lib/sendTo.ts) is the start frame
+  const sent = takeHandoff('lab')
+  if (sent) { setFrame(await withRatio(sent)); F.aspect = 'frame'; banner(t('sendto.gotLab'), 'info') }
+  await loadVideos()
+  show(videos.value[0] || null)
   nextTick(fitField)
 })
 onUnmounted(() => { fitObs.disconnect(); off?.(); clearInterval(loraTimer); document.removeEventListener('click', away); document.removeEventListener('keydown', escKey); removeEventListener('resize', away) })
@@ -627,6 +632,8 @@ onUnmounted(() => { fitObs.disconnect(); off?.(); clearInterval(loraTimer); docu
       @keydown.left.prevent="F.benchW = clampW(F.benchW - 24)" @keydown.right.prevent="F.benchW = clampW(F.benchW + 24)" />
 
     <main ref="monitor" class="monitor" :aria-label="t('lab.monitor')">
+      <!-- «Собрать граф»: one form -> a canvas graph (MakeView.vue); reachable from here only, for trials -->
+      <RouterLink to="/make" class="ghost lab-make" :title="t('make.toLabTitle')"><Icon name="nodes" :size="16" />{{ t('make.toLab') }}</RouterLink>
       <!-- the rig: what the camera will shoot - its settings on the frame's top edge, the frame in its real proportions,
            the prompt's timeline laid on the scene's length under it -->
       <div class="rig" :style="{ '--r': String(vfRatio) }">

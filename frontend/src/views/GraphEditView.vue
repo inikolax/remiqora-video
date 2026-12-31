@@ -4,7 +4,7 @@
 // the selected node (NodeInspector), else the project - quality, «Снять всё», the LLM nodes to rewrite, cleaning,
 // «Собрать раскадровку». The server says what each node is; a running job's progress lies on top.
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { VueFlow, useVueFlow, type Connection, type NodeDragEvent, type NodeMouseEvent } from '@vue-flow/core'
 import '@vue-flow/core/dist/style.css'
@@ -16,27 +16,33 @@ import GuideButton from '../components/help/GuideButton.vue'
 import EditNode from '../components/graph/EditNode.vue'
 import GroupNode from '../components/graph/GroupNode.vue'
 import GraphEdge from '../components/graph/GraphEdge.vue'
+import MakeBar from '../components/graph/MakeBar.vue'
 import NodeInspector from '../components/graph/NodeInspector.vue'
 import TemplatesModal from '../components/graph/TemplatesModal.vue'
 import LookPick from '../components/LookPick.vue'
-import type { LookChoice, LookPick as Pick } from '../lib/looks'
-import { download, portable, type Tpl } from '../lib/templates'
+import { lookName, type LookChoice, type LookPick as Pick } from '../lib/looks'
+import { download, portable } from '../lib/templates'
+import type { GalleryTpl } from '../lib/tplGallery'
 import { api, post } from '../lib/api'
 import { S, banner, onJobEnd, pollJobs } from '../lib/store'
 import { fitLink, nodeWhat, whoName } from '../lib/nodeHelp'
 import { arrange } from '../lib/graphArrange'
-import { ADD_MENU, ADD_NEXT, ADD_PREV, GE, ICON, LINES, PORT_COLOR, PORT_Y, PORT_NAME, WHO_COLOR, WHO_NAME, addNode, canLink, copy, fileUrl, flush, insert, insideGroup, link, live, loadState, nodeOf, openGraph,
-  canMeet, paste, portsOf, portTypes, redo, reloadDoc, removeNodes, runLlm, runTo, syncRev, tOf, touch, typeTitle, undo, withGroups } from '../lib/graphDoc'
+import { CANVAS, PORT_ICON, REF_TYPES, type CanvasView } from '../lib/canvasView'
+import { ADD_MENU, ADD_NEXT, ADD_PREV, GE, ICON, LINES, PORT_COLOR, PORT_LABEL, PORT_Y, PORT_NAME, WHO_COLOR, WHO_NAME, addNode, attachPiece, canLink, copy, fileUrl, flush, insert, insideGroup, link, live, loadState, nodeOf, openGraph,
+  canMeet, paste, portRow, portTypes, redo, reloadDoc, removeNodes, runLlm, runTo, syncRev, tOf, touch, typeTitle, undo, withGroups } from '../lib/graphDoc'
 import { QL } from '../lib/consts'
 import { mins, mmss } from '../lib/format'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
+const route = useRoute()
 const { t } = useI18n()
+// «Вид карточек»: Превью / Компактно (remembered in this browser, lib/canvasView.ts)
+const VIEWS: CanvasView[] = ['preview', 'compact']
 // the add menu offers only the types this server has (a page newer than the server it talks to)
 const known = (ty: string) => !!GE.types[ty]
 const loaded = ref(false)
-const menu = ref<'' | 'add' | 'lines'>('')
+const menu = ref<'' | 'add' | 'lines' | 'more'>('')
 const tplOpen = ref(false)
 const tplWin = ref<InstanceType<typeof TemplatesModal> | null>(null)
 const { setViewport, zoomIn, zoomOut, viewport, dimensions, getSelectedNodes, getSelectedEdges, getNodes, getEdges, addSelectedNodes, addSelectedElements,
@@ -67,13 +73,12 @@ function fitAll(duration = 300) {
 }
 
 // a port's middle down from its node's top: as Vue Flow measured the handle when the node is drawn (exact, borders and
-// all), else by the node's port rows (graphDoc.portsOf / PORT_Y - a big graph draws only what is on screen)
+// all), else by the node's port rows (graphDoc.portRow / PORT_Y - a big graph draws only what is on screen)
 function portOf(id: string, handle: string, side: 'source' | 'target') {
   const n = findNode(id), hb = n?.handleBounds?.[side]?.find((h) => h.id === handle)
   if (hb) return hb.y + hb.height / 2
   if (!n) return PORT_Y(0)
-  const { ins, outs } = portsOf(tOf(n as any), n.data as any)
-  return PORT_Y(Math.max(0, (side === 'source' ? outs : ins).findIndex(([p]) => p === handle)))
+  return PORT_Y(portRow(id, tOf(n as any), n.data as any, handle, side))   // the rows as drawn: unlinked optional inputs folded
 }
 // «Упорядочить»: the selection (two or more nodes, a group with what is in it) or the whole graph, by its flow; the
 // links then go «ступеньками», unless «плавные» was chosen for this graph
@@ -91,7 +96,7 @@ function arrangeNodes() {
   }, portOf)
   const lines = !GE.lines
   if (lines) GE.lines = 'step'
-  if (!moved && !lines) return banner(sel.length >= 2 ? t('graph.selArranged') : t('graph.graphArranged'))
+  if (!moved && !lines) return banner(sel.length >= 2 ? t('graph.selArranged') : t('graph.graphArranged'), 'info')
   touch(0)   // a save, and so an undo step: Ctrl+Z brings the old layout back
   nextTick(() => fitAll())
 }
@@ -106,6 +111,10 @@ function setLines(v: typeof LINES[number]) {
 
 const job = computed(() => live())
 const quality = computed(() => GE.proj?.settings.quality || 'draft')
+// a graph made from a video («Открыть на холсте» / «Копия — проект-граф»): the way back to the video's screen, and the
+// look it came with (its words are in the copied prompts already - app/graph_io.py from_storyboard `look_src`)
+const fromVideo = computed(() => (GE.proj?.settings as any)?.from_storyboard as string | undefined)
+const fromLook = computed(() => { const l = (GE.proj?.settings as any)?.look_src; return l ? (l.look_mine?.name || (l.look && l.look !== 'auto' ? lookName(l.look) : '')) : '' })
 const outputs = computed(() => GE.nodes.filter((n) => tOf(n) === 'output'))
 const staleLlm = computed(() => GE.nodes.filter((n) => ['writer', 'hero'].includes(tOf(n)) && GE.state?.nodes[n.id]?.state === 'stale').map((n) => n.id))
 const scenes = computed(() => GE.nodes.filter((n) => tOf(n) === 'scene').length)
@@ -186,14 +195,28 @@ function add(ty: string, before = false) {
   const n = addNode(ty, s.position.x + (fit.after ? 320 : -320), s.position.y)
   link({ source: fit.source || n.id, sourceHandle: fit.sourceHandle, target: fit.target || n.id, targetHandle: fit.targetHandle })
   const name = (x: string) => typeTitle(x)
-  banner(fit.after ? t('graph.linked', { a: name(tOf(s)), b: name(ty) }) : t('graph.linked', { a: name(ty), b: name(tOf(s)) }))
+  banner(fit.after ? t('graph.linked', { a: name(tOf(s)), b: name(ty) }) : t('graph.linked', { a: name(ty), b: name(tOf(s)) }), 'info')
 }
 // templates: a window with the built-in ones and the user's; out to JSON and in from it (lib/templates.ts)
-function useTemplate(tpl: Tpl | null) {
+// the one node a «кусочек» may connect to: the only selected one (a node just added from the menu counts too)
+const attachTo = computed(() => {
+  const sel = getSelectedNodes.value.map((n) => n.id)
+  const id = sel.length === 1 ? sel[0] : sel.length ? '' : selId.value
+  const n = id ? nodeOf(id) : null
+  return n ? { id: n.id, type: tOf(n) } : null
+})
+async function useTemplate(tpl: GalleryTpl | null) {
   if (!tpl) return
-  const c = centre()
-  select(insert(tpl, c.x, c.y))
+  const to = attachTo.value?.id
   tplOpen.value = false
+  await flush()   // an edit not saved yet is its own undo step: Ctrl+Z takes back the whole insertion, and only it
+  const done = to && tpl.attach ? attachPiece(tpl, to, (id) => findNode(id)?.dimensions) : null
+  if (!done) { const c = centre(); select(insert(tpl, c.x, c.y)); return }
+  select(done.ids)
+  if (done.skipped.length) {
+    const list = [...new Set(done.skipped.map((x) => t(`tplg.skip.${x.why}`, { port: PORT_LABEL[x.port] || x.port })))].join('; ')
+    banner(t('tplg.skipped', { list }), 'info')
+  }
 }
 // the selected nodes (or the whole graph) as a template: their links between them, without the project's files
 function picked() {
@@ -295,13 +318,15 @@ async function setName(e: Event) {
   try { GE.proj = await api(`/api/projects/${props.id}`, { method: 'PUT', body: { name: (e.target as HTMLInputElement).value } }) } catch (err) { banner((err as Error).message) }
 }
 const stopAfter = () => post(`/api/jobs/${job.value!.id}/stop-after`).then(pollJobs).catch((e) => banner(e.message))
-function stopNow() { if (confirm(t('graph.stopNow'))) post(`/api/jobs/${job.value!.id}/cancel`).then(pollJobs) }
+function stopNow() { if (confirm(t('graph.stopNow'))) post(`/api/jobs/${job.value!.id}/cancel`).then(pollJobs).catch((e) => banner(e.message)) }
 async function clean() {
   try {
     const r = await api(`/api/projects/${props.id}/nodes/cleanup`)
-    if (!r.files) { banner(r.all_known ? t('graph.nothingClean') : t('graph.noExtraTakes')); return }
+    // takes a «Монтаж» plays stay: said in the question and in the «nothing to clean» line
+    const held = r.montage_takes ? ' ' + t('graph.cleanHeld', { n: r.montage_takes }) : ''
+    if (!r.files) { banner((r.all_known ? t('graph.nothingClean') : t('graph.noExtraTakes')) + held, 'info'); return }
     const mb = (r.bytes / 2 ** 20).toFixed(0)
-    if (!confirm(t('graph.cleanAsk', { files: r.files, what: t('graph.files', r.files), mb, takes: r.takes, rest: r.all_known ? t('graph.cleanRest') : '' }))) return
+    if (!confirm(t('graph.cleanAsk', { files: r.files, what: t('graph.files', r.files), mb, takes: r.takes, rest: r.all_known ? t('graph.cleanRest') : '' }) + held)) return
     await post(`/api/projects/${props.id}/nodes/cleanup`)
     await reloadDoc()
     banner(t('graph.cleaned', { mb }), 'info')
@@ -313,32 +338,58 @@ async function toStoryboard() {
 }
 
 let off: () => void
+let alive = true   // false once the screen is left: a late answer is not for it
 const away = () => { menu.value = '' }
+const leave = () => { flush() }
 onMounted(async () => {
-  try { await openGraph(props.id) } catch (e) { banner((e as Error).message); router.push('/'); return }
+  // listeners and the job hook first: leaving during the load must not leave them behind
+  addEventListener('keydown', onKey)
+  addEventListener('beforeunload', leave)
+  document.addEventListener('click', away)
+  off = onJobEnd((j) => {
+    if (!alive || !loaded.value || j.params?.project !== props.id) return
+    ;(j.kind === 'graph-llm' ? reloadDoc() : loadState().then(syncRev)).catch((e) => banner((e as Error).message))
+  })
+  try { if (!(await openGraph(props.id))) return } catch (e) { if (alive) { banner((e as Error).message); router.push('/') } return }
+  if (!alive) return
   if (GE.proj?.type !== 'graph') { router.replace(`/p/${props.id}`); return }
   loaded.value = true
-  off = onJobEnd((j) => { if (j.params?.project === props.id) (j.kind === 'graph-llm' ? reloadDoc() : loadState().then(syncRev)) })
-  addEventListener('keydown', onKey)
-  addEventListener('beforeunload', flush)
-  document.addEventListener('click', away)
+  nextTick(focusAsked)
 })
-onUnmounted(() => { off?.(); flush(); removeEventListener('keydown', onKey); removeEventListener('beforeunload', flush); document.removeEventListener('click', away) })
+// «Открыть» in the queue panel: /g/<id>?node=<node> selects the job's node and brings it to the middle of the view
+function focusAsked() {
+  const id = route.query.node
+  if (!loaded.value || typeof id !== 'string') return
+  const n = findNode(id)
+  if (!n) return
+  select([id])
+  const z = Math.max(viewport.value.zoom, 0.6), w = n.dimensions.width || 240, h = n.dimensions.height || 200
+  setViewport({ x: dimensions.value.width / 2 - (n.position.x + w / 2) * z, y: dimensions.value.height / 2 - (n.position.y + h / 2) * z, zoom: z }, { duration: 300 })
+}
+watch(() => route.query.node, () => nextTick(focusAsked))
+onUnmounted(() => { alive = false; CANVAS.hover = ''; off?.(); flush(); removeEventListener('keydown', onKey); removeEventListener('beforeunload', leave); document.removeEventListener('click', away) })
 </script>
 
 <template>
   <div v-if="loaded && GE.proj" class="graph-screen">
     <div class="graph-canvas">
       <VueFlow id="h3-graph-edit" v-model:nodes="GE.nodes" v-model:edges="GE.edges" :min-zoom="0.05" :max-zoom="2" :delete-key-code="null"
-        :is-valid-connection="canLink" :zoom-on-double-click="false" :only-render-visible-elements="GE.nodes.length > 80" @nodes-initialized="fitOnce"
-        @connect="onConnect" @node-click="onNode" @pane-click="GE.sel = null" @node-drag-start="dragStart" @node-drag="drag" @node-drag-stop="dragStop">
+        :is-valid-connection="canLink" :zoom-on-double-click="false" :only-render-visible-elements="GE.nodes.length > 80" :snap-to-grid="true" :snap-grid="[12, 12]"
+        :class="`cv-${CANVAS.view}`" @nodes-initialized="fitOnce"
+        @connect="onConnect" @node-click="onNode" @pane-click="GE.sel = null" @node-drag-start="dragStart" @node-drag="drag" @node-drag-stop="dragStop"
+        @node-mouse-enter="CANVAS.hover = $event.node.id" @node-mouse-leave="CANVAS.hover = ''">
         <template #node-gnode="n"><EditNode :id="n.id" :data="n.data" :selected="n.selected" /></template>
         <template #node-ggroup="n"><GroupNode :id="n.id" :data="n.data" :selected="n.selected" /></template>
         <template #edge-default="e"><GraphEdge v-bind="e" /></template>
       </VueFlow>
+      <!-- «Вид карточек»: on the board's bottom left, like a canvas's own view controls (the tool bar is full) -->
+      <div class="graph-viewsw" role="radiogroup" :aria-label="t('graph.view')" :title="t('graph.viewTitle')" @click.stop>
+        <button v-for="v in VIEWS" :key="v" type="button" role="radio" :class="{ on: CANVAS.view === v }" :aria-checked="CANVAS.view === v" @click="CANVAS.view = v">
+          <Icon :name="v === 'preview' ? 'image' : 'menu'" :size="15" />{{ t(`graph.viewMode.${v}`) }}</button></div>
       <div ref="bars" class="graph-bars">
       <div class="graph-tools" @click.stop>
-        <router-link class="ghost" to="/"><Icon name="back" />{{ t('graph.videos') }}</router-link>
+        <router-link class="ghost" to="/" :aria-label="t('graph.videos')"><Icon name="back" /><span class="gt-lbl">{{ t('graph.videos') }}</span></router-link>
+        <router-link v-if="fromVideo" class="btn fl-back" :to="`/p/${fromVideo}`" :title="fromLook ? t('flow.backLook', { look: fromLook }) : t('flow.backTitle')" :aria-label="t('flow.backToVideo')"><Icon name="film" /><span class="gt-lbl">{{ t('flow.backToVideo') }}</span></router-link>
         <span class="sep" />
         <div class="tool-menu"><button type="button" class="ghost" :aria-expanded="menu === 'add'" @click="menu = menu === 'add' ? '' : 'add'"><Icon name="plus" />{{ t('graph.add') }}</button>
           <div v-if="menu === 'add'" class="tm-pop add-pop" role="dialog" :aria-label="t('graph.addDialog')" @mouseover="onAddHover">
@@ -381,21 +432,36 @@ onUnmounted(() => { off?.(); flush(); removeEventListener('keydown', onKey); rem
           </div></div>
         <button type="button" class="ghost" @click="tplOpen = true; menu = ''"><Icon name="layers" />{{ t('graph.templates') }}</button>
         <span class="sep" />
-        <button type="button" class="ghost" @click="fitAll()"><Icon name="expand" />{{ t('graph.wholeGraph') }}</button>
-        <button type="button" class="ghost" :title="t('graph.arrangeTitle', { only: getSelectedNodes.length >= 2 ? t('graph.arrangeOnly') : '' })"
+        <button type="button" class="ghost gt-fit" :aria-label="t('graph.wholeGraph')" @click="fitAll()"><Icon name="expand" /><span class="gt-lbl">{{ t('graph.wholeGraph') }}</span></button>
+        <!-- a phone: the rest of the bar in one «…» menu, so the bar is one row and the board keeps its height -->
+        <div class="tool-menu gt-more"><button type="button" class="ghost" :aria-expanded="menu === 'more'" :aria-label="t('graph.moreTools')" :title="t('graph.moreTools')"
+            @click="menu = menu === 'more' ? '' : 'more'"><Icon name="more" /></button>
+          <div v-if="menu === 'more'" class="tm-pop gt-more-pop" role="menu" :aria-label="t('graph.moreTools')">
+            <button type="button" role="menuitem" @click="arrangeNodes(); menu = ''"><Icon name="arrange" :size="16" />{{ t('graph.arrange') }}</button>
+            <span class="tm-hint">{{ t('graph.lines') }}</span>
+            <div class="gt-row"><button v-for="v in LINES" :key="v" type="button" role="menuitemradio" class="gt-chip" :class="{ on: (GE.lines || 'smooth') === v }" :aria-checked="(GE.lines || 'smooth') === v"
+              @click="setLines(v)">{{ t(`graph.line.${v}`) }}</button></div>
+            <div class="gt-row"><button type="button" role="menuitem" class="gt-chip" :aria-label="t('graph.zoomIn')" @click="zoomIn({ duration: 200 })"><Icon name="plus" :size="16" />{{ t('graph.zoomIn') }}</button>
+              <button type="button" role="menuitem" class="gt-chip" :aria-label="t('graph.zoomOut')" @click="zoomOut({ duration: 200 })"><Icon name="minus" :size="16" />{{ t('graph.zoomOut') }}</button></div>
+            <button type="button" role="menuitem" @click="S.guide = 'graph-edit'; menu = ''"><Icon name="help" :size="16" />{{ t('helpui.name') }}</button>
+            <button type="button" role="menuitem" @click.stop="S.keys = true; menu = ''"><Icon name="grip" :size="16" />{{ t('graph.keys') }}</button>
+            <span class="tm-hint">{{ GE.saving ? t('graph.saving') : t('graph.saved') }}</span>
+          </div></div>
+        <button type="button" class="ghost gt-wide" :title="t('graph.arrangeTitle', { only: getSelectedNodes.length >= 2 ? t('graph.arrangeOnly') : '' })"
           @click="arrangeNodes"><Icon name="arrange" />{{ t('graph.arrange') }}</button>
-        <div class="tool-menu"><button type="button" class="ghost nowrap" :aria-expanded="menu === 'lines'" :title="`${t('graph.lines')}: ${t(`graph.line.${GE.lines || 'smooth'}`)} — ${t('graph.linesTitle')}`"
+        <div class="tool-menu gt-wide"><button type="button" class="ghost nowrap" :aria-expanded="menu === 'lines'" :title="`${t('graph.lines')}: ${t(`graph.line.${GE.lines || 'smooth'}`)} — ${t('graph.linesTitle')}`"
             @click="menu = menu === 'lines' ? '' : 'lines'"><Icon name="lines" />{{ t('graph.lines') }}: {{ t(`graph.line.${GE.lines || 'smooth'}`) }}<span aria-hidden="true"> ▾</span></button>
           <div v-if="menu === 'lines'" class="tm-pop"><span class="tm-hint">{{ t('graph.lines') }}: {{ t('graph.linesTitle').toLowerCase() }}</span>
             <button v-for="v in LINES" :key="v" type="button" class="tm-node" :class="{ on: (GE.lines || 'smooth') === v }" :aria-pressed="(GE.lines || 'smooth') === v" @click="setLines(v)">
               <span class="tm-tx"><b>{{ t(`graph.line.${v}`) }}</b><small>{{ t(`graph.lineHint.${v}`) }}</small></span></button>
           </div></div>
-        <button type="button" class="ghost" :aria-label="t('graph.zoomIn')" @click="zoomIn({ duration: 200 })"><Icon name="plus" /></button>
-        <button type="button" class="ghost" :aria-label="t('graph.zoomOut')" @click="zoomOut({ duration: 200 })"><Icon name="minus" /></button>
-        <span class="sep" /><GuideButton guide="graph-edit" />
-        <button type="button" class="guide-btn" :title="t('graph.keysTitle')" @click.stop="S.keys = true"><Icon name="grip" :size="16" /><span>{{ t('graph.keys') }}</span></button>
-        <span class="sep" /><span class="view-only">{{ GE.saving ? t('graph.saving') : t('graph.saved') }}</span>
+        <button type="button" class="ghost gt-wide" :aria-label="t('graph.zoomIn')" @click="zoomIn({ duration: 200 })"><Icon name="plus" /></button>
+        <button type="button" class="ghost gt-wide" :aria-label="t('graph.zoomOut')" @click="zoomOut({ duration: 200 })"><Icon name="minus" /></button>
+        <span class="sep gt-wide" /><GuideButton class="gt-wide" guide="graph-edit" />
+        <button type="button" class="guide-btn gt-wide" :title="t('graph.keysTitle')" @click.stop="S.keys = true"><Icon name="grip" :size="16" /><span>{{ t('graph.keys') }}</span></button>
+        <span class="sep gt-wide" /><span class="view-only gt-wide">{{ GE.saving ? t('graph.saving') : t('graph.saved') }}</span>
       </div>
+      <MakeBar />
       <!-- «Стиль проекта»: the delivery and the look for every scene; a scene may change its own (◆ on its card) -->
       <div class="graph-style" @click.stop>
         <span class="gst-lbl">{{ t('looks.projectStyle') }}</span>
@@ -405,7 +471,7 @@ onUnmounted(() => { off?.(); flush(); removeEventListener('keydown', onKey); rem
       </div>
     </div>
 
-    <TemplatesModal ref="tplWin" :open="tplOpen" mode="insert" :selected="tplOpen ? withGroups(getSelectedNodes.map((n) => n.id)).length : 0" @close="tplOpen = false" @pick="useTemplate"
+    <TemplatesModal ref="tplWin" :open="tplOpen" mode="insert" :selected="tplOpen ? withGroups(getSelectedNodes.map((n) => n.id)).length : 0" :selected-type="attachTo?.type || ''" @close="tplOpen = false" @pick="useTemplate"
       @save="saveTemplate" @export="exportJson" />
     <SidePanel id="graph-edit" class="graph-side" :label="t('graph.sideLabel')" :width="360">
       <NodeInspector v-if="selId" :id="selId" :key="selId" />
@@ -426,13 +492,13 @@ onUnmounted(() => { off?.(); flush(); removeEventListener('keydown', onKey); rem
           <button v-if="GE.state?.own_size" type="button" class="btn" :disabled="!!job" @click="setSetting('size', null)">{{ t('graph.sizeReset') }}</button>
         </div>
         <span class="lbl">{{ t('graph.model') }} <small>{{ t('graph.modelSub') }}</small></span>
-        <ModelPick :model-value="GE.proj.settings.video_model" compact @update:model-value="!job && setSetting('video_model', $event)" />
+        <ModelPick :model-value="GE.proj.settings.video_model" compact :quality="quality" @update:model-value="!job && setSetting('video_model', $event)" />
         <template v-if="job">
-          <div class="busy-note"><i class="spin" />{{ job.kind === 'graph-llm' ? t('graph.writerWorks') : t('graph.shooting') }}… {{ Math.round(job.elapsed || 0) }} {{ t('common.s') }}{{ job.estimate ? t('graph.of', { t: mins(job.estimate) }) : '' }}</div>
+          <div class="busy-note"><i class="spin" />{{ job.kind === 'graph-llm' || job.progress?.stage === 'llm' ? t('graph.writerWorks') : t('graph.shooting') }}… {{ Math.round(job.elapsed || 0) }} {{ t('common.s') }}{{ job.estimate ? t('graph.of', { t: mins(job.estimate) }) : '' }}</div>
           <button v-if="job.kind === 'graph'" type="button" class="btn" :disabled="job.stop_after" @click="stopAfter"><Icon name="stop" />{{ job.stop_after ? t('graph.stoppingAfter') : t('graph.stopAfter') }}</button>
           <button type="button" class="btn danger" @click="stopNow"><Icon name="close" />{{ t('graph.stopNowBtn') }}</button>
         </template>
-        <button v-else type="button" class="primary" :disabled="!outputs.length" @click="runTo([], quality)"><Icon name="play" :size="18" />
+        <button v-else type="button" class="btn" :disabled="!outputs.length || GE.sending" @click="runTo([], quality)"><Icon name="play" :size="18" />
           {{ GE.state && GE.state.to_shoot + GE.state.pictures === 0 ? t('graph.buildOutputs') : t('graph.shootAll') }}{{ GE.state && GE.state.seconds >= 1 ? ` · ~${mins(GE.state.seconds)}` : '' }}</button>
         <span v-if="GE.state && !job" class="muted small">{{ GE.state.to_shoot ? t('graph.toShoot', GE.state.to_shoot) : t('graph.allShot') }}{{ GE.state.pictures ? t('graph.pictures', { n: GE.state.pictures }) : '' }}{{ t('graph.onlyNeeded') }}</span>
         <button v-if="staleLlm.length" type="button" class="btn" :disabled="!!job" @click="runLlm(staleLlm)"><Icon name="spark" />{{ t('graph.rewriteStale', { n: staleLlm.length }) }}</button>
@@ -447,7 +513,7 @@ onUnmounted(() => { off?.(); flush(); removeEventListener('keydown', onKey); rem
           <span class="lbl">{{ t('graph.legendWho') }}</span>
           <span v-for="(_, k) in WHO_NAME" :key="k" class="who-line"><i :style="{ background: WHO_COLOR[k] }" />{{ whoName(k) }}</span>
           <span class="lbl" style="margin-top:8px">{{ t('graph.legendPorts') }}</span>
-          <span v-for="(c, k) in PORT_NAME" :key="k" class="who-line"><i class="dot" :style="{ background: PORT_COLOR[k] }" />{{ c }}</span>
+          <span v-for="(c, k) in PORT_NAME" :key="k" class="who-line" :class="{ ref: REF_TYPES.includes(k) }" :style="{ '--pc': PORT_COLOR[k] }"><i class="ln" /><Icon :name="PORT_ICON[k] || 'dot'" :size="13" />{{ c }}</span>
           <p class="muted small">{{ t('graph.legendHow') }}</p>
           <button type="button" class="btn" @click.stop="S.keys = true"><Icon name="grip" />{{ t('graph.allKeys') }}</button>
           <span class="lbl" style="margin-top:8px">{{ t('graph.keys') }}</span>

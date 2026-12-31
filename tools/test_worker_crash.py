@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app import config, jobs, sysinfo  # noqa: E402
-from app.engine.comfy import COMFY, EngineError  # noqa: E402
+from app.engine.comfy import COMFY, EngineDown, EngineError  # noqa: E402
 
 failed = 0
 
@@ -98,6 +98,20 @@ try:
     check(False, "a worker that dies twice: the error goes up")
 except EngineError:
     check(calls["run"] == 2, "a worker that dies twice: one retry only, then the error")
+
+
+async def goes_down(graph, on_node, on_progress):
+    calls["run"] += 1
+    COMFY.proc = Proc(alive=False)
+    raise EngineDown("Видео-воркер упал.")
+
+
+COMFY.proc = Proc()
+try:
+    go(goes_down)
+    check(False, "two crashes in a row are marked")
+except EngineDown as e:
+    check(e.twice and calls["run"] == 2, "two crashes in a row are marked: a run of many scenes stops at them (render.run)")
 
 config.ENGINE = "remote"
 COMFY.proc = Proc()

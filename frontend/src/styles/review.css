@@ -20,37 +20,13 @@
   .bv-tools .grow, .bv-show { display: none; }
   .bv-tools .seg.bb-view { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .seg.bb-view > * { white-space: nowrap; flex: none; }
-  /* the header's rail: the video's name, then its stages in a strip that scrolls (ProjectRail brings the current one
-     into view); a fade at the edge says there is more */
   .dock, .graph-side.dock { --pad: 16px; }   /* the side panels' padding is 16 on a phone: their full-bleed bars (margin: -pad) stay inside the page */
-  .rail { gap: 8px; }
-  .rail-stages { position: relative; }
-  .rail-name { max-width: 128px; }
-  .rail-stages { flex: 1 1 0; overflow-x: auto; scrollbar-width: none; padding-right: 24px; gap: 6px;
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
-  .rail-stages > .stage { flex: none; padding: 4px 8px; }
-  .stage + .stage::before { display: none; }
 }
 
-/* ---- tap areas and names for assistive tech (AppHeader, the «?» buttons) ---- */
+/* ---- tap areas and names for assistive tech (the «?» buttons; the header's own are in header.css) ---- */
 /* a «?» keeps its 18 px look; its hit area is 40 px around it */
 button.q { position: relative; }
 button.q::after { content: ""; position: absolute; inset: -11px; }
-@media (max-width: 1100px) {
-  .pages .nav-ic { min-width: 40px; min-height: 40px; justify-content: center; }
-}
-@media (max-width: 760px) {
-  .top .status { gap: 4px; }
-  .pages { gap: 0; }
-  .lang-seg button { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; }
-  .top .act-btn { min-width: 40px; min-height: 40px; }
-}
-/* between a phone and a tablet the card's words stay beside its dot while they fit */
-@media (min-width: 521px) and (max-width: 640px) {
-  .top .act-text { display: inline; }
-  .top .act-btn { max-width: 150px; }
-}
-@media (max-width: 380px) { .top .brand-t { display: none; } }
 
 /* ---- the graph editor: the tool bar and «Стиль проекта» are one column, so a tool bar that wraps on a phone pushes the style bar down ---- */
 .graph-bars { position: absolute; left: 16px; top: 14px; right: 16px; z-index: 5; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
@@ -61,10 +37,19 @@ button.q::after { content: ""; position: absolute; inset: -11px; }
 .et-mus b, .et-mus small { flex: none; max-width: 70%; padding: 1px 6px; border-radius: 4px; background: rgba(0, 0, 0, .5); color: var(--text); text-shadow: none; }
 .et-mus b { flex: 0 1 auto; min-width: 0; }
 
-/* ---- Models: the section list is one column on a phone (its group headers stay headers); H3's licence line is a visible note ---- */
+/* ---- Settings: on a phone the sections are one row of pills that scrolls sideways, held under the top of the screen
+   (like the video page's settings row); the open one is scrolled into sight (SettingsView). H3's licence line is a visible note ---- */
 @media (max-width: 860px) {
-  .m-nav { flex-direction: column; flex-wrap: nowrap; max-height: 42vh; overflow-y: auto; }
-  .m-nav a { flex: none; }
+  .m-nav { position: sticky; top: 0; z-index: 8; flex-direction: row; flex-wrap: nowrap; gap: 6px; margin: 0 -16px; padding: 8px 16px;
+    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; background: var(--bg); border-bottom: 1px solid var(--rule); }
+  .m-nav::-webkit-scrollbar { display: none; }
+  .m-nav .m-group, .m-nav .m-rule, .m-nav small, .m-nav a small.sub-t { display: none; }
+  .m-nav a, .m-nav a.sub { flex: none; margin: 0; min-height: 40px; padding: 0 14px; border: 1px solid var(--rule); border-radius: 99px; font-size: 13.5px; white-space: nowrap; }
+  .m-nav a.sub::before { display: none; }
+  .m-nav a.on { border-color: var(--accent); }
+  .m-nav a > span, .m-nav a .m-where > span { display: block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+  .m-nav a .m-where { align-items: center; }
+  .m-nav a .m-where > svg { margin-top: 0; }
 }
 .m-lic.region { color: var(--warn); font-size: 13px; }
 .m-lic.region a { color: var(--accent-hi); }
@@ -93,11 +78,6 @@ button.q::after { content: ""; position: absolute; inset: -11px; }
 @media (min-width: 761px) { .help-toc { min-height: calc(100vh - 64px); } }
 .toc-head small, .help-toc small { font-size: 11.5px; }
 
-/* ---- the lab's line under the header's name: a sentence on its own row on a phone, not squeezed beside the name ---- */
-@media (max-width: 760px) {
-  .rail { flex-wrap: wrap; }
-  .rail-note { flex: 1 1 100%; min-width: 0; }
-}
 
 /* ---- the scene panel: the camera's longest option fits its select ---- */
 .side.right .row2 { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }

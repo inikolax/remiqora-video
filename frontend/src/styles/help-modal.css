@@ -142,8 +142,6 @@ body.modal-open { overflow: hidden; }
 .title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .title-row h1 { margin-bottom: 0 !important; }
 .idea-head .title-row { margin-bottom: 6px; }
-.status button.nav-ic { border: 0; background: none; padding: 0; color: var(--muted); font-size: 13px; cursor: pointer; }
-.status button.nav-ic:hover { color: var(--text); text-decoration: underline; }
 .steps .guide-btn { margin-left: 4px; }
 .graph-tools .guide-btn { border-color: transparent; min-height: 30px; }
 .graph-tools .guide-btn:hover { border-color: var(--rule-2); }
@@ -160,34 +158,7 @@ body.modal-open { overflow: hidden; }
 }
 
 /* ---------- the templates window (components/graph/TemplatesModal.vue) ---------- */
-.tp { display: flex; flex-direction: column; gap: 22px; }
-.tp h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; font-size: 14px; font-weight: 600; color: var(--text); }
-.tp h3 small { font-weight: 400; color: var(--faint); font-size: 12.5px; }
-.tp-bar { display: flex; gap: 8px; flex-wrap: wrap; }
-.tp-bar input { flex: 1; min-width: 200px; }
 .tp-sel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: -10px; font-size: 13px; }
-.tp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
-.tp-card { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 12px; border-radius: 12px; text-align: left; color: var(--soft);
-  background: color-mix(in srgb, var(--field) 50%, transparent); border: 1px solid color-mix(in srgb, var(--rule) 75%, transparent); }
-.tp-card:hover { border-color: var(--rule-3); }
-.tp-card.fresh { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-deep); }
-.tp-card b { color: var(--text); font-size: 14px; font-weight: 600; margin-top: 4px; }
-.tp-card p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); flex: 1; }
-.tp-meta { font-size: 11.5px; color: var(--faint); }
-.tp-pic { width: 100%; height: auto; aspect-ratio: 300 / 120; border-radius: 8px; background: var(--deep);
-  background-image: radial-gradient(circle, #20202a 1px, transparent 1.2px); background-size: 12px 12px; }
-.tp-pic path { fill: none; stroke: #5a5a70; stroke-width: 1.2; }
-.tp-pic rect { stroke: rgba(0, 0, 0, .35); stroke-width: .6; opacity: .9; }
-.tp-pic rect.group { fill: none !important; stroke: var(--rule-3); stroke-dasharray: 3 2; }
-.tp-pic rect.note { opacity: .55; }
-.tp-acts { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
-.tp-acts .tp-main { min-height: 32px; padding: 0 14px; font-size: 13px; }
-.tp-acts .ghost { min-height: 30px; padding: 0 8px; font-size: 12.5px; }
-.tp-acts .danger-ic { margin-left: auto; }
-.tp-acts .danger-ic:hover { color: var(--bad) !important; }
-.tp-empty { align-items: center; justify-content: center; text-align: center; min-height: 150px; border-style: dashed; cursor: pointer; gap: 6px; }
-.tp-empty svg { color: var(--accent-hi); }
-.tp-empty:hover { border-color: var(--accent); }
 /* «Полная справка»: the way out of a screen's help into the whole reference - in the accent, like the studio's main buttons */
 .btn.gm-full { border: 0; background: var(--grad); color: #fff; font-weight: 600; padding: 0 16px; box-shadow: 0 4px 14px rgba(168, 85, 247, .3); }
 .btn.gm-full:hover:not(:disabled) { filter: brightness(1.1); box-shadow: 0 4px 18px rgba(236, 72, 153, .38); }

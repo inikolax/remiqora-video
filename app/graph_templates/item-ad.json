@@ -1,0 +1,351 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 60,
+ "name": "Реклама предмета",
+ "about": "Предмет из Библиотеки: крупный план, в руках и в месте — три картинки FLUX.2 Klein, три сцены и склейка.",
+ "nodes": [
+  {
+   "id": "g-give",
+   "type": "group",
+   "position": {
+    "x": -30,
+    "y": 250
+   },
+   "data": {
+    "title": "Что даю",
+    "w": 320,
+    "h": 380
+   }
+  },
+  {
+   "id": "g-script",
+   "type": "group",
+   "position": {
+    "x": 330,
+    "y": -70
+   },
+   "data": {
+    "title": "Сценарий",
+    "w": 320,
+    "h": 1020
+   }
+  },
+  {
+   "id": "g-frames",
+   "type": "group",
+   "position": {
+    "x": 690,
+    "y": -70
+   },
+   "data": {
+    "title": "Кадры",
+    "w": 320,
+    "h": 1020
+   }
+  },
+  {
+   "id": "g-shoot",
+   "type": "group",
+   "position": {
+    "x": 1050,
+    "y": -70
+   },
+   "data": {
+    "title": "Съёмка",
+    "w": 320,
+    "h": 1020
+   }
+  },
+  {
+   "id": "g-build",
+   "type": "group",
+   "position": {
+    "x": 1410,
+    "y": 250
+   },
+   "data": {
+    "title": "Сборка",
+    "w": 680,
+    "h": 380
+   }
+  },
+  {
+   "id": "it",
+   "type": "item",
+   "position": {
+    "x": 0,
+    "y": 320
+   },
+   "data": {
+    "title": "Предмет"
+   }
+  },
+  {
+   "id": "p1",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Крупно",
+    "text": "Continue seamlessly from <Picture 1>. Everything stays as in <Picture 1>: the same object, place, light, colours and framing.\n\nCamera: slow push in.\n\nTimeline:\n[0s-2s] The light slides slowly across the surface of the object.\n[2s-4s] The object stays still while a soft reflection moves over it.\n\nAudio: a quiet room, no music.\n\nKeep the object exactly as in the picture: its shape, colours and markings."
+   }
+  },
+  {
+   "id": "k1",
+   "type": "picture",
+   "position": {
+    "x": 720,
+    "y": 0
+   },
+   "data": {
+    "title": "Крупно",
+    "model": "flux2",
+    "seed": 71,
+    "prompt": "The object from the first image: exactly the same shape, proportions, colours, materials and markings. A new photograph of it: a product close-up, the object fills most of the frame, standing on a light stone table, a soft side light, a plain calm background, sharp focus."
+   }
+  },
+  {
+   "id": "s1",
+   "type": "scene",
+   "position": {
+    "x": 1080,
+    "y": 0
+   },
+   "data": {
+    "title": "Крупно",
+    "seconds": 4,
+    "role": "close",
+    "takes": [
+     7001
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "p2",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 320
+   },
+   "data": {
+    "title": "В руках",
+    "text": "Continue seamlessly from <Picture 1>. Everything stays as in <Picture 1>: the same object, place, light, colours and framing.\n\nCamera: static camera.\n\nTimeline:\n[0s-2s] The hands turn the object slightly toward the camera.\n[2s-4s] The thumbs move along its side and the hands hold it still.\n\nAudio: a soft rustle of fabric, no music.\n\nKeep the object exactly as in the picture: its shape, colours and markings."
+   }
+  },
+  {
+   "id": "k2",
+   "type": "picture",
+   "position": {
+    "x": 720,
+    "y": 320
+   },
+   "data": {
+    "title": "В руках",
+    "model": "flux2",
+    "seed": 72,
+    "prompt": "The object from the first image: exactly the same shape, proportions, colours, materials and markings. A new photograph of it: held in the two hands of an adult, about 30, in a plain light sweater, chest-up with no face in the frame, soft daylight indoors, the object at its real size and in sharp focus."
+   }
+  },
+  {
+   "id": "s2",
+   "type": "scene",
+   "position": {
+    "x": 1080,
+    "y": 320
+   },
+   "data": {
+    "title": "В руках",
+    "seconds": 4,
+    "role": "hero",
+    "takes": [
+     7002
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "p3",
+   "type": "prompt",
+   "position": {
+    "x": 360,
+    "y": 640
+   },
+   "data": {
+    "title": "В месте",
+    "text": "Continue seamlessly from <Picture 1>. Everything stays as in <Picture 1>: the same object, place, light, colours and framing.\n\nCamera: slow drift to the right.\n\nTimeline:\n[0s-2s] A passer-by walks past outside the window, out of focus.\n[2s-4s] A shadow from outside passes over the table.\n\nAudio: quiet cafe ambience, no music.\n\nKeep the object exactly as in the picture: its shape, colours and markings."
+   }
+  },
+  {
+   "id": "k3",
+   "type": "picture",
+   "position": {
+    "x": 720,
+    "y": 640
+   },
+   "data": {
+    "title": "В месте",
+    "model": "flux2",
+    "seed": 73,
+    "prompt": "The object from the first image: exactly the same shape, proportions, colours, materials and markings. A new photograph of it: standing on a wooden café table by a large window in the morning, a cup of coffee beside it, natural light, the object at its real size, sharp in the foreground."
+   }
+  },
+  {
+   "id": "s3",
+   "type": "scene",
+   "position": {
+    "x": 1080,
+    "y": 640
+   },
+   "data": {
+    "title": "В месте",
+    "seconds": 4,
+    "role": "hero",
+    "takes": [
+     7003
+    ],
+    "take": 0
+   }
+  },
+  {
+   "id": "j",
+   "type": "join",
+   "position": {
+    "x": 1440,
+    "y": 320
+   },
+   "data": {
+    "order": [
+     "s1",
+     "s2",
+     "s3"
+    ]
+   }
+  },
+  {
+   "id": "o1",
+   "type": "output",
+   "position": {
+    "x": 1800,
+    "y": 320
+   },
+   "data": {
+    "title": "Ролик",
+    "output": {
+     "size": "1080p",
+     "hdr": false,
+     "fps48": false
+    },
+    "phone": true,
+    "cover": true
+   }
+  },
+  {
+   "id": "note",
+   "type": "note",
+   "position": {
+    "x": -30,
+    "y": -310
+   },
+   "data": {
+    "text": "Сначала выберите вещь в узле «Предмет» (нужна в Библиотеке с фото). Надписи и этикетку модели могут исказить — проверьте кадры."
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "it-image-k1-ref",
+   "source": "it",
+   "sourceHandle": "image",
+   "target": "k1",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "k1-image-s1-start",
+   "source": "k1",
+   "sourceHandle": "image",
+   "target": "s1",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p1-text-s1-prompt",
+   "source": "p1",
+   "sourceHandle": "text",
+   "target": "s1",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s1-clip-j-clips",
+   "source": "s1",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "it-image-k2-ref",
+   "source": "it",
+   "sourceHandle": "image",
+   "target": "k2",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "k2-image-s2-start",
+   "source": "k2",
+   "sourceHandle": "image",
+   "target": "s2",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p2-text-s2-prompt",
+   "source": "p2",
+   "sourceHandle": "text",
+   "target": "s2",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s2-clip-j-clips",
+   "source": "s2",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "it-image-k3-ref",
+   "source": "it",
+   "sourceHandle": "image",
+   "target": "k3",
+   "targetHandle": "ref"
+  },
+  {
+   "id": "k3-image-s3-start",
+   "source": "k3",
+   "sourceHandle": "image",
+   "target": "s3",
+   "targetHandle": "start"
+  },
+  {
+   "id": "p3-text-s3-prompt",
+   "source": "p3",
+   "sourceHandle": "text",
+   "target": "s3",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "s3-clip-j-clips",
+   "source": "s3",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "j-video-o1-video",
+   "source": "j",
+   "sourceHandle": "video",
+   "target": "o1",
+   "targetHandle": "video"
+  }
+ ]
+}

@@ -1,6 +1,8 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+:: Python's text I/O in UTF-8, not the Windows code page (the desktop app sets the same)
+set PYTHONUTF8=1
 
 echo ===================================================
 echo            Remiqora Video - Launcher

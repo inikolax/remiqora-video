@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 
 from app import hero, i18n, looks, projects  # noqa: E402
 from app.llm import writer  # noqa: E402
-from app.planner import check, clip  # noqa: E402
+from app.planner import check, clip, prompts  # noqa: E402
 
 failed = 0
 
@@ -331,6 +331,55 @@ def graph_look() -> None:
     ok(graph.look_text(c, "s", "h", "A woman.") == "A woman.", "«Решит сценарист»: a hand prompt as it is")
 
 
+def weather() -> None:
+    print("a look's weather stays outside a room (rules_v 13)")
+    from app import graph, videomodels
+    from app.planner import model_prompts, prompts
+    rain = looks.LOOKS["rainy_city"]["style_en"]
+    for place in ("The cafe interior is dimly lit, rain streaks down the large window.", "A small kitchen, the city beyond the glass",
+                  "inside a subway car", "A quiet library"):
+        ok(looks.is_indoor(place), f"indoor: {place}")
+    for place in ("A rainy city street with a cafe sign", "A cafe terrace", "the doorway of a shop", "a bridge over the river", "", "a pier at dawn"):
+        ok(not looks.is_indoor(place), f"not indoor: {place!r}")
+    for lid in ("rainy_city", "cyberpunk", "night_neon", "horror_mood", "fairy_forest"):
+        frag = looks.LOOKS[lid]["style_en"]
+        ok(looks.indoors(frag) != frag and ("window" in looks.indoors(frag)), f"{lid}: said from inside: {looks.indoors(frag)}")
+
+    def plan(v, place):
+        return {"mode": "one", "rules_v": v, "looks_v": 2, "look": "rainy_city", "style_en": rain + ".", "prompt_v": prompts.PROMPT_V,
+                "cast": [{"gender": "female", "age": 26, "en": "a woman with a bob"}],
+                "scenes": [{"index": 0, "kind": "new", "chain": 0, "framing": "medium", "camera": "static", "place_en": place, "beats_en": ["She wipes a table"]},
+                           {"index": 1, "kind": "continue", "chain": 0, "framing": "medium", "camera": "static", "beats_en": ["She looks up"]}]}
+    new, old = plan(13, "a dim cafe interior"), plan(12, "a dim cafe interior")
+    ok("only outside the windows" in prompts.compose(new, new["scenes"][0]) and "rain streaks and" not in prompts.compose(new, new["scenes"][0]),
+       "a new plan's café: rain outside the windows")
+    ok(rain.split(", ", 1)[1] in prompts.compose(old, old["scenes"][0]), "an older plan's café: its words as they were (the cache keys)")
+    street = plan(13, "a wet city street")
+    ok("rain streaks and reflections" in prompts.compose(street, street["scenes"][0]), "a street: the look's words")
+    ok("only outside" in prompts.style_in(new, new["scenes"][1]), "a continuation takes its chain's place")
+    going = dict(new["scenes"][0], to_en="a wet street")
+    ok("only outside" not in prompts.style_in(new, going), "a scene that goes out to the street keeps the rain")
+    card = videomodels.card("ltx25")
+    ok("only outside" in model_prompts._parts(card, new, new["scenes"][0])["style"], "the other video models' prompts too")
+
+    class C:
+        pass
+    c = C()
+    c.proj = {"id": "x", "settings": {"delivery": "clip", "look": "rainy_city"}}
+    w = {"id": "w", "type": "writer", "data": {"plan": {"look_style": rain}}}
+    pn, hand, sc = {"id": "p", "type": "prompt", "data": {"from": "w"}}, {"id": "h", "type": "prompt", "data": {}}, {"id": "s", "type": "scene", "data": {}}
+    c.by = {n["id"]: n for n in (w, pn, hand, sc)}
+    said = prompts.compose(new, new["scenes"][0])
+    ok(graph.look_text(c, "s", "p", said) == said, "the graph keeps a writer's indoor prompt (no second look in front)")
+    got = graph.look_text(c, "s", "h", "A cafe interior, a woman at the table.")
+    ok("only outside the windows" in got, f"a hand prompt in a room: {got[:70]}")
+    ok("rain streaks and reflections" in graph.look_text(c, "s", "h", "A cafe interior, a woman at the table.", legacy=True),
+       "... and the earlier text finds its earlier shot")
+    c.proj = {"id": "x", "settings": {}}
+    mine = "A room. A ray through mist."
+    ok(graph.look_text(c, "s", "h", mine) == mine, "no look chosen: the user's own words stay")
+
+
 class _Resp:
     def __init__(self, status: int, body: bytes, headers=None):
         self.status_code, self.body, self.headers = status, body, headers or {}
@@ -464,6 +513,35 @@ def api() -> None:
     looks.choose_request(p, "", "", "", "Фэнтези и эффекты")
     ok((p["delivery"], p["look"]) == ("cinema", "fantasy_epic") and looks.active(p), "an older client's mood on a new plan")
 
+def no_grain() -> None:
+    print("no grain (rules_v 6): looks.ungrain, the built-in looks, the writer's rules, the prompts")
+    ug = looks.ungrain
+    ok(ug("Realistic look, soft film grain, natural skin texture.") == "Realistic look, natural skin texture.", "grain out, skin texture stays")
+    ok(ug("shot on 35mm film with anamorphic lenses, warm light") == "shot with anamorphic lenses, warm light", "«on 35mm film» out, lenses stay")
+    ok(ug("cinematic, 35 mm lens, warm light") == "cinematic, 35 mm lens, warm light", "«35 mm lens» not touched")
+    ok(ug("Warm light, gentle film grain, shallow depth of field.") == "Warm light, shallow depth of field.", "no dangling «gentle»")
+    ok(ug("Warm light, shallow depth of field.") == "Warm light, shallow depth of field.", "a line without grain is the same")
+    ok(ug("Cinematic, shot on 35mm film stock, 85mm lens") == "Cinematic, 85mm lens", "film stock out, the lens stays")
+    ok(ug("Kodak Vision3 500T, warm light, heavy grain") == "warm light", "a Kodak stock and heavy grain out")
+    ok(ug("dusk, with subtle film grain.\n\nScene: a pier, grainy") == "dusk.\n\nScene: a pier", "line by line, paragraphs stay")
+    ok(ug("Shot on Kodak Vision3 500T, neon night, rain") == "neon night, rain", "«shot on Kodak ...» whole")
+    ok(ug("warm light, grain, 85mm lens") == "warm light, 85mm lens", "a bare «grain» between commas out")
+    for keep in ("A carpenter's table of dark wood grain, warm light", "a field of golden grain at sunset, wide shot",
+                 "grains of sand run through her fingers", "she is caught on film by a paparazzo; a film set with lamps",
+                 "a still from a feature film, cinematic film still, film noir lighting"):
+        ok(ug(keep) == keep, f"the world's grain and film stay: {keep[:40]}")
+    said = " ".join(f"{v['style_en']} {v.get('frame_en', '')} {v.get('tech_en', '')} {v['hint_en']} {v['hint_ru']}" for v in looks.LOOKS.values()).lower()
+    ok("grain" not in said and "зерн" not in said, "no built-in look says grain")
+    ok(not any(ug(v["style_en"]) != v["style_en"] for v in looks.LOOKS.values()), "no built-in style changes under ungrain")
+    new6 = writer._system({"mode": "people", "rules_v": 6})
+    old5 = writer._system({"mode": "people", "rules_v": 5})
+    ok("film grain" not in new6.replace(writer.NO_GRAIN_RULE, "") and writer.NO_GRAIN_RULE in new6, "the writer's rules of rules_v 6 ask for no grain")
+    ok("film grain" in old5 and writer.NO_GRAIN_RULE not in old5, "an older plan's rules word for word")
+    new = {"rules_v": 6, "style_en": "Realistic look, warm light, soft film grain."}
+    old = {"rules_v": 5, "style_en": "Realistic look, warm light, soft film grain."}
+    ok(prompts.style_of(new) == "Realistic look, warm light." and prompts.style_of(old) == old["style_en"], "prompts.style_of: rules_v 6 only")
+
+
 
 if __name__ == "__main__":
     lists()
@@ -475,6 +553,8 @@ if __name__ == "__main__":
     cuts()
     needs_frame()
     graph_look()
+    weather()
+    no_grain()
     api()
     print("FAILED: %d" % failed if failed else "all passed")
     sys.exit(1 if failed else 0)

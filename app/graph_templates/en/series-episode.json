@@ -1,17 +1,32 @@
 {
+ "order": 110,
  "name": "Episode",
  "about": "An episode from a screenplay: Series, two heroes, a Screenplay with a sample — «Expand into shots» makes a shot per line.",
- "order": 17,
  "nodes": [
   {
-   "id": "note",
-   "type": "note",
+   "id": "g-give",
+   "type": "group",
    "position": {
-    "x": 0,
-    "y": -420
+    "x": -30,
+    "y": -70
    },
    "data": {
-    "text": "Episode: an episode from a screenplay.\n\n1. Series is the bible: title, look, world, characters, «Previously». The same node goes into every episode (copy the graph); «Add to Previously» on the Screenplay appends the episode's summary.\n2. Heroes: the looks are filled in; your own portrait: «Hero photo» → «Describe from photo». With a photo every shot keeps the face (Ref2VA).\n3. Screenplay: text as «SCENE 1. Place, time.» / «NAME (how): line» / «— action» (the lines are spoken as written). Edit it by hand or press «Write the screenplay» (from the Idea and the Series).\n4. «Expand into shots»: a Prompt and a Scene per line and action (one speaks, the other listens), then a Montage and an Output.\n5. «Export .srt»: the lines' subtitles, timed by the shot lengths."
+    "title": "What you give",
+    "w": 320,
+    "h": 1380
+   }
+  },
+  {
+   "id": "g-script",
+   "type": "group",
+   "position": {
+    "x": 390,
+    "y": 230
+   },
+   "data": {
+    "title": "Script",
+    "w": 320,
+    "h": 380
    }
   },
   {
@@ -85,6 +100,17 @@
     "title": "Screenplay",
     "seconds": 30,
     "text": "SCENE 1. Seashore, sunset.\nHE (softly): Are you cold?\nSHE (smiling): No. I feel good.\n— She rests her head on his shoulder.\nSHE (softly): Are you really leaving tomorrow?\nHE (calmly): Yes. But I'll be back, I promise."
+   }
+  },
+  {
+   "id": "note",
+   "type": "note",
+   "position": {
+    "x": -30,
+    "y": -310
+   },
+   "data": {
+    "text": "First fill in «Series» and the two heroes, then the screenplay (by hand or «Write a screenplay») and «Expand into shots»."
    }
   }
  ],

@@ -43,19 +43,23 @@ T = {
 
 # the README's screenshots (docs/screenshots, English ones in en/), shown under a page's lead: file -> (ru, en) caption
 SHOTS = {
-    "01-idea.png": ("Экран идеи: сценарист, длина, кадр и уже снятые ролики", "The idea screen: the writer, the length, the frame and the videos made so far"),
-    "02-storyboard.png": ("Раскадровка: карточка героя, лента цепочек и карточки сцен", "The storyboard: the hero's card, the timeline of chains and the scene cards"),
+    "01-idea.png": ("Главная: одна форма — что получится, о чём, кто в кадре, как выглядит", "The home screen: one form - what it will be, what about, who is in the frame, how it looks"),
+    "02-storyboard.png": ("Экран ролика: шаги, сцены и панель сцены", "The video's screen: the steps, the scenes and the scene's panel"),
     "03-film.png": ("Ролик: снятые сцены, выход и плеер", "The film: the shot scenes, the output and the player"),
     "04-music-video.png": ("Раскадровка клипа: части песни и сцены по её тактам", "A music video's storyboard: the song's parts, the scenes cut to its bars"),
     "05-montage.png": ("Монтаж: плеер, таймлайн с переходами и звуком, цвет ролика", "Montage: the player, the timeline with transitions and sound, the film's color"),
     "06-graph.png": ("Граф: герои, картинки, сцены и выход на одном холсте", "The graph: heroes, pictures, scenes and the output on one canvas"),
     "07-lab.png": ("Лаборатория: одна сцена вручную на любой модели", "The lab: one scene by hand on any model"),
-    "08-models.png": ("Страница «Модели»: веса по ролям, скачивание и папки", "The Models page: the weights by role, downloads and folders"),
+    "08-models.png": ("Настройки: веса моделей по ролям, скачивание и папки", "Settings: the weights by role, downloads and folders"),
     "09-installer.png": ("Установщик: проверка компьютера и выбор наборов моделей", "The installer: the computer check and the choice of model sets"),
     "10-installer-download.png": ("Установщик: загрузка движка и наборов, с паузой и докачкой", "The installer: downloading the engine and the sets, with pause and resume"),
+    "14-storyboard-check.png": ("Раскадровка перед съёмкой: кадр, отметки сцен и настройки съёмки", "The storyboard before the shoot: the frame, the scenes' marks and the shoot's settings"),
+    "15-review.png": ("Просмотр: снятые сцены подряд, взять, переснять или убрать", "Review: the shot scenes in a row, use, shoot again or remove"),
+    "16-release.png": ("Выпуск: что ещё нужно, обложка и текст для поста", "Release: what is missing, the cover and the words for the post"),
+    "17-library.png": ("Библиотека: ролики с категориями, тегами и избранным", "The library: videos with categories, tags and favourites"),
     "graph-music-video.png": ("Клип под свой трек: сцены, склейка, трек и музыка перед выходом", "A clip to your own track: scenes, a join, the track and music before the output"),
     "graph-picture-start.png": ("Картинка → сцена: Krea 2 рисует кадр, сцена его оживляет", "Picture → scene: Krea 2 draws the frame, the scene brings it to life"),
-    "graph-templates.png": ("Окно шаблонов: 16 встроенных и ваши", "The templates dialog: 16 built-in and your own"),
+    "graph-templates.png": ("Витрина холстов: встроенные и свои шаблоны", "The template gallery: built-in and your own"),
 }
 # which help section shows which screenshots
 SHOTS_OF = {
@@ -68,6 +72,7 @@ SHOTS_OF = {
     "tut-edit": ["05-montage.png"], "edit": ["05-montage.png"],
     "tut-final": ["03-film.png"], "video": ["03-film.png"],
     "tut-loras": ["08-models.png"], "models": ["08-models.png"],
+    "storyboard": ["14-storyboard-check.png"], "review": ["15-review.png"], "release": ["16-release.png"], "library": ["17-library.png"],
     "idea": ["01-idea.png"], "timeline": ["02-storyboard.png"], "cards": ["02-storyboard.png"],
 }
 

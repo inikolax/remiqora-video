@@ -1,0 +1,216 @@
+/* Stage 3 of the creation flow: the one hero card in «Состав»,
+   the scenes as sentences in «Сценарий», «Сцена подробно», and the small popovers their tokens open. */
+
+/* ---------- the popover (components/project/FlowPop.vue) ---------- */
+.pp { position: fixed; z-index: 80; min-width: 230px; max-width: min(340px, calc(100vw - 16px)); max-height: min(70vh, 520px); overflow: auto; padding: 6px;
+  border: 1px solid var(--rule-2); border-radius: 12px; background: #1d1d27; box-shadow: 0 14px 40px rgba(0, 0, 0, .65); }
+.pp-h { margin: 8px 8px 4px; font-size: 11.5px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.pp-o { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 9px; border: 0; border-radius: 8px; background: none; color: var(--text);
+  text-align: left; font-size: 13.5px; text-decoration: none; }
+.pp-o:hover, .pp-o:focus-visible { background: var(--hover); }
+.pp-o img, .pp-nopic { width: 28px; height: 28px; flex: none; border-radius: 50%; object-fit: cover; }
+.pp-nopic { display: grid; place-items: center; background: var(--field); color: var(--faint); }
+.pp-o small { margin-left: auto; color: var(--muted); font-size: 12px; }
+.pp-o[aria-pressed="true"]::after { content: "✓"; margin-left: auto; padding-left: 8px; color: var(--accent-hi); }
+.pp-o[aria-pressed="true"] small { margin-left: auto; }
+.pp-o[aria-pressed="true"] small + * { margin-left: 8px; }
+.pp-link { color: var(--soft); border-top: 1px solid var(--rule); border-radius: 0 0 8px 8px; margin-top: 4px; }
+.pp-empty { margin: 4px 9px 8px; color: var(--muted); font-size: 12.5px; }
+.pp-scroll { max-height: 220px; overflow: auto; }
+.pp-seg { display: flex; gap: 4px; padding: 4px 6px 6px; }
+.pp-seg button { flex: 1; min-height: 32px; border: 1px solid var(--rule-2); border-radius: 8px; background: none; color: var(--soft); font-size: 13px; }
+.pp-seg button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-bg); color: #fff; }
+
+/* ---------- the one hero card (components/board/CastingCard.vue) ---------- */
+.hc { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: 24px; padding: 18px; border: 1px solid var(--rule); border-radius: 14px; background: var(--panel); }
+.hc-pics { display: grid; gap: 8px; align-content: start; }
+.hc-pics.two { grid-template-columns: 1fr 1fr; }
+.hc-pics figure { margin: 0; }
+.hc-pics img { aspect-ratio: 1; object-fit: cover; }
+.hc-pics:not(.two) img { aspect-ratio: auto; max-height: 360px; }
+.hc-pics figcaption { padding: 5px 4px 0; color: var(--muted); font-size: 11.5px; text-align: center; background: var(--panel); }
+.hc-pics .cc-seal { font-size: 11.5px; }
+.hc-nm { min-width: 0; width: min(100%, 16ch); padding: 2px 6px; margin-left: -6px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--text); font-size: 24px; font-weight: 600; }
+.hc-nm:hover { border-color: var(--rule); }
+.hc-nm:focus { border-color: var(--accent); background: var(--field); outline: none; }
+.hc-role { color: var(--muted); font-size: 12.5px; }
+.hc-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--accent-deep); border-radius: 99px; background: var(--accent-bg); color: var(--accent-hi); font-size: 12px; }
+.hc-badge.quiet { border-color: var(--rule-2); background: none; color: var(--soft); }
+.hc-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.hc-src { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 14px; }
+.hc-seg { display: inline-flex; grid-template-columns: none; flex-wrap: wrap; }
+.hc-seg button { padding: 6px 12px; font-size: 13px; }
+.hc-srcnote { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; }
+.hc-newer { display: block; margin-top: 2px; color: var(--warn); font-weight: 500; }
+.hc-dirty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; color: var(--warn); font-size: 13px; }
+.hc-ok, .hc-off { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 14px 0 0; font-size: 13px; }
+.hc-ok { color: var(--ok-hi); }
+.hc-off { color: var(--warn); }
+.hc-ok small, .hc-off small { color: var(--muted); font-size: 12px; }
+.hc-ref { margin-top: 6px; }
+.hc-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.hc-acts .btn.acc { border-color: var(--accent); color: var(--accent-hi); }
+.hc-rule { margin: 10px 0 0; color: var(--faint); font-size: 12.5px; line-height: 1.45; }
+details.cc-voice { display: block; padding: 0; }
+details.cc-voice > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; cursor: pointer; list-style: none; }
+details.cc-voice > summary::-webkit-details-marker { display: none; }
+details.cc-voice > .person-voice { padding: 0 16px 14px; }
+.cc-add > span:last-child small { display: block; }
+@media (max-width: 1100px) { .hc { grid-template-columns: 1fr; } .hc-pics { max-width: 420px; } }
+
+/* ---------- «Сценарий» as sentences (components/project/SceneRows.vue) ---------- */
+.sr-panel .pv-ph .grow { flex: 1; }
+.sr-panel .pv-ph .btn { min-height: 34px; font-size: 13px; }
+.sr-list { display: flex; flex-direction: column; }
+.sr { display: grid; grid-template-columns: 22px 132px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 14px 12px 8px; border: 1px solid var(--rule); border-radius: 12px; background: var(--panel); }
+.sr:hover { border-color: var(--rule-2); }
+.sr.over { border-color: var(--accent); box-shadow: 0 -3px 0 var(--accent-deep); }
+.sr-grip { display: grid; place-items: center; height: 100%; color: var(--rule-3); cursor: grab; }
+.sr-grip:hover { color: var(--muted); }
+.sr-th { position: relative; display: block; padding: 0; border: 0; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: var(--deep); }
+.sr-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sr-none { display: grid; place-items: center; width: 100%; height: 100%; color: var(--rule-3); }
+.sr-th b { position: absolute; left: 6px; top: 6px; padding: 1px 7px; border-radius: 6px; background: rgba(0, 0, 0, .65); color: #fff; font-size: 11px; font-weight: 700; }
+.sr-sent { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 8px; min-width: 0; }
+.sr-tok { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 28px; padding: 0 10px 0 4px; border: 1px solid var(--rule-2); border-radius: 99px; background: var(--field); color: var(--text); font-size: 13px; }
+.sr-tok:hover:not(:disabled) { border-color: var(--accent); }
+.sr-tok:disabled, .sr-tok.ro { cursor: default; opacity: .85; }
+.sr-tok img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; }
+.sr-tok svg { color: var(--muted); flex: none; }
+.sr-tok.cam { padding-left: 10px; }
+.sr-tok[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-bg); }
+.sr-tok > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr-place { max-width: 22ch; }
+.sr-what { flex: 1 1 260px; min-width: 0; padding: 3px 6px; border: 1px dashed transparent; border-radius: 6px; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.sr-what:not(.ro):hover { border-color: var(--rule-3); }
+.sr-what:not(.ro):focus { border-color: var(--accent); background: var(--deep); outline: 0; }
+.sr-what.ro { color: var(--soft); font-size: 13.5px; }
+.sr-raw { padding: 1px 8px; border: 1px solid var(--rule-2); border-radius: 99px; color: var(--muted); font-size: 12px; }
+.sr-note { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; }
+.sr-note.ok { color: var(--ok-hi); }
+.sr-note.warn { color: var(--warn); }
+.sr-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.sr-side b { color: var(--text); font-size: 13px; }
+.sr-warn { display: inline-flex; align-items: center; gap: 4px; color: var(--warn); }
+.sr-link { padding: 0; border: 0; background: none; color: var(--accent-hi); font-size: 12px; text-decoration: underline dotted; text-underline-offset: 3px; }
+.sr-link:disabled { opacity: .5; }
+.sr-joint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 0 76px; padding: 6px 0 6px 14px; border-left: 2px solid var(--accent); color: var(--soft); font-size: 12.5px; }
+.sr-joint svg { color: var(--accent-hi); }
+.sr-joint .sr-link { color: var(--muted); }
+.sr-gap { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 8px 0; color: var(--faint); font-size: 12px; }
+.sr-gap .sr-link { color: var(--muted); }
+.sr-gap.end { padding-top: 12px; }
+.sr-add { padding: 3px 12px; border: 1px dashed var(--rule-2); border-radius: 99px; background: none; color: var(--muted); font-size: 12.5px; }
+.sr-add:hover { border-color: var(--accent); color: var(--text); }
+/* a clip's rows (stage 5): the line sung, the time from the song, «поёт / без пения» */
+.sr.now { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+.sr-lyric { flex-basis: 100%; margin: 0; color: var(--accent-hi); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.sr-lyric.none { color: var(--muted); }
+.sr-time { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sr-time b { color: var(--text); font-size: 13px; }
+.sr-time:hover b { color: var(--accent-hi); }
+.sr-part { color: var(--muted); }
+.sr-part.loud { color: var(--accent-hi); }
+.sr-sing { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border: 1px solid var(--rule-2); border-radius: 99px; background: none; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.sr-sing[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-hi); background: var(--accent-bg); }
+.sr-sing:hover:not(:disabled) { border-color: var(--accent); }
+.sr-sing:disabled { opacity: .5; cursor: default; }
+/* the clip's song over the rows (components/project/ClipSong.vue) */
+.csg { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; padding: 14px 16px 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--panel); min-width: 0; }
+.csg-hd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 13px; }
+.csg-hd .grow { flex: 1; }
+.csg-play { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--grad); color: #fff; }
+.csg-play:disabled { opacity: .5; }
+.csg-what { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.csg-what > b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40ch; }
+.csg-now { font-variant-numeric: tabular-nums; color: var(--text); }
+.csg-piece { color: var(--soft); white-space: nowrap; }
+.csg-range.seg { grid-template-columns: none; grid-auto-flow: column; padding: 3px; }
+.csg-range.seg button { padding: 5px 11px; font-size: 12.5px; white-space: nowrap; }
+.csg-note { margin: 0; color: var(--muted); font-size: 12.5px; }
+.csg-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+.csg-seg.seg { grid-template-columns: none; grid-auto-flow: column; padding: 3px; }
+.csg-seg.seg button { padding: 5px 12px; font-size: 13px; white-space: nowrap; }
+.csg-optnote { font-size: 12.5px; }
+@media (max-width: 700px) {
+  .pv-panel.sr-panel { padding: 16px 12px 32px; }
+  .sr { grid-template-columns: 18px 92px minmax(0, 1fr); gap: 10px; }
+  .sr-side { grid-column: 3; grid-row: 1; align-items: flex-start; }
+  .sr-sent { grid-column: 1 / -1; grid-row: 2; }
+  .sr-joint { margin-left: 28px; }
+  .csg { padding: 12px; }
+  .csg-hd .grow { display: none; }
+  .csg-what > b { max-width: 24ch; }
+  .sr-what { flex-basis: 100%; }
+}
+
+/* ---------- «Сцена подробно» (components/board/SceneDetail.vue, SceneSentence.vue) ---------- */
+.sdx { width: 100%; max-width: 1320px; margin: 0 auto; padding: 18px 26px 40px; }
+.sdx-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 18px; color: var(--muted); font-size: 13.5px; }
+.sdx-crumbs b { color: var(--text); font-weight: 600; }
+.sdx-crumbs .grow { flex: 1; }
+.sdx-crumbs .btn { min-height: 34px; font-size: 13px; }
+.sdx-c { padding: 0; border: 0; background: none; color: var(--soft); text-decoration: underline dotted; text-underline-offset: 3px; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sdx-c:hover { color: var(--text); }
+.sdx-two { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.sdx-left { min-width: 0; }
+.sdx-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 16px 0 8px; }
+.sdx-h h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.sdx-h span { color: var(--muted); font-size: 12.5px; }
+.sdx-takes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.sdx-take { position: relative; padding: 0; border: 2px solid transparent; border-radius: 10px; overflow: hidden; background: var(--deep); color: var(--muted); aspect-ratio: 16 / 9; }
+.sdx-take img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sdx-take[aria-pressed="true"] { border-color: var(--accent); }
+.sdx-none { display: grid; place-items: center; height: 100%; font-size: 12px; }
+.sdx-tag { position: absolute; left: 6px; bottom: 5px; padding: 0 6px; border-radius: 5px; background: rgba(0, 0, 0, .65); color: #fff; font-size: 11px; }
+.sdx-take.new { display: grid; place-items: center; border: 1px dashed var(--rule-3); font-size: 12.5px; text-align: center; padding: 4px; }
+.sdx-take.new:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
+.sdx-check { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 14px; font-size: 13px; }
+.sdx-check .ok { color: var(--ok-hi); }
+.sdx-check .warn { color: var(--warn); }
+.sdx-raw { border: 1px solid var(--rule); border-radius: 14px; background: var(--panel); padding: 16px; }
+.ss { border: 1px solid var(--rule); border-radius: 14px; background: var(--panel); min-width: 0; }
+.ss-r { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 10px 14px; align-items: start; padding: 13px 18px; border-top: 1px solid var(--rule); }
+.ss-r:first-child { border-top: 0; }
+.ss-r > b { padding-top: 6px; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.ss-v { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.ss-what { width: 100%; font-size: 15.5px; line-height: 1.45; }
+.ss-note { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.ss-note.ok { color: var(--ok-hi); }
+.ss-note.warn { color: var(--warn); }
+.ss-sel { width: auto; max-width: 100%; min-height: 36px; }
+.ss-seg { display: inline-flex; grid-template-columns: none; flex-wrap: wrap; }
+.ss-seg button { padding: 6px 11px; font-size: 13px; }
+.ss-cam { display: flex; align-items: center; gap: 8px; }
+.ss-cam .lbl { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }   /* a label with its «?» on one line */
+.ss-start { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+.ss-start img { width: 120px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; }
+.ss-v.ss-talk { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; }
+.ss-talk > .ss-note { flex-basis: auto; }
+.ss-talk > .ss-say { width: 100%; }
+.ss-say { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.ss-how { width: auto; }
+.ss-only { align-items: flex-start; }
+.ss-sub { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.ss-en { border-top: 1px solid var(--rule); padding: 12px 18px; }
+.ss-en summary { cursor: pointer; color: var(--soft); font-size: 13px; }
+.ss-en label { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.ss-en pre { margin: 10px 0; padding: 11px 13px; border: 1px solid var(--rule); border-radius: 9px; background: var(--deep); color: var(--soft); font: 12.5px/1.55 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ss-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 18px; border-top: 1px solid var(--rule); }
+.ss-foot .grow { flex: 1; }
+.ss-foot .btn[aria-pressed="true"] { color: var(--accent-hi); border-color: var(--accent-deep); }
+@media (max-width: 1000px) { .sdx-two { grid-template-columns: 1fr; } }
+@media (max-width: 560px) {
+  .sdx { padding: 14px 12px 32px; }
+  .ss-r { grid-template-columns: 1fr; }
+  .ss-r > b { padding-top: 0; }
+  .sdx-takes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ss-say { grid-template-columns: 1fr; }
+  .sdx-crumbs .btn { flex: 1; }
+}
+
+/* the board's body does not scroll (body.board): the sentences and the scene's page scroll in themselves, the bar stays
+   where it is; a narrow or low window lets the whole page scroll as the board does */
+.sdx, .pv-panel.sr-panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; max-width: none; padding-inline: max(26px, calc((100% - 1268px) / 2)); }
+@media (max-width: 959px), (max-height: 560px) and (min-width: 960px) { .sdx, .pv-panel.sr-panel { overflow: visible; flex: none; } }
+@media (max-width: 700px) { .sdx, .pv-panel.sr-panel { padding-inline: 12px; } }

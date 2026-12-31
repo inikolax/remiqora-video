@@ -20,7 +20,7 @@ const TEXT: Record<string, { group: string; name: string; hint: string }> = {
   nature: { group: 'No people', name: 'Nature', hint: 'a landscape: fog, sunbeams, an animal in the distance' },
   product: { group: 'No people', name: 'Object in close-up', hint: 'an ad: studio light, an orbit, a drop' },
   cartoon: { group: 'Style', name: '3D cartoon', hint: 'animation instead of live action' },
-  vintage: { group: 'Style', name: 'Old film', hint: 'the 1970s: faded colors, grain, flicker' },
+  vintage: { group: 'Style', name: 'Old film', hint: 'the 1970s: faded colors, soft glow, flicker' },
 }
 
 export const PRESETS_EN: Preset[] = PRESETS.map(p => ({ ...p, ...(TEXT[p.id] ?? {}), ru: p.en }))

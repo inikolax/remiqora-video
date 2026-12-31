@@ -39,6 +39,8 @@ const dim = computed(() => !!G.lit.value && !G.lit.value.has(props.id))
     <header>
       <Icon :name="s.kind === 'new' ? 'clapper' : 'link'" :size="14" /><b>{{ i + 1 }}</b><span class="t">{{ mmss(s.start) }}–{{ mmss(s.end) }}</span>
       <span class="grow" />
+      <small class="fl-node-step" data-step="shoot" :title="tx('flow.nodeStep', { step: tx('flow.step.shoot') })">{{ tx('flow.step.shoot') }}</small>
+      <span v-if="s.lora_extra?.length" class="tag" :title="tx('graph.sn.ownLora', { n: s.lora_extra.length })">+LoRA</span>
       <span v-if="startsFromPhoto(s)" class="tag" :title="tx('graph.sn.fromPhoto')"><Icon name="image" :size="12" /></span>
       <span v-if="isRaw(s) && !P.proj!.plan!.manual" class="tag" :title="tx('graph.sn.ownPrompt')"><Icon name="pen" :size="12" /></span>
     </header>

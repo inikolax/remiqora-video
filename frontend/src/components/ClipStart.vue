@@ -220,7 +220,7 @@ watch(() => f.song, (id) => { if (id && id !== song.value?.id) load(id) })
   <div class="stack"><span class="lbl">{{ t('idea.frame') }}</span>
     <div class="chips"><button v-for="[a, w, h] in ASPECTS" :key="a" type="button" class="chip" :class="{ on: f.aspect === a }" @click="set('aspect', a)"><i class="box" :style="{ width: w + 'px', height: h + 'px' }" />{{ a }}</button></div></div>
   <div class="stack"><span class="lbl">{{ t('idea.model') }} <small>{{ t('idea.clip.modelLater') }}</small></span>
-    <ModelPick :model-value="clipVideo" compact @update:model-value="set('clipVideo', $event)" />
+    <ModelPick :model-value="clipVideo" compact :seconds="secs" @update:model-value="set('clipVideo', $event)" />
     <p v-if="sings && !sings.track && ltx23 && f.mode !== 'none'" class="muted clip-hint"><Icon name="music" :size="13" /> {{ ltx23.missing.length ? t('idea.clip.singsNoWeights', { a: ltx23.name, b: sings.name }) : t('idea.clip.sings', { a: ltx23.name, b: sings.name }) }}</p></div>
   <LoraCard :video="clipVideo" :loras="f.loras || []" :pics="f.picLoras || {}"
     :off="{ krea: f.mode === 'none' || scenes !== 'all' || !((look === 'writer' && f.clipSinger === true) || (f.clipFrames === true && f.clipPlaces === true)), flux2: f.mode === 'none' || scenes !== 'all' || f.clipFrames !== true }"

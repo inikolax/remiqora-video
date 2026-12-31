@@ -15,6 +15,9 @@ import wave
 from pathlib import Path
 from types import SimpleNamespace
 
+if hasattr(sys.stdout, "reconfigure"):   # a Windows console in cp1251 has no «→»: printed as UTF-8, never a crash
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
@@ -527,7 +530,7 @@ def catchup() -> None:
             cur = projects.load(p)
             return {s["id"]: (s["seed"], 0.1 if s["id"] == sids[0] and rounds["n"] == 0 else 0.5) for s in cur["plan"]["scenes"] if s["id"] in sids}
 
-        async def b_run(job, p):
+        async def b_run(job, p, skip=None):
             rounds["n"] += 1
             return {"complete": True}
         pt(ap, "_scores", b_scores)
@@ -605,7 +608,8 @@ def review() -> None:
     new = writer.new_clip_plan("девушка едет в ночном трамвае", "one", "", {"song": SID, "name": "x", "from": 0, "to": 8, "bpm": BPM, "bar_s": 4 * BEAT},
                                [{"start": 0, "seconds": 4.0}, {"start": 4.0, "seconds": 4.0}], 1, None)
     old = {k: v for k, v in new.items() if k != "rules_v"}
-    ok(writer._rules_people(new) in writer._mode_rules(new) and writer._rules_people(new) and writer.PEOPLE_FROM_IDEA not in writer._mode_rules(old) and writer._system(new) == writer._system(old) + writer.NO_TOOLS_RULE,
+    ok(writer._rules_people(new) in writer._mode_rules(new) and writer._rules_people(new) and writer.PEOPLE_FROM_IDEA not in writer._mode_rules(old) and writer._system_v5(new) == writer._system(old) + writer.NO_TOOLS_RULE
+       and writer._system(new).removesuffix(writer.WARDROBE_RULE).endswith(writer.NO_GRAIN_RULE + writer.RU_THIRD) and "grain" not in writer._system(new).replace(writer.NO_GRAIN_RULE, ""),
        "1. a new plan: the people's age and look follow the idea's words; an older plan's brief as it was")
     ok(not any(w in writer.PEOPLE_FROM_IDEA.lower() for w in ("feminine", "beautiful", "attractive")) and not any(ch.isdigit() for ch in writer.PEOPLE_FROM_IDEA),
        "1. no fixed age or look in that rule")

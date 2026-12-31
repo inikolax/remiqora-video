@@ -1,0 +1,179 @@
+{
+ "format": "h3studio-graph-template",
+ "version": 1,
+ "order": 125,
+ "name": "Ремастер своего видео",
+ "about": "Старое или мутное видео: сначала LoRA восстанавливает картинку, потом становятся резкими лица.",
+ "nodes": [
+  {
+   "id": "note",
+   "type": "note",
+   "position": {
+    "x": 0,
+    "y": -440
+   },
+   "data": {
+    "text": "Сначала: положите видео в «Моё видео», опишите в промте эпоху и место, потом «Сделать ролик».\n\n- нужна LoRA LTX 2.5 Restore (Lightricks); без неё узел «Восстановление» попросит выбрать LoRA\n- берутся первые 4 с: длиннее — в «Моё видео» поменяйте «Сколько секунд», памяти нужно больше\n- «Лица» идут после восстановления, чтобы оно не размыло их снова\n\nТолько свои снимки и видео или те, на которые у вас есть права, и люди в них согласны."
+   }
+  },
+  {
+   "id": "g1",
+   "type": "group",
+   "position": {
+    "x": -20,
+    "y": -60
+   },
+   "data": {
+    "title": "Что даю",
+    "w": 340,
+    "h": 900
+   }
+  },
+  {
+   "id": "g2",
+   "type": "group",
+   "position": {
+    "x": 340,
+    "y": -60
+   },
+   "data": {
+    "title": "Съёмка",
+    "w": 680,
+    "h": 900
+   }
+  },
+  {
+   "id": "g3",
+   "type": "group",
+   "position": {
+    "x": 1040,
+    "y": -60
+   },
+   "data": {
+    "title": "Сборка",
+    "w": 660,
+    "h": 900
+   }
+  },
+  {
+   "id": "f",
+   "type": "footage",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "data": {
+    "title": "Моё видео",
+    "start": 0,
+    "seconds": 4
+   }
+  },
+  {
+   "id": "p",
+   "type": "prompt",
+   "position": {
+    "x": 0,
+    "y": 460
+   },
+   "data": {
+    "title": "Что на видео",
+    "text": "A home video from the 1990s: a family at a birthday table in a small living room, warm lamp light, patterned wallpaper, natural skin tones, clean sharp colour picture."
+   }
+  },
+  {
+   "id": "v",
+   "type": "v2v",
+   "position": {
+    "x": 360,
+    "y": 0
+   },
+   "data": {
+    "title": "Восстановление",
+    "lora_hint": "restore",
+    "strength": 1.0,
+    "seed": 6501
+   }
+  },
+  {
+   "id": "ff",
+   "type": "facefix",
+   "position": {
+    "x": 700,
+    "y": 0
+   },
+   "data": {
+    "title": "Лица",
+    "mode": "far",
+    "strength": 1.0,
+    "seed": 6502
+   }
+  },
+  {
+   "id": "j",
+   "type": "join",
+   "position": {
+    "x": 1060,
+    "y": 0
+   },
+   "data": {
+    "title": "Склейка",
+    "order": [
+     "ff"
+    ]
+   }
+  },
+  {
+   "id": "o",
+   "type": "output",
+   "position": {
+    "x": 1380,
+    "y": 0
+   },
+   "data": {
+    "title": "Ролик",
+    "output": {
+     "size": "1080p",
+     "hdr": false,
+     "fps48": false
+    }
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "f-clip-v-clip",
+   "source": "f",
+   "sourceHandle": "clip",
+   "target": "v",
+   "targetHandle": "clip"
+  },
+  {
+   "id": "p-text-v-prompt",
+   "source": "p",
+   "sourceHandle": "text",
+   "target": "v",
+   "targetHandle": "prompt"
+  },
+  {
+   "id": "v-clip-ff-clip",
+   "source": "v",
+   "sourceHandle": "clip",
+   "target": "ff",
+   "targetHandle": "clip"
+  },
+  {
+   "id": "ff-clip-j-clips",
+   "source": "ff",
+   "sourceHandle": "clip",
+   "target": "j",
+   "targetHandle": "clips"
+  },
+  {
+   "id": "j-video-o-video",
+   "source": "j",
+   "sourceHandle": "video",
+   "target": "o",
+   "targetHandle": "video"
+  }
+ ]
+}

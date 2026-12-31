@@ -53,24 +53,34 @@ def no_signs(text: str) -> str:
 
 def _parts(c: videomodels.Card, plan: dict, scene: dict) -> dict:
     framing = prompts.FRAMING.get(scene.get("framing"), "Medium shot")
-    cam = prompts.CAMERAS.get(scene.get("camera"), prompts.CAMERAS["static"])
+    cam = prompts.camera_words(scene)
     place = _LABEL.sub("", prompts.place_line(plan, scene)).strip()
     if place.lower() in ("the same place as before", "the same place as before."):
         place = ""
     place = place[:1].upper() + place[1:] if place else ""
     if place and not place.endswith((".", "!", "?")):
         place += "."
+    if prompts.cam_frame(scene) and plan["mode"] != "none":   # a camera frame shows the place: no words of it (H3 cut to them)
+        place = ""
     who = _SAME.sub("", prompts.lock_text(plan, scene))
     if plan["mode"] == "none":   # the lock is the world, the place what the frame shows now: the world first
         who, place = "", _join(who, place)
     bare = prompts.no_cast(plan, scene)   # the hero not in it (prompts.compose): no look of theirs
     empty = (prompts.formula(plan) >= 2 or bare) and prompts.nobody(plan, scene)   # formula 2 (prompts.compose): no look where nobody is
     hold = prompts.held(plan, scene)
-    return {"style": prompts._sentence(plan.get("style_en", "")),
-            "who": "" if empty or bare else who,
+    crowd = "" if empty or bare else prompts.crowd_line(plan, scene)   # formula 4: the people around are not the hero
+    return {"style": prompts._sentence(prompts.style_in(plan, scene)),
+            "who": "" if empty or bare else _join(who, crowd),
+            "crowd": crowd,
+            # rules_v 11: a held scene's outfit, footwear too (a waist-up frame has no legs; the video model drew a mini dress,
+            # white socks, trousers) - the one function the autopilot's H3 prompt uses (prompts.outfit_hold)
+            "outfit": "" if empty or bare or not hold else prompts.outfit_hold(plan, scene),
             "place": place,
             "action": videomodels.timeline_sentences(c, prompts.scene_timeline(plan, scene)),
-            "camera": f"The framing of the picture, {prompts.hold_camera(scene)}." if hold else f"{framing}, {cam}.",
+            "camera": _join(f"The framing of the picture, {prompts.hold_camera(scene)}." if hold else f"{framing}, {cam}{_opt(plan, scene)}.",
+                            # a frame drawn by the camera settings: its shot size held, in the family's words
+                            prompts.keep_framing(scene, "wan" if videomodels.family(c) == "wan5b" else "ltx")),
+            "mood": _cap(prompts._sentence(prompts.emotion_text(plan, scene))),   # «Эмоция сцены»: a sentence of the face
             "none": plan["mode"] == "none",
             "empty": empty,
             "hold": hold}
@@ -78,6 +88,7 @@ def _parts(c: videomodels.Card, plan: dict, scene: dict) -> dict:
 
 # a scene held on its picture (prompts.held): LTX gets the graph's rule (translate.LTX_FRAME_RULE)
 LTX_HOLD = "Everything stays as in the picture: the same people, place, light and colours."
+LTX_HOLD_EMPTY = "Everything stays as in the picture: the same place, light and colours."
 LTX_EMPTY = "There are no people and no faces anywhere in this shot."
 
 
@@ -89,18 +100,21 @@ def _ltx(c: videomodels.Card, plan: dict, scene: dict) -> str:
     audio = audio[:1].upper() + audio[1:] if audio else ""
     tail = "No people." if x["none"] else LTX_EMPTY if x["empty"] else ""
     if x["hold"]:
-        who = x["who"] if (scene.get("frame") or {}).get("empty") else ""   # a frame drawn empty that people come into
+        who = x["who"] if (scene.get("frame") or {}).get("empty") else x["crowd"]   # a frame drawn empty that people come into
         # a look drawn by every frame: the motion, then one phrase of the technique (looks.tech; "" otherwise)
-        return _join(LTX_HOLD, who, x["action"], x["camera"], looks.tech(plan), audio, tail)
-    return _join(x["style"], x["place"], x["who"], x["action"], x["camera"], audio, tail)
+        # night trial 2026-12-12: «the same people» opened an empty insert's prompt (a pavement in the sun) and LTX walked
+        # two strangers into it - a shot with nobody holds only its place (rules_v 12)
+        hold = LTX_HOLD_EMPTY if (x["empty"] or x["none"]) and int(plan.get("rules_v") or 0) >= 12 else LTX_HOLD
+        return _join(hold, who, x["outfit"], x["action"], x["mood"], x["camera"], looks.tech(plan), audio, tail)
+    return _join(x["style"], x["place"], x["who"], x["action"], x["mood"], x["camera"], audio, tail)
 
 
 def _wan(c: videomodels.Card, plan: dict, scene: dict) -> str:
     """Who, where, the motion, the camera, the look; from a frame - the motion and the camera only."""
     x = _parts(c, plan, scene)
     if scene["kind"] == "continue" or prompts.starts_from_photo(scene):
-        return _join(x["action"], x["camera"], looks.tech(plan) if x["hold"] else "")
-    return _join(x["who"], x["place"], x["action"], x["camera"], x["style"], "No people." if x["none"] or x["empty"] else "")
+        return _join(x["outfit"], x["action"], x["mood"], x["camera"], looks.tech(plan) if x["hold"] else "")
+    return _join(x["who"], x["place"], x["action"], x["mood"], x["camera"], x["style"], "No people." if x["none"] or x["empty"] else "")
 
 
 def for_id(plan: dict, scene: dict) -> str:
@@ -111,9 +125,19 @@ def for_id(plan: dict, scene: dict) -> str:
     lines = prompts.lines_of(plan, scene)
     hows = ", ".join(dict.fromkeys(prompts.HOW.get(ln["how"], "says") for ln in lines))
     sound = prompts._sentence(scene.get("sound_en", ""))
-    return (f"[VISUAL]: {_join(x['style'], x['place'], x['who'], x['action'], x['camera'])}\n"
+    return (f"[VISUAL]: {_join(x['style'], x['place'], x['who'], x['action'], x['mood'], x['camera'])}\n"
             f"[SPEECH]: {' '.join(ln['text'] for ln in lines)}\n"
             f"[SOUNDS]: Speaking {i18n.plan_lang_name(plan)} ({hows}), a clear voice close to the microphone. {sound}".strip())
+
+
+def _opt(plan: dict, scene: dict) -> str:
+    """", <the lens>, <the depth>" after the camera, when chosen (prompts.optics: a scene from its words only)."""
+    o = prompts.optics(plan, scene)
+    return f", {o}" if o else ""
+
+
+def _cap(s: str) -> str:
+    return s[:1].upper() + s[1:]
 
 
 def _join(*parts: str) -> str:

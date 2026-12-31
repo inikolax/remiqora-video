@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from . import config
+from . import config, fsio
 from .planner import grid, prompts
 from . import i18n
 
@@ -33,9 +33,20 @@ def folder(pid: str) -> Path:
     return ROOT / pid
 
 
+def _new_folder() -> str:
+    """A new project's id, its folder made. The id ends in four random digits: two projects of one second may draw the
+    same ones, so a taken id is drawn again."""
+    while True:
+        pid = datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:4]
+        try:
+            folder(pid).mkdir(parents=True)
+            return pid
+        except FileExistsError:
+            continue
+
+
 def create(settings: dict) -> dict:
-    pid = datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:4]
-    folder(pid).mkdir(parents=True)
+    pid = _new_folder()
     now = time.time()
     from . import i18n
     # lang: the language of its texts and spoken lines (i18n.plan_lang; a graph's prompt nodes read it here)
@@ -53,9 +64,8 @@ def branch(src: dict, name: str = "") -> dict:
     """«Ветка»: a copy of a storyboard to try another take, model or edit without losing this
     one. Its shots are the source's, hard-linked (no space, nothing shot again; another disk - copied), its photos and
     track copied; the built videos are not taken. It remembers where it came from (`branch_of`) - the storyboard says what differs."""
-    pid = datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:4]
+    pid = _new_folder()
     s, d = folder(src["id"]), folder(pid)
-    d.mkdir(parents=True)
     for f in s.rglob("*"):
         rel = f.relative_to(s)
         if f.is_dir() or rel.parts[0] in BRANCH_SKIP_DIRS or (len(rel.parts) == 1 and (f.name == "project.json" or BRANCH_SKIP.match(f.name))):
@@ -91,7 +101,7 @@ def branch_diff(proj: dict) -> Optional[dict]:
         return {"id": b["id"], "name": b.get("name", ""), "gone": True}
     mine = {s.get("id"): s for s in (proj.get("plan") or {}).get("scenes") or []}
     theirs = {s.get("id"): s for s in (src.get("plan") or {}).get("scenes") or []}
-    keys = ("prompt", "seed", "takes", "model", "seconds", "kind", "from", "start_photo", "end_photo", "loras", "facefix")
+    keys = ("prompt", "seed", "takes", "model", "seconds", "kind", "from", "start_photo", "end_photo", "loras", "lora_extra", "facefix")
     changed = [s["index"] + 1 for i, s in mine.items() if i in theirs and any(s.get(k) != theirs[i].get(k) for k in keys)]
     st, st0 = proj.get("settings") or {}, src.get("settings") or {}
     return {"id": b["id"], "name": src.get("name") or b.get("name", ""), "gone": False, "changed": changed,
@@ -103,9 +113,16 @@ def branch_diff(proj: dict) -> Optional[dict]:
 
 def load(pid: str) -> dict:
     try:
-        return json.loads((folder(pid) / "project.json").read_text(encoding="utf-8"))
+        return json.loads(fsio.read_text(folder(pid) / "project.json"))
     except (OSError, ValueError) as e:
         raise NotFound(pid) from e
+
+
+def fill_title(proj: dict, title: Optional[str], *auto: str) -> None:
+    """The writer's title names the project only while the user has not: no name, or one the studio itself gave (`auto`:
+    the idea it started with, the song's name). A name the user typed (PUT with `name` sets `named`) stays."""
+    if title and not proj.get("named") and (proj.get("name") or "") in ("", *auto):
+        proj["name"] = title
 
 
 def save(proj: dict) -> dict:
@@ -113,15 +130,103 @@ def save(proj: dict) -> dict:
     plan = proj.get("plan")
     if plan and not proj.get("name"):
         proj["name"] = plan.get("title_ru") or plan.get("idea", "")[:40]
-    path = folder(proj["id"]) / "project.json"
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(proj, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, path)   # never a half-written project
+    with lock(proj["id"]):
+        fsio.write_json(folder(proj["id"]) / "project.json", proj)   # never a half-written project
     return proj
 
 
-def remove(pid: str) -> None:
-    shutil.rmtree(folder(pid), ignore_errors=True)
+def lock(pid: str):
+    """The project's lock: held around read -> change -> write (`update`), so a job's result and a page's edit
+    landing at the same moment do not overwrite each other."""
+    return fsio.lock("project:" + pid)
+
+
+def update(pid: str, fn) -> dict:
+    """Read the newest project.json, change it with fn(proj), save it - all under the project's lock."""
+    with lock(pid):
+        proj = load(pid)
+        fn(proj)
+        return save(proj)
+
+
+LIBRARY_DIRS = ("actors", "series", "items")   # data/...: the only places outside a project a node's picture may come from
+
+
+def node_file(base: Path, name: object, library: bool = False) -> Optional[Path]:
+    """A file a node names (`file`, `photo`, a line's `audio` - they come from the page): a path inside the project
+    folder `base` (no `..`), or - `library` - an absolute path inside the Library (data/actors, data/series/*/actors,
+    data/items: an actor's or an item's picture). Anything else is None: a request cannot make the studio read (and
+    copy into the Library, «В библиотеку») an arbitrary file of the disk."""
+    if not isinstance(name, str) or not name.strip():
+        return None
+    p = Path(name)
+    if not p.is_absolute() and not p.drive:
+        if ".." in p.parts or p.anchor:
+            return None
+        return base / p
+    try:
+        r = p.resolve()
+    except OSError:
+        return None
+    roots = [base] + ([config.DATA_DIR / d for d in LIBRARY_DIRS] if library else [])
+    for root in roots:
+        try:
+            r.relative_to(root.resolve())
+            return r
+        except (ValueError, OSError):
+            continue
+    return None
+
+
+def dependents(pid: str) -> list[dict]:
+    """The projects that shoot from this one's cache (`settings.cache_from`: «Копия — проект-граф», «Открыть на холсте»
+    read the storyboard's shots from its scenes/ instead of copying them)."""
+    out = []
+    for f in ROOT.iterdir() if ROOT.exists() else ():
+        if f.name == pid or not (f / "project.json").exists():
+            continue
+        try:
+            p = json.loads(fsio.read_text(f / "project.json"))
+        except (OSError, ValueError):
+            continue
+        if pid in ((p.get("settings") or {}).get("cache_from") or []):
+            out.append(p)
+    return out
+
+
+def hand_over_shots(pid: str) -> list[dict]:
+    """Before a project goes: its shots are linked (hard links: no disk space; a copy where a link fails) into the
+    scenes/ of every project that shoots from its cache, so their canvases keep what was shot. -> those projects."""
+    src = folder(pid) / "scenes"
+    deps = dependents(pid)
+    if not deps or not src.exists():
+        return deps
+    for p in deps:
+        dst = folder(p["id"]) / "scenes"
+        dst.mkdir(exist_ok=True)
+        for f in src.iterdir():
+            if not f.is_file() or f.name.startswith("_") or (dst / f.name).exists():
+                continue
+            try:
+                os.link(f, dst / f.name)
+            except OSError:
+                shutil.copy2(f, dst / f.name)
+    return deps
+
+
+def remove(pid: str) -> list[dict]:
+    """The project into the Windows Recycle Bin, as everything the app removes (a mistaken delete can be undone); the
+    projects that shoot from its cache get its shots first. -> those projects (the page may say so)."""
+    d = folder(pid)
+    deps = hand_over_shots(pid)
+    if not d.exists():
+        return deps
+    if os.name == "nt":
+        from .models_page import to_recycle_bin
+        to_recycle_bin(d)   # OSError when Windows refuses (a file held open): the project stays whole, not half-deleted
+    else:
+        shutil.rmtree(d)
+    return deps
 
 
 def put_photo(pid: str, src: Path) -> str:
@@ -144,10 +249,14 @@ def used_files(proj: dict) -> set[str]:
     plan, st = proj.get("plan") or {}, proj.get("settings") or {}
     cast = plan.get("cast") or []
     used = {st.get("photo"), (plan.get("clip") or {}).get("photo")}
-    used |= {c.get("photo") for c in cast} | {(c.get("voice") or {}).get("file") for c in cast}
+    # `face`: a library actor's face panel beside their photo (actors.cast_member)
+    used |= {c.get(k) for c in cast for k in ("photo", "face")} | {(c.get("voice") or {}).get("file") for c in cast}
     used |= {x.get("file") for c in cast for x in c.get("tries") or []}
     used |= {x.get("photo") for x in plan.get("places") or []}
-    used |= {s.get(k) for s in plan.get("scenes") or [] for k in ("start_photo", "end_photo")}
+    # `start_photo_src`: the user's photo a scene's extended start was painted from (photo_extend, «Вернуть исходное фото»)
+    used |= {s.get(k) for s in plan.get("scenes") or [] for k in ("start_photo", "end_photo", "start_photo_src")}
+    # «6 ракурсов» (angles.py): the pictures a scene offers until one is picked or the offer is cleared
+    used |= {x.get("file") for s in plan.get("scenes") or [] for x in s.get("angles") or [] if isinstance(x, dict)}
     return used - {None, ""}
 
 
@@ -173,7 +282,7 @@ def summary(proj: dict) -> dict:
             "source": "remiqora" if clip.get("imported") else None, "models": _models(plan, s),
             "photo": f"/api/projects/{proj['id']}/photo" if s.get("photo") else None, **_shot_info(proj),
             "looks": _looks(plan, s) if plan.get("scenes") else _looks({k: v for k, v in s.items() if k in ("delivery", "look", "look_own", "look_mine", "look_pick")}, s, True),
-            "auto": _auto(proj)}
+            "auto": _auto(proj), "video_url": _video_url(proj)}
 
 
 def _looks(src: dict, settings: dict, form: bool = False) -> Optional[dict]:
@@ -193,11 +302,12 @@ def _looks(src: dict, settings: dict, form: bool = False) -> Optional[dict]:
 
 def _auto(proj: dict) -> Optional[dict]:
     """«Сделать ролик» on the card: where it is, whether it failed, stopped or waits for the user."""
-    a = proj.get("autopilot")
+    from .autopilot import standing   # late: it imports this module
+    a = standing(proj.get("autopilot"))
     if not a:
         return None
     return {"stage": a.get("stage"), "done": a.get("done") or [], "error": a.get("error"), "stopped": bool(a.get("stopped")),
-            "finished": bool(a.get("finished")), "ask": (a.get("ask") or {}).get("kind"), "what": (a.get("req") or {}).get("what")}
+            "paused": bool(a.get("paused")), "finished": bool(a.get("finished")), "ask": (a.get("ask") or {}).get("kind"), "what": (a.get("req") or {}).get("what")}
 
 
 def _base_model(m: Optional[str]) -> str:
@@ -256,8 +366,39 @@ def _graph_summary(proj: dict) -> dict:
             "updated": proj.get("updated"), "scenes": n, "seconds": secs, "mode": None,
             "aspect": s.get("aspect"), "quality": s.get("quality"), "checks": 0, "written": True, "manual": False, "photo": None,
             "kind": "graph", "source": None, "models": [{"id": _base_model(s.get("video_model")), "n": n}],
-            "poster": poster, "video": i18n.L("граф", "graph") if outs else None,
+            "poster": poster, "video": i18n.L("граф", "graph") if outs else None, "video_url": _graph_video(proj["id"], f),
             "looks": _looks({k: v for k, v in s.items() if k in ("delivery", "look", "look_own", "look_mine", "look_pick")}, s, True), "auto": None}
+
+
+def _file_url(pid: str, name: str) -> str:
+    return f"/api/projects/{pid}/files/{name}"
+
+
+def _video_url(proj: dict) -> Optional[str]:
+    """The newest finished whole video of a storyboard or a clip (what «Монтаж» plays), None when there is none."""
+    for r in sorted((proj.get("renders") or {}).values(), key=lambda r: r.get("finished") or 0, reverse=True):
+        name = r.get("video_up") or r.get("video")
+        if name and fsio.ready(folder(proj["id"]) / name):
+            return _file_url(proj["id"], name)
+    return None
+
+
+# out/ of a graph also holds what is only a step on the way: fixed faces, a node's own footage, the phone copy
+_GRAPH_STEPS = ("facefix_", "footage_", "phone_")
+
+
+def _graph_video(pid: str, f: Path) -> Optional[str]:
+    """A graph's newest output: the latest written whole video in out/ is the end of its chain. A «Видео → видео» piece
+    counts only when there is nothing else."""
+    found = []
+    for p in (f / "out").glob("*.mp4") if (f / "out").exists() else ():
+        if p.name.startswith(_GRAPH_STEPS) or ".part-" in p.name or ".pre." in p.name or not fsio.ready(p):
+            continue
+        try:
+            found.append((not p.name.startswith("v2v_"), p.stat().st_mtime, p.name))
+        except OSError:
+            continue
+    return _file_url(pid, f"out/{max(found)[2]}") if found else None
 
 
 def _shot_info(proj: dict) -> dict:

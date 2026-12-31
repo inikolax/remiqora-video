@@ -3,6 +3,7 @@ studio's queue (the same pattern as the heroes' tries in main.py), «В библ
 member. actors.py does the work."""
 from __future__ import annotations
 
+import asyncio
 import shutil
 import uuid
 from pathlib import Path
@@ -13,7 +14,9 @@ from fastapi.responses import FileResponse
 from PIL import Image
 from pydantic import BaseModel, Field
 
-from . import actors, config, graph, i18n, jobs, picture, projects
+from . import actors, config, graph, i18n, jobs, library, picture, projects
+from .engine.comfy import EngineError
+from .llm import client as llm, describe
 
 router = APIRouter()
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
@@ -48,27 +51,75 @@ class ActorBody(BaseModel):
     outfit_en: str = Field("", max_length=1000)
     outfit_ru: str = Field("", max_length=1000)
     voice_en: str = Field("", max_length=500)
+    voice_ru: str = Field("", max_length=500)
     kind: str = "person"
     look: str = ""
+    pic_loras: Optional[dict] = None   # the LoRA of the actor's own pictures {"krea": [...], "flux2": [...]}; None - left as it is
 
 
 @router.get("/api/actors")
 def actors_list(series: Optional[str] = None):
-    return {"actors": actors.list_all(_base(series)), "kinds": list(actors.KINDS)}
+    base = _base(series)
+    return {"actors": library.with_usage(actors.list_all(base), base), "kinds": list(actors.KINDS)}
+
+
+@router.get("/api/actors/draw-models")
+def actor_draw_models():
+    """What can draw an actor's photo from words: {model: None (ready) | why not} for "krea" (Krea 2), "moss" (MOSS Image), "flux2" and "flux3"
+    (FLUX.2 / FLUX.3 Klein). The form offers only the ready ones."""
+    return {m: actors.photo_problem(m) for m in actors.PHOTO_MODELS}
+
+
+@router.get("/api/actors/candidates")
+def actor_candidates(series: Optional[str] = None):
+    """Heroes of the projects that are not in the library yet (a storyboard's cast, a graph's «Герой» nodes with a picture);
+    «В библиотеку» takes one with POST /api/actors/from-hero. Newest project first, at most 60."""
+    return library.candidates(_base(series))
+
+
+class TranslateBody(BaseModel):
+    text: str = Field(..., min_length=1, max_length=2000)
+    to: str = Field(..., pattern="^(en|ru)$")
+    field: str = Field("look", pattern="^(look|outfit|voice)$")
+    kind: str = "person"
+    model: Optional[str] = None
+
+
+@router.post("/api/actors/translate")
+async def actor_translate(body: TranslateBody):
+    """The writer translates an actor's text (look / outfit / voice) between Russian and English. Only from a button."""
+    try:
+        text = await library.translate_text(body.text, body.to, body.field, body.kind if body.kind in actors.KINDS else "person", body.model)
+    except (llm.LLMError, EngineError) as e:
+        raise HTTPException(400, str(e)) from e
+    return {"text": text}
 
 
 @router.post("/api/actors")
 def actor_create(body: ActorBody, series: Optional[str] = None):
     if not body.name.strip():
         raise HTTPException(400, i18n.L("Назовите актёра", "Name the actor"))
-    return actors.public(actors.save(body.model_dump(), _base(series)), _base(series))
+    return actors.public(actors.save(body.model_dump(exclude_none=True), _base(series)), _base(series))
 
 
 @router.put("/api/actors/{aid}")
 def actor_update(aid: str, body: ActorBody, series: Optional[str] = None):
     base = _base(series)
     _get(aid, base)
-    return actors.public(actors.save({**body.model_dump(), "id": aid}, base), base)
+    return actors.public(actors.save({**body.model_dump(exclude_none=True), "id": aid}, base), base)
+
+
+class ActorLoras(BaseModel):
+    loras: list[dict] = []
+
+
+@router.put("/api/actors/{aid}/loras")
+def actor_loras(aid: str, body: ActorLoras, series: Optional[str] = None):
+    """«LoRA персонажа»: the actor's character LoRA, one per model family [{model, id, strength}] (lora_catalog). A
+    video's copy of the actor takes it with «Обновить из Библиотеки» (the stamp changes)."""
+    base = _base(series)
+    _get(aid, base)
+    return actors.public(actors.save({"id": aid, "loras": body.loras}, base), base)
 
 
 @router.delete("/api/actors/{aid}")
@@ -107,7 +158,7 @@ def _refuse_while_drawing(aid: str, series: Optional[str]) -> None:
     """409 while a sheet or tries job of THIS actor (of this library) is queued or running: it would write face.png and turn.png
     from the old reference after the new photo or crop had removed them."""
     for j in list(jobs.JOBS.values()):
-        if (j.kind in ("actor_sheet", "actor_tries") and j.status in ("queued", "running")
+        if (j.kind in ("actor_sheet", "actor_tries", "actor_photo") and j.status in ("queued", "running")
                 and j.params.get("actor") == aid and (j.params.get("series") or None) == (series or None)):
             raise HTTPException(409, i18n.L("Сейчас рисуется лист этого героя — дождитесь или остановите задачу",
                                             "This hero's sheet is being drawn right now - wait for it or stop the job"))
@@ -142,7 +193,46 @@ async def actor_photo(aid: str, file: UploadFile, series: Optional[str] = None):
         actors._write(a, base)
     finally:
         tmp.unlink(missing_ok=True)
-    return actors.public(_get(aid, base), base)
+    return {**actors.public(_get(aid, base), base), "check": await asyncio.to_thread(library.photo_check, actors.image_path(aid, "photo", base), _get(aid, base).get("kind", "person"))}
+
+
+@router.get("/api/actors/{aid}/check")
+async def actor_check(aid: str, series: Optional[str] = None):
+    """The photo's face check: faces found, the biggest one's height in px, and notes for the user."""
+    base = _base(series)
+    _get(aid, base)
+    p = actors.image_path(aid, "photo", base)
+    if not p.exists():
+        raise HTTPException(400, i18n.L("У актёра нет фото", "The actor has no photo"))
+    return await asyncio.to_thread(library.photo_check, p, _get(aid, base).get("kind", "person"))
+
+
+class DescribeBody(BaseModel):
+    model: Optional[str] = None
+
+
+@router.post("/api/actors/{aid}/describe")
+def actor_describe(aid: str, body: DescribeBody = DescribeBody(), series: Optional[str] = None):
+    """«Описать по фото»: the writer reads the actor's photo.png. A job in the GPU queue; its result has look_en / look_ru and
+    outfit_en / outfit_ru, nothing is written into the actor: the page shows them and the user saves. Only from a button."""
+    base = _base(series)
+    a = _get(aid, base)
+    path = actors.image_path(aid, "photo", base)
+    if not path.exists():
+        raise HTTPException(400, i18n.L("У актёра нет фото", "The actor has no photo"))
+    try:
+        m = llm.find(body.model)
+    except llm.LLMError as e:
+        raise HTTPException(400, str(e)) from e
+    if not m.mmproj:
+        raise HTTPException(400, i18n.L(f"Модель {m.name} не видит картинок: рядом с ней нет mmproj-файла", f"Model {m.name} can't see pictures: there is no mmproj file next to it"))
+    kind = a.get("kind") or "person"
+
+    async def run(job):
+        d = await describe.describe(path, m.id, kind=kind)
+        return {**d, "look_en": d.get("en", ""), "look_ru": d.get("ru", ""), "outfit_en": d.get("outfit_en", ""), "outfit_ru": d.get("outfit_ru", "")}
+
+    return jobs.submit_task("describe", {"actor": aid, "series": series, "model": m.id, "model_name": m.name}, run, estimate=25).public()
 
 
 class CropBody(BaseModel):
@@ -185,9 +275,31 @@ def actor_sheet(aid: str, series: Optional[str] = None):
     return jobs.submit_task("actor_sheet", {"actor": aid, "series": series}, lambda job: actors.draw_sheet(job, aid, base), estimate=40).public()
 
 
+class PhotoBody(BaseModel):
+    model: str = "krea"   # "krea" (Krea 2), "moss" (MOSS Image), "flux2" or "flux3" (FLUX.2 / FLUX.3 Klein)
+
+
+@router.post("/api/actors/{aid}/draw-photo")
+def actor_draw_photo(aid: str, body: PhotoBody = PhotoBody(), series: Optional[str] = None):
+    """«Нарисовать фото»: the photo drawn from the look text (a job) by the chosen model with the actor's LoRA for it."""
+    base = _base(series)
+    a = _get(aid, base)
+    model = body.model if body.model in actors.PHOTO_MODELS else "krea"
+    if not ((a.get("look_en") or "").strip() or (a.get("look_ru") or "").strip()):
+        raise HTTPException(400, i18n.L("Нужно описание внешности", "A look description is needed"))
+    if not (a.get("look_en") or "").strip():
+        raise HTTPException(400, i18n.L("Нужно описание по-английски: переведите его", "The look is needed in English: translate it"))
+    if why := actors.photo_problem(model):
+        raise HTTPException(400, why)
+    _refuse_while_drawing(aid, series)
+    return jobs.submit_task("actor_photo", {"actor": aid, "series": series, "model": model},
+                            lambda job: actors.draw_photo(job, aid, model, base), estimate=20).public()
+
+
 class TriesBody(BaseModel):
     looks: list[str] = []
     seeds: int = 2
+    frame: str = "both"   # what a try shows: "face", "body" (full length) or "both" (a pair)
 
 
 @router.post("/api/actors/{aid}/tries")
@@ -200,8 +312,10 @@ def actor_tries(aid: str, body: TriesBody, series: Optional[str] = None):
         raise HTTPException(400, i18n.L("Выберите хотя бы один вид", "Pick at least one look"))
     _check_drawing()
     seeds = max(1, min(int(body.seeds), 4))
-    return jobs.submit_task("actor_tries", {"actor": aid, "series": series, "looks": keys, "seeds": seeds},
-                            lambda job: actors.tries(job, aid, keys, seeds, base), estimate=12 * len(keys) * seeds + 10).public()
+    frame = body.frame if body.frame in actors.TRY_FRAMES else "both"
+    pics = len(keys) * seeds * (2 if frame == "both" else 1)
+    return jobs.submit_task("actor_tries", {"actor": aid, "series": series, "looks": keys, "seeds": seeds, "frame": frame},
+                            lambda job: actors.tries(job, aid, keys, seeds, base, frame), estimate=12 * pics + 10).public()
 
 
 class PickBody(BaseModel):
@@ -217,10 +331,10 @@ def actor_try_pick(aid: str, name: str, body: PickBody = PickBody(), series: Opt
     if body.sheet:
         _check_drawing()
     try:
-        a = actors.pick_try(aid, name, base)
+        a, face_kept = actors.pick_try_ex(aid, name, base)
     except KeyError as e:
         raise HTTPException(404, i18n.L("Нет такой пробы", "No such try")) from e
-    job = jobs.submit_task("actor_sheet", {"actor": aid, "series": series}, lambda job: actors.draw_sheet(job, aid, base), estimate=40).public() if body.sheet else None
+    job = jobs.submit_task("actor_sheet", {"actor": aid, "series": series}, lambda job: actors.draw_sheet(job, aid, base, skip_face=face_kept), estimate=40).public() if body.sheet else None
     return {"actor": a, "job": job}
 
 
@@ -230,6 +344,19 @@ def actor_tries_clear(aid: str, series: Optional[str] = None):
     _get(aid, base)
     _refuse_while_drawing(aid, series)
     actors.clear_tries(aid, base)
+    return actors.public(_get(aid, base), base)
+
+
+@router.delete("/api/actors/{aid}/tries/{name}")
+def actor_try_delete(aid: str, name: str, series: Optional[str] = None):
+    """One try out (the cross on it)."""
+    base = _base(series)
+    _get(aid, base)
+    _refuse_while_drawing(aid, series)
+    try:
+        actors.remove_try(aid, name, base)
+    except (KeyError, ValueError) as e:
+        raise HTTPException(404, i18n.L("Такой пробы нет", "No such try")) from e
     return actors.public(_get(aid, base), base)
 
 

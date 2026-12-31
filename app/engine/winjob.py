@@ -36,11 +36,29 @@ def kill_with_us(pid: int) -> Optional[int]:
     info = _ExtLimit()
     info.BasicLimitInformation.LimitFlags = 0x2000   # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
     k32.SetInformationJobObject(wintypes.HANDLE(job), 9, ctypes.byref(info), ctypes.sizeof(info))  # ExtendedLimitInformation
+    if not job:
+        _warn(pid, "CreateJobObject")
+        return None
     proc = k32.OpenProcess(0x0100 | 0x0001, False, pid)   # PROCESS_SET_QUOTA | PROCESS_TERMINATE
     ok = proc and k32.AssignProcessToJobObject(wintypes.HANDLE(job), wintypes.HANDLE(proc))
+    err = ctypes.GetLastError()
     if proc:
         k32.CloseHandle(wintypes.HANDLE(proc))
-    return job if ok else None
+    if ok:
+        return job
+    k32.CloseHandle(wintypes.HANDLE(job))   # never leaked: the caller gets None and stops the tree itself (taskkill /T)
+    _warn(pid, f"AssignProcessToJobObject ({err})")
+    return None
+
+
+def _warn(pid: int, what: str) -> None:
+    """Said once per process in the studio's log: without the job the child outlives a killed studio."""
+    try:
+        from .. import console, i18n
+        console.event("!", "amber", i18n.L(f"Процесс {pid} не взят под защиту Windows ({what}): если студию убить, он останется жить",
+                                           f"Process {pid} is not under Windows' guard ({what}): if the studio is killed, it stays alive"))
+    except Exception:  # noqa: BLE001 - a warning only
+        pass
 
 
 def close(job: Optional[int]) -> None:

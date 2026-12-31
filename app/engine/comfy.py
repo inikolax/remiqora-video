@@ -6,7 +6,7 @@ The name stays: the app imports COMFY, EngineError and output_files from here.
 from __future__ import annotations
 
 from .. import config
-from .errors import EngineError, Interrupted  # noqa: F401  (imported from here by the rest of the app)
+from .errors import EngineDown, EngineError, Interrupted  # noqa: F401  (imported from here by the rest of the app)
 from .remote import RemoteWorker
 from .worker import Worker
 

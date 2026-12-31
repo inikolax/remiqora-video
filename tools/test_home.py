@@ -8,6 +8,7 @@ a whole story run with stand-ins for the writer and the GPU stages (then «Пр�
 from __future__ import annotations
 
 import asyncio
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -78,17 +79,17 @@ def understand() -> None:
 
 def request() -> None:
     print("the story's request and stages")
-    r = ap.Autopilot(idea="Лето, море, подруги едут к закату", video_model="h3", seconds=45, mode="several", delivery="cinema", look="noir")
+    r = ap.Autopilot(idea="Лето, море, подруги едут к закату", video_model="h3", seconds=45, mode="several", delivery="cinema", look="noir", stops="never")
     ok(ap.what_of(r) == "story" and not ap.is_clip(r), "text: a story")
     n = ap._story_req(r)
     ok((n.idea, n.seconds, n.mode, n.delivery, n.look, n.photo, n.photo_start, n.video_model) ==
        ("Лето, море, подруги едут к закату", 45, "several", "cinema", "noir", None, False, "h3"), "the idea screen's form")
     ok(ap.stages_of(r) == ("write", "hero", "places", "frames", "render"), f"a story's stages: {ap.stages_of(r)}")
     r.ask = True
-    ok(ap.stages_of(r) == ("write", "hero", "places", "frames", "trial", "render"), "«Спрашивать меня»: the trial scene before the shooting")
+    ok(ap.stages_of(r) == ("write", "hero", "places", "frames", "storyboard", "render"), "«Спрашивать меня»: the storyboard before the shooting")
     c = ap.Autopilot(song="abc", photo="p.png")
     ok(ap.what_of(c) == "clip_hero" and ap.stages_of(c)[0] == "words", "a song + a photo: a clip, the words first")
-    old = ap.Autopilot(**{"song": "abc", "idea": "x", "aspect": "9:16", "length": "best"})   # saved before «what»
+    old = ap.Autopilot(**{"song": "abc", "idea": "x", "aspect": "9:16", "length": "best", "ask": False})   # saved before «what»
     ok(ap.what_of(old) == "clip" and ap.stages_of(old) == ("words", "write", "hero", "places", "frames", "render"), "an older clip's request: as before")
     p = ap.Autopilot(photo="p.png", what="story_start")
     s = ap._story_req(p)
@@ -127,27 +128,6 @@ def _project(cast: int = 1) -> str:
     return proj["id"]
 
 
-def _job(pid: str) -> jobs.Job:
-    job = jobs.Job(id=f"t{pid[-6:]}", params={"project": pid}, kind="autopilot", status="running", steps=0)
-    job.started = __import__("time").time()
-    jobs.JOBS[job.id] = job
-    return job
-
-
-async def _answer(pid: str, body: dict, after: float = 0.05) -> int:
-    """The page's answer, once the stop is up."""
-    for _ in range(200):
-        if ap.waiting(pid):
-            break
-        await asyncio.sleep(0.01)
-    await asyncio.sleep(after)
-    try:
-        ap.answer(pid, ap.Answer(**body))
-        return 200
-    except ap.HTTPException as e:
-        return e.status_code
-
-
 def people() -> None:
     print("who is in the frame, from the idea")
     p = story.people_of
@@ -164,152 +144,6 @@ def people() -> None:
     nr = story.NewProject(idea="парень и девушка идут под дождём", mode="auto")
     story.check_form(nr)
     ok(nr.mode == "several", "POST /api/projects: auto resolved by check_form")
-
-
-def hero_stop() -> None:
-    print("«Выберите героя»")
-    pt = Patch()
-    drawn = {"n": 0}
-
-    async def tries(job, pid, i, photo, every):
-        cur = projects.load(pid)
-        new = []
-        for k in range(ap.TRIES if every else 1):
-            drawn["n"] += 1
-            f = f"cast_t{drawn['n']}.png"
-            (projects.folder(pid) / f).write_bytes(b"png")
-            t = {"file": f, "seed": drawn["n"], "faces": 1}
-            cur["plan"]["cast"][i].setdefault("tries", []).append(t)
-            new.append(t)
-        projects.save(cur)
-        return new
-    pt(ap, "_tries", tries)
-    pt(picture, "problem", lambda: None)
-    pt(ap, "WAIT", 1.0)
-    pid = _project(cast=2)
-    job = _job(pid)
-    try:
-        req = ap.Autopilot(idea="история", what="story", ask=True)
-
-        async def go():
-            run = asyncio.ensure_future(ap._hero(job, req, pid))
-            ok(await _answer(pid, {"go": True}) == 400, "the hero's stop: «Дальше» is not an answer (400)")
-            ok(await _answer(pid, {"pick": "cast_nope.png"}) == 400, "... a try that is not among them: 400")
-            ask = projects.load(pid)["autopilot"]["ask"]
-            ok(ask["kind"] == "hero" and len(ask["tries"]) == 3 and ask["until"] > 0 and bool(ask.get("id")),
-               "the stop kept in the project: kind, three tries, its deadline")
-            ok(job.progress["ask"]["best"] == "cast_t1.png", "... the one it would take: the first with one face")
-            ok(await _answer(pid, {"more": True}) == 200, "«Попросить других кандидатов»")
-            for _ in range(100):
-                if drawn["n"] == 6 and ap.waiting(pid):
-                    break
-                await asyncio.sleep(0.02)
-            ok(drawn["n"] == 6 and len(job.progress["ask"]["tries"]) == 3 and job.progress["ask"]["tries"][0]["file"] == "cast_t4.png",
-               "... three new tries drawn and asked about")
-            ok(await _answer(pid, {"pick": "cast_t5.png"}) == 200, "a try picked")
-            await run
-        asyncio.run(go())
-        cur = projects.load(pid)
-        ok(cur["plan"]["cast"][0]["photo"] == "cast_t5.png", "the picked try is the hero's portrait")
-        ok(cur["autopilot"].get("ask") is None and "ask" not in job.progress, "the stop is gone")
-        ok(cur["plan"]["cast"][1].get("photo") == "cast_t7.png", "a story's second hero: a portrait without asking")
-        ok(ap.waiting(pid) is None, "nothing waits")
-    finally:
-        jobs.JOBS.pop(job.id, None)
-        projects.remove(pid)
-
-    # nobody answers: the one it would have taken; a restart: asked again without drawing anew
-    pid = _project()
-    job = _job(pid)
-    try:
-        ap.WAIT = 0.3
-        t0 = __import__("time").time()
-        asyncio.run(ap._hero(job, ap.Autopilot(idea="история", what="story", ask=True), pid))
-        cur = projects.load(pid)
-        ok(cur["plan"]["cast"][0]["photo"] == "cast_t8.png" and __import__("time").time() - t0 >= 0.3, "nobody answered: the first try with one face, after the wait")
-        # a stop left in the project by a restart (the job gone): «Продолжить» asks with the same tries
-        cur["plan"]["cast"][0].pop("photo", None)
-        cur["plan"]["cast"][0]["tries"] = [{"file": f, "seed": 1, "faces": 1} for f in ("cast_a.png", "cast_b.png")]
-        cur["autopilot"]["ask"] = {"kind": "hero", "tries": [{"file": "cast_a.png"}, {"file": "cast_b.png"}], "until": 0}
-        projects.save(cur)
-        n = drawn["n"]
-
-        async def again():
-            run = asyncio.ensure_future(ap._hero(job, ap.Autopilot(idea="история", what="story", ask=True), pid))
-            ok(await _answer(pid, {"pick": "cast_b.png"}) == 200, "after a restart: the same stop, answered")
-            await run
-        asyncio.run(again())
-        ok(drawn["n"] == n and projects.load(pid)["plan"]["cast"][0]["photo"] == "cast_b.png", "... no new tries drawn, the pick taken")
-        # «Решать самому»: no stop
-        cur = projects.load(pid)
-        cur["plan"]["cast"][0].pop("photo", None)
-        cur["autopilot"].pop("ask", None)
-        projects.save(cur)
-        asyncio.run(ap._hero(job, ap.Autopilot(idea="история", what="story", ask=False), pid))
-        ok(drawn["n"] == n + 1 and projects.load(pid)["autopilot"].get("ask") is None, "«Решать самому»: one try, never a stop")
-    finally:
-        jobs.JOBS.pop(job.id, None)
-        projects.remove(pid)
-        pt.undo()
-
-
-def trial_stop() -> None:
-    print("«Пробная сцена»")
-    pt = Patch()
-    shot, redrawn = [], []
-
-    async def take(job, pid, i, seed):
-        shot.append((i, seed))
-        return {"scene": i, "seed": seed, "key": f"k{len(shot)}", "cached": False, "seconds": 1}
-
-    async def frames(job, pid, ahead=lambda n: None):
-        redrawn.append(pid)
-    pt(render, "shoot_take", take)
-    pt(clip_api, "draw_frames", frames)
-    pt(ap.COMFY, "problems", lambda: [])
-    pt(ap, "WAIT", 2.0)
-    pid = _project()
-    job = _job(pid)
-    try:
-        async def go():
-            run = asyncio.ensure_future(ap._trial(job, ap.Autopilot(idea="история", what="story", ask=True), pid))
-            ok(await _answer(pid, {"pick": "x.png"}) == 400, "the trial's stop: a pick is not an answer (400)")
-            ask = job.progress["ask"]
-            ok(ask["kind"] == "trial" and ask["file"] == "scenes/k1.mp4", "the trial scene shot and shown")
-            held = await _answer(pid, {"hold": True})
-            await asyncio.sleep(ap.POLL * 2)
-            ok(held == 200 and job.progress["ask"]["until"] - __import__("time").time() > 60,
-               "«Сменить вид» opened: the wait is longer")
-            ok(await _answer(pid, {"look": "anime"}) == 200, "a new look")
-            for _ in range(100):
-                if len(shot) == 2 and ap.waiting(pid):
-                    break
-                await asyncio.sleep(0.02)
-            ok(redrawn == [pid] and len(shot) == 2, "... the frames drawn again, the trial shot again")
-            ok(await _answer(pid, {"go": True}) == 200, "«Дальше»")
-            await run
-        asyncio.run(go())
-        cur = projects.load(pid)
-        ok(cur["plan"]["look"] == "anime" and cur["settings"]["look"] == "anime", "the look saved by the answer (project and plan)")
-        ok(cur["settings"]["quality"] == "final" and cur["settings"]["output"]["size"] == "1080p", "the trial shot as the video will be: final, 1080p")
-        s = cur["plan"]["scenes"][shot[0][0]]
-        ok(shot[0][1] == render._seed(cur["plan"], s), "... with the scene's own seed (the shooting takes it from the cache)")
-        ok(cur["autopilot"].get("ask") is None, "the stop is gone")
-        # nobody answers: on to the shooting
-        shot.clear()
-        ap.WAIT = 0.2
-        asyncio.run(ap._trial(job, ap.Autopilot(idea="история", what="story", ask=True), pid))
-        ok(len(shot) == 1 and ap.waiting(pid) is None, "nobody answered: one trial, then on")
-    finally:
-        jobs.JOBS.pop(job.id, None)
-        projects.remove(pid)
-        pt.undo()
-    ok(ap.answer.__name__ and ap.waiting("nope") is None, "no job: nothing waits")
-    try:
-        ap.answer("nope", ap.Answer(go=True))
-        ok(False, "an answer with nothing asked: 409")
-    except ap.HTTPException as e:
-        ok(e.status_code == 409, "an answer with nothing asked: 409")
 
 
 def story_run() -> None:
@@ -343,7 +177,6 @@ def story_run() -> None:
     pt(clip_api, "group_places", stage("places"))
     pt(clip_api, "draw_places", stage("places_draw"))
     pt(clip_api, "draw_frames", stage("frames"))
-    pt(ap, "_trial", stage("trial"))
     pt(ap, "_render", stage("render"))
     pt(picture, "edit_problem", lambda: None)
     pt(ap.COMFY, "problems", lambda: [])
@@ -368,7 +201,7 @@ def story_run() -> None:
         ok(a["done"] == ["write", "hero", "places"] and a["stage"] == "frames" and a["error"], "the project says where it failed")
         ok(ap.Autopilot(**a["req"]).what == "story", "... and what was asked («Продолжить» reads it)")
         stages = job.progress["auto"]["stages"]
-        ok([x["id"] for x in stages] == ["write", "hero", "places", "frames", "trial", "render"], "the bar's stages")
+        ok([x["id"] for x in stages] == ["write", "hero", "places", "frames", "storyboard", "render"], "the bar's stages")
         summ = projects.summary(cur)
         ok(summ["auto"]["stage"] == "frames" and summ["auto"]["what"] == "story" and summ["looks"]["look"] == "noir", "the card: the autopilot's state and «Подача · Вид»")
         # «Продолжить»: from the failed stage on
@@ -376,7 +209,12 @@ def story_run() -> None:
         job2 = jobs.Job(id="tstory2", params={"project": pid}, kind="autopilot", status="running", steps=0)
         job2.started = __import__("time").time()
         r = asyncio.run(ap.run(job2, ap.Autopilot(**a["req"]), pid))
-        ok(calls == ["frames", "trial", "render"] and r == {"project": pid, "complete": True}, f"«Продолжить»: the rest ({calls})")
+        ok(calls == ["frames"] and r == {"project": pid, "complete": False, "paused": "storyboard"}, f"«Продолжить»: the rest, to the storyboard ({calls})")
+        cur = projects.load(pid)
+        ap._go_on(cur, cur["autopilot"], {})
+        projects.save(cur)
+        r = asyncio.run(ap.run(job2, ap.Autopilot(**a["req"]), pid))
+        ok(calls == ["frames", "render"] and r == {"project": pid, "complete": True, "failed": []}, f"«Дальше»: the shooting ({calls}, {r})")
         ok(projects.load(pid)["autopilot"]["finished"], "finished")
 
         print("a story in «Акварель»: every scene from a picture")
@@ -413,14 +251,15 @@ def story_run() -> None:
 
 def switches() -> None:
     print("«Ещё настройки»: what the autopilot runs")
-    A = ap.Autopilot
+    def A(**k):   # these requests never stop unless they say so (the default is «на ключевых шагах» now)
+        return ap.Autopilot(**{"ask": False, **k})
     story_ = dict(idea="Лето, море, подруги едут к закату", video_model="h3")
     ALL = ("write", "hero", "places", "frames", "render")
     ok(ap.stages_of(A(**story_)) == ALL, "no flags (an old request): everything, as before")
     ok(ap.stages_of(A(**story_, hero=False)) == ("write", "places", "frames", "render"), "hero off: no hero stage")
     ok(ap.stages_of(A(**story_, places=False)) == ("write", "hero", "frames", "render"), "places off: frames from the words")
     ok(ap.stages_of(A(**story_, frames=False)) == ("write", "hero", "render"), "frames off: no places either")
-    ok(ap.stages_of(A(**story_, frames=False, hero=False, ask=True)) == ("write", "trial", "render"), "frames and hero off, asking: the trial stays")
+    ok(ap.stages_of(A(**story_, frames=False, hero=False, ask=True)) == ("write", "storyboard", "render"), "frames and hero off, asking: the storyboard stays")
     ok(ap.stages_of(A(**story_, script="own", ask=True)) == ("write",), "a story, own script: the scenes only")
     ok(ap.stages_of(A(song="abc", script="own")) == ("words", "write"), "a clip, own script: words and the cut scenes")
     ok(ap.stages_of(A(song="abc", frames=False)) == ("words", "write", "hero", "render"), "a clip, frames off")
@@ -451,7 +290,7 @@ def switches() -> None:
 
         async def never(*a, **k):
             called.append(1)
-        for nm in ("_hero", "_trial", "_render"):
+        for nm in ("_hero", "_render"):
             pt(ap, nm, never)
         pt(clip_api, "draw_frames", never)
         pt(clip_api, "group_places", never)
@@ -485,7 +324,7 @@ def api() -> None:
     r = cl.post("/api/autopilot", {"idea": "ab"})
     ok(r.status_code == 400, "nothing to make: 400")
     r = cl.post("/api/projects/nope/autopilot/answer", {"go": True})
-    ok(r.status_code == 409, "an answer to nothing: 409")
+    ok(r.status_code == 404, "an answer to no project: 404")
     r = cl.post("/api/projects/nope/autopilot", {})
     ok(r.status_code == 404, "«Продолжить» of an unknown project: 404")
 
@@ -496,7 +335,7 @@ def estimate() -> None:
     from test_looks import AsgiClient
     cl = AsgiClient(main.app)
     A = ap.Autopilot
-    base = dict(idea="Девушка на велосипеде едет вдоль моря на закате", video_model="h3", seconds=30, aspect="16:9")
+    base = dict(idea="Девушка на велосипеде едет вдоль моря на закате", video_model="h3", seconds=30, aspect="16:9", ask=False)
     r = cl.post("/api/autopilot/estimate", base)
     ok(r.status_code == 200, f"a story: 200 ({r.status_code})")
     d = r.json()
@@ -514,7 +353,8 @@ def estimate() -> None:
         d = cl.post("/api/autopilot/estimate", body).json()
         ok(d["run"] == list(ap.stages_of(A(**body))), f"flags {flags}: the stages {d['run']}")
     d = cl.post("/api/autopilot/estimate", {**base, "ask": True}).json()
-    ok(d["stages"].get("trial") and d["steps"]["shoot"] >= d["stages"]["trial"], "asking: the trial scene is part of «Съёмка»")
+    ok("storyboard" in d["run"] and "storyboard" not in d["stages"], "asking: the storyboard's stop takes no time of its own")
+    ok(d["spare"] > 0 and d["spare"] < d["stages"]["render"] and isinstance(d["rough"], bool), f"the spare for retakes is said ({d['spare']} s of {d['stages']['render']})")
     d = cl.post("/api/autopilot/estimate", {**base, "script": "own"}).json()
     ok(list(d["steps"]) == ["write"], "«пишу сам»: the route ends at the script")
     d = cl.post("/api/autopilot/estimate", {**base, "frames": False}).json()
@@ -534,7 +374,8 @@ def estimate() -> None:
     ok(cl.post("/api/autopilot/estimate", {**base, "video_model": "nope"}).status_code == 400, "an unknown model: 400")
     ok(cl.post("/api/autopilot/estimate", {"song": "nosuchsong1", "what": "clip"}).status_code == 404, "an unknown song: 404")
     # a song in this copy's library (tools may run on a clean checkout: then skipped)
-    sid = next((x.name for x in (ROOT / "data" / "songs").glob("*") if (x / "analysis.json").exists()), None) if (ROOT / "data" / "songs").exists() else None
+    sid = next((x.name for x in (ROOT / "data" / "songs").glob("*") if (x / "analysis.json").exists()
+                and json.loads((x / "analysis.json").read_text(encoding="utf-8")).get("duration", 0) >= 40), None) if (ROOT / "data" / "songs").exists() else None
     if sid:
         d = cl.post("/api/autopilot/estimate", {"song": sid, "length": "own", "start": 10, "seconds": 30, "video_model": "ltx23"}).json()
         ok(d["what"] == "clip" and d["run"][0] == "words" and d["seconds"] == 30 and d["scenes"] == round(30 / 4), "a clip's own piece: words first, a scene every ~4 s")
@@ -601,48 +442,6 @@ def review() -> None:
         projects.remove(pid)
         pt.undo()
 
-    # 5. «Сменить вид» never holds past HOLD from the stop's start; 7. «Готово» on the same look is «Дальше»
-    pt(ap, "WAIT", 0.3)
-    pt(ap, "HOLD", 1.0)
-    pid = _project()
-    job = _job(pid)
-    try:
-        async def holds():
-            run = asyncio.ensure_future(ap._ask(job, pid, {"kind": "trial", "scene": 0, "file": "scenes/x.mp4"}))
-            t0 = __import__("time").time()
-            for _ in range(4):   # re-armed again and again
-                await _answer(pid, {"hold": True}, after=0.1)
-            got = await run
-            return got, __import__("time").time() - t0
-        got, took = asyncio.run(holds())
-        ok(got is None and took < 1.6, f"5. the hold re-armed four times still ends at HOLD ({took:.1f} s)")
-
-        async def same_look():
-            run = asyncio.ensure_future(ap._ask(job, pid, {"kind": "trial", "scene": 0, "file": "scenes/x.mp4"}))
-            now = story.look_now(projects.load(pid))
-            ok(await _answer(pid, dict(now)) == 200, "7. «Готово» with the look as it stands")
-            return await run
-        ok(asyncio.run(same_look()) == {"go": True}, "7. ... is «Дальше»: nothing rebuilt")
-        # 6. a stop cut short by «Остановить»: the stop is cleared
-        async def cancelled():
-            run = asyncio.ensure_future(ap._ask(job, pid, {"kind": "hero", "tries": [], "best": None}))
-            for _ in range(100):
-                if ap.waiting(pid):
-                    break
-                await asyncio.sleep(0.01)
-            run.cancel()
-            try:
-                await run
-            except asyncio.CancelledError:
-                pass
-        ap.WAIT = 5.0
-        asyncio.run(cancelled())
-        ok(projects.load(pid)["autopilot"].get("ask") is None and "ask" not in job.progress, "6. stopped at a stop: the stop cleared")
-    finally:
-        jobs.JOBS.pop(job.id, None)
-        projects.remove(pid)
-        pt.undo()
-
     # 8. an older client's own mood reaches the writer's brief; a known one is a delivery, not repeated
     pl = story.plan_for(story.NewProject(idea="ночной город", mood="грустный джаз под дождём"), MODEL, None)
     ok("Mood: грустный джаз под дождём." in looks.brief(pl), "8. a free mood in the writer's brief")
@@ -659,8 +458,6 @@ if __name__ == "__main__":
     understand()
     people()
     request()
-    hero_stop()
-    trial_stop()
     story_run()
     switches()
     api()

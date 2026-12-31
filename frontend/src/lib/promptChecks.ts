@@ -47,6 +47,15 @@ export function checkPrompt(text: string, lang: Lang, seconds: number, hasFrame:
   return checkH3(text, masked, lines, lang, seconds, hasFrame)
 }
 
+// a still's prompt (Krea 2 / FLUX.2 Klein): no timeline, camera move or sound to check - only what every model's English
+// needs: no "..." left from a preset, no Russian outside quotes, no text drawn in the frame
+export function checkStill(text: string): Issue[] {
+  if (!text.trim()) return []
+  const masked = text.replace(QUOTED, (q) => ' '.repeat(q.length))
+  const lines = [...masked.matchAll(/[^\n]+/g)].map((m) => ({ at: m.index!, s: m[0] }))
+  return checkWords(text, masked, lines).filter((x) => x.id !== 'walk')
+}
+
 function checkOther(text: string, masked: string, model: string): Issue[] {
   const out: Issue[] = [], name = modelName(model)
   const m = masked.match(H3_FORM)

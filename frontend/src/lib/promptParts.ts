@@ -18,8 +18,8 @@ export interface Part { key: string; name: string; tag: string; en: Side; ru: Si
 // prompt); its name and tag follow the interface's language; a missing one is put in its place with "..." selected, ready to be typed over.
 export const PARTS: Part[] = [
   { key: 'style', get name() { return t('lab.part.style') }, get tag() { return t('lab.tag.style') },
-    en: { stub: 'Realistic live-action cinematic look, soft natural light, shallow depth of field, film grain.' },
-    ru: { stub: 'Стиль: реалистичное кино, мягкий естественный свет, малая глубина резкости, плёночное зерно.', re: /^Стиль:/i } },
+    en: { stub: 'Realistic live-action cinematic look, soft natural light, shallow depth of field.' },
+    ru: { stub: 'Стиль: реалистичное кино, мягкий естественный свет, малая глубина резкости.', re: /^Стиль:/i } },
   { key: 'place', get name() { return t('lab.part.place') }, get tag() { return t('lab.tag.place') },
     en: { stub: 'Scene: ...', re: /^(Scene( continues)?:|Continue seamlessly from)/i },
     ru: { stub: 'Место: ...', re: /^((Место|Сцена):|(Начать|Продолжить) с кадра)/i } },

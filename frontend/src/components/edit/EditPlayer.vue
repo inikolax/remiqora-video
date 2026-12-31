@@ -8,6 +8,7 @@
 // to the scenes (ducking) is heard only in the built video.
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import CaptionOverlay from './CaptionOverlay.vue'
 import { ED, FLASH_S, at, colorSteps, fileUrl, gradeSteps, overlayAt, type ColorStep } from '../../lib/edit'
 
 const props = defineProps<{ pid: string; aspect: string }>()
@@ -297,6 +298,7 @@ defineExpose({ play, pause, toggle })
     <div v-if="missing" class="ep-miss">{{ t('edit.notShotYet', { name: missingName || t('edit.sceneN', { n: missing }) }) }}</div>
     <div v-if="!ED.clips.length" class="ep-miss">{{ t('edit.noScenes') }}</div>
     <div v-if="flash > 0" class="ep-flash" :style="{ opacity: flash }" />
+    <CaptionOverlay />
     <span v-if="now" class="ep-now"><b>{{ now.index + 1 }}</b>{{ now.name }}</span>
   </div>
 </template>

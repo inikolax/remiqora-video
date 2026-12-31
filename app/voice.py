@@ -14,16 +14,17 @@ from __future__ import annotations
 import functools
 import json
 import subprocess
-import urllib.request
 from pathlib import Path
 from typing import Optional
 
 import numpy as np
 
-from . import config
+from . import config, proc
 
 MODEL = config.DATA_DIR / "models" / "voice" / "voxceleb_resnet34_LM.onnx"
-MODEL_URL = "https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM/resolve/main/voxceleb_resnet34_LM.onnx"
+# pinned: a commit and the file's sha256 (a re-upload in someone else's repository never reaches the studio unchecked)
+MODEL_URL = "https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM/resolve/f0c48c298fd835726c27956a5d617bad7115627e/voxceleb_resnet34_LM.onnx"
+MODEL_SHA256 = "7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068"
 SR = 16000
 ALIKE, UNLIKE = 0.6, 0.4      # cosine: above - «похож», below - «не похож», between - «отчасти»
 MIN_SPEECH_S = 0.8            # less speech than this isn't measured
@@ -31,12 +32,8 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def _model() -> str:
-    if not MODEL.exists():
-        MODEL.parent.mkdir(parents=True, exist_ok=True)
-        tmp = MODEL.with_suffix(".part")
-        urllib.request.urlretrieve(MODEL_URL, tmp)
-        tmp.rename(MODEL)
-    return str(MODEL)
+    from .downloads import fetch_pinned
+    return str(fetch_pinned(MODEL_URL, MODEL, MODEL_SHA256))
 
 
 @functools.lru_cache(maxsize=1)
@@ -47,7 +44,7 @@ def _net():
 
 def load(path: Path, start: float = 0, length: Optional[float] = None) -> np.ndarray:
     args = [config.FFMPEG, "-v", "error", "-ss", f"{max(start, 0):.3f}"] + (["-t", f"{length:.3f}"] if length else [])
-    r = subprocess.run(args + ["-i", str(path), "-vn", "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True,
+    r = proc.run(args + ["-i", str(path), "-vn", "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True,
                        creationflags=NO_WINDOW)
     return np.frombuffer(r.stdout, np.float32) if r.returncode == 0 else np.zeros(0, np.float32)
 

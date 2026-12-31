@@ -73,9 +73,10 @@ def _with_openssl() -> tuple[str, str]:
         cmd = ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
                "-keyout", str(key), "-out", str(cert), "-days", str(DAYS), "-subj", f"/CN={CN}", "-sha256",
                "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,digitalSignature,keyCertSign,keyEncipherment"]
-        r = subprocess.run(cmd, capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if r.returncode != 0:
-            raise ProviderError("other", f"openssl: {r.stderr.strip()[:300]}")
+            raise ProviderError("other", f"openssl: {(r.stderr or '').strip()[:300]}")
         return cert.read_text(encoding="utf-8"), key.read_text(encoding="utf-8")
 
 

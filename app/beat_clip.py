@@ -281,10 +281,14 @@ async def draw_pictures(job, req, pid: str) -> None:
         tmp = c.folder / "pictures"
         tmp.mkdir(exist_ok=True)
 
-        async def draw(seed: int, hint: str, _t=text, _c=c, _a=a, _id=pn["id"]) -> Path:
+        async def draw(seed: int, hint: str, _t=text, _c=c, _a=a, _id=pn["id"], _ref=pn["data"].get("model") == "flux2") -> Path:
             dest = tmp / f"{_id}_{seed}.png"
             hints[seed] = hint
-            await picture.generate(job, f"{_t} {hint}".strip(), seed, _c.pw, _c.ph, dest, _a.loras)
+            words = f"{_t} {hint}".strip()
+            if _ref:   # «по образцам», as graph._make draws it
+                await picture.edit(job, words, _a.images, seed, _c.pw, _c.ph, dest, _a.loras, _a.drawer)
+            else:
+                await picture.generate(job, words, seed, _c.pw, _c.ph, dest, _a.loras, _a.drawer)
             return dest
         res = await picture_checks.draw_checked(draw, seed0, faceless=hidden and sn["data"].get("role") in FACELESS_ROLES, framing=sn["data"].get("framing"))
         prog["pictures"]["redraws"] += res["tries"] - 1
@@ -464,8 +468,10 @@ def beat_view(pid: str, nid: str, cleaned: Optional[dict] = None) -> dict:
                 continue
             table.append({"i": i, "start": round(float(w["start"]), 3), "end": round(float(w["end"]), 3), "word": w["word"], "hidden": bool(w.get("hide")),
                           "edited": i in by_edit})
-    clips = c.inputs(nid, "clips")
-    ready = bool(clips) and all(graph.evaluate_node(c, s).state == "ready" for s, _ in clips)
+    clips = [(s, "clip") for s in graph.join_order(c, nid)]
+    # «Своё видео» not copied yet does not wait for anything: the preview makes it itself
+    ready = bool(clips) and all(graph.evaluate_node(c, s).state == "ready" or c.by[s]["type"] == "footage" and
+                                graph.evaluate_node(c, s).state == "todo" for s, _ in clips)
     pal = a.beat["palette"] if a.beat and a.beat.get("palette") else (d.get("palette") if isinstance(d.get("palette"), dict) else {})
     if not pal:
         from .planner import beat as beat_planner
@@ -581,17 +587,22 @@ def post_beat_preview(pid: str, nid: str):
     """«Предпросмотр»: the montage at 540x960 (the scenes must be shot): one queue job."""
     _project(pid)
     _node(pid, nid, "beat_montage")
-    if graph_api._busy(pid):
-        raise HTTPException(409, i18n.L("С этим проектом уже работает задача", "A job is already working on this project"))
-    if not beat_view(pid, nid)["scenes_ready"]:
-        raise HTTPException(400, i18n.L("Сначала снимите сцены пула", "Shoot the pool's scenes first"))
-    return jobs.submit_task("graph", {"project": pid, "name": "preview", "node": nid}, lambda job: preview(job, pid, nid),
-                            estimate=graph.BEAT_RENDER_S * 24 * 0.3).public()
+    with jobs.submitting(pid):
+        if graph_api._busy(pid):
+            raise HTTPException(409, i18n.L("С этим проектом уже работает задача", "A job is already working on this project"))
+        if not beat_view(pid, nid)["scenes_ready"]:
+            raise HTTPException(400, i18n.L("Сначала снимите сцены пула", "Shoot the pool's scenes first"))
+        return jobs.submit_task("graph", {"project": pid, "name": "preview", "node": nid}, lambda job: preview(job, pid, nid),
+                                estimate=graph.BEAT_RENDER_S * 24 * 0.3).public()
 
 
 async def preview(job, pid: str, nid: str) -> dict:
     c = _ctx(pid)
     c.force_preview.add(nid)
+    for s, _ in c.inputs(nid, "clips"):   # the user's own videos: their copies first (CPU)
+        if c.by[s]["type"] == "footage" and (f := graph.evaluate_node(c, s)).state == "todo":
+            await graph._make(job, c, s, f)
+    c.memo.clear()
     a = graph.evaluate_node(c, nid)
     if a.state == "todo":
         job.progress["nodes"] = {nid: {"status": "running", "type": "beat_montage"}}
@@ -616,7 +627,7 @@ def publish_view(pid: str, nid: str, removed: bool = False) -> dict:
             "file": _rel(c, a.path) if a.state in ("ready", "todo") else None, "phone_file": _rel(c, ph),
             "phone_mb": round(ph.stat().st_size / 1000 / 1000, 2) if ph and ph.exists() else None, "cover_file": _rel(c, a.extra.get("cover")),
             "cover_at": a.extra.get("cover_at") if a.extra else (graph.cover_time(d, src) if src and src.path else None),
-            "duration": round(a.seconds or 0, 2), "drop": graph.cover_time({}, src) if src and src.path else None,
+            "duration": round(a.seconds or 0, 2), "drop": graph.cover_time({}, src) if src and src.beat and src.path else None,   # a join's output has no drop
             "text": d.get("publish") or "", "removed": removed}
 
 

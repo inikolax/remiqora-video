@@ -5,8 +5,8 @@ proposes; this module makes the pool right, in code, because a small local model
 a macro and writes «hard» and «frantic» for a body:
 
   fix_pool          the roles filled (>= 6 hero, >= 6 atmos, exactly one close / impact / riser), the hero always in the
-                    preset's own words, no place in a close-up, nothing the doll list or the owner's word list bans
-  styles / picture_prompt   the style by framing: a close-up or a macro gets the place-free style (spec54's lesson: a
+                    preset's own words, no place in a close-up, nothing the doll list or the banned word list has
+  styles / picture_prompt   the style by framing: a close-up or a macro gets the place-free style (a lesson of the trials: a
                     style that names a place turned the macros into diptychs - two pictures in one frame)
   scene_prompt      motion and camera only: a scene that starts from a picture never describes the place (H3 cuts to it)
   pool_to_nodes     picture / prompt / scene node specs of the graph, the role and the framing on the scene node
@@ -29,13 +29,12 @@ MIN_HERO, MIN_ATMOS = 6, 6
 HERO_MARK = "[HERO]"                 # the writer's stand-in for the hero's line; the code puts the preset's words there
 SCENE_SECONDS = 3
 
-# the style: spec54 / c55 / c56's STYLE and MSTYLE with the clip's place and light put in
+# the style: the hand-made clips' STYLE and MSTYLE with the clip's place and light put in
 NO_TEXT = "No text, no letters, no logos, no signs anywhere."
 SINGLE = "One single continuous photograph filling the whole frame, not a collage, no split screen, no second picture."
-STYLE_FMT = ("Cinematic film still, shot on 35mm, very high contrast, deep crushed blacks, {place}, {light}, sharp focus, "
-             "gritty film grain. " + NO_TEXT)
+STYLE_FMT = ("Cinematic still, very high contrast, deep crushed blacks, {place}, {light}, sharp focus. " + NO_TEXT)
 MSTYLE_FMT = (SINGLE + " Shot on a macro lens, very high contrast, deep crushed blacks, {light} in darkness, shallow depth "
-              "of field, gritty film grain. No text, no letters, no logos anywhere.")
+              "of field. No text, no letters, no logos anywhere.")
 DEFAULT_PLACE = "a dark concrete warehouse at night, thick haze"
 DEFAULT_LIGHT = "bold coloured light beams and white strobe light"
 
@@ -332,7 +331,7 @@ def _clean_motion(motion: str, is_hero: bool) -> str:
 
 
 # ---------- the hero written from the user's words ----------
-# the owner's rule: the hero follows the idea, nothing built-in «feminine / beautiful»; the writer's line with such words
+# by design: the hero follows the idea, nothing built-in «feminine / beautiful»; the writer's line with such words
 # (or the doll words) is not used
 _HERO_BANNED = re.compile(r"\b(?:femin\w*|beautiful|beauty|pretty|sexy|sexual|seductive|gorgeous|handsome|attractive|alluring|glamou?r\w*|"
                           r"busty|curvy|voluptuous|sensual|erotic|lingerie|cleavage|naked|nude|girly|doll\w*)\b", re.I)

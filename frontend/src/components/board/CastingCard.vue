@@ -6,23 +6,35 @@
 // FLUX.2 edits the portrait, hero.adjust), «Другой человек» gives a new face (new tries from the look, the look written
 // anew, an own photo). Krea's and FLUX's tries in a strip: a click compares a try with the approved one - before, after
 // and what approving it writes into the look - and approves it from there. «В сценах»: how close the face on each shot
-// scene is to the portrait (SFace). The voice is a row of its own; «Настроить» opens the full form (LookCard).
-import { computed, ref, watch } from 'vue'
+// scene is to the portrait (SFace). The voice is a row of its own (HeroVoice).
+// Stage 3 of the creation flow: this is the ONE hero editor for every kind of hero -
+// a library actor's copy, a hero from a photo, a hero drawn from words: the face and the full-length picture, the
+// name, where the hero comes from (with «Заменить актёра», «Обновить из Библиотеки», «В Библиотеку» - lib/castLib.ts),
+// the look, the outfit, «Держать лицо» as a fact, the English in «Профи». The old full form (LookCard «Настроить»)
+// is gone: its voice, photo and English parts live here.
+import { computed, onMounted, ref, watch } from 'vue'
 import { openZoom, vZoom } from '../../lib/zoom'
 import { useI18n } from 'vue-i18n'
 import Icon from '../Icon.vue'
 import PicLoraLine from '../PicLoraLine.vue'
 import { api, post } from '../../lib/api'
-import { S, banner } from '../../lib/store'
+import { S, banner, h3Ready } from '../../lib/store'
 import { P, flushSave, projectCall, scheduleSave } from '../../lib/project'
 import { shotPng } from '../../lib/board'
 import { GENDERS } from '../../lib/consts'
 import HeroKind from './HeroKind.vue'
+import HeroVoice from './HeroVoice.vue'
+import HelpQ from '../HelpQ.vue'
+import FlowPop from '../project/FlowPop.vue'
+import { ACTORS, type HeroSource, heroToLibrary, isPro, loadActors, putActor, refreshActor, sourceOf } from '../../lib/castLib'
+import { faceUrl, type Actor } from '../../lib/library'
+import { fluxBoth, picFams, textFams } from '../../lib/loraCatalog'
+import { textName } from '../../lib/drawers'
 import type { Plan } from '../../lib/types'
 
 const { t } = useI18n()
 const props = defineProps<{ p: Plan }>()
-const emit = defineEmits<{ edit: []; open: [i: number] }>()
+const emit = defineEmits<{ open: [i: number] }>()
 const proj = computed(() => P.proj!)
 const cast = computed(() => (props.p.cast || []) as Record<string, any>[])
 const several = computed(() => props.p.mode === 'several')
@@ -158,6 +170,64 @@ watch(() => [cur.value, c.value.photo, proj.value.renders?.[proj.value.settings.
 const drift = computed(() => faces.value.filter((x) => x.sim !== null && x.sim < fmin.value).length)
 const held = computed(() => faces.value.filter((x) => x.sim !== null && x.sim >= fmin.value).length)
 const pct = (x: number) => `${Math.round(x * 100)}%`
+
+// ---- the one hero card: the face and the full length, where the hero comes from, the Library's three ways ----
+// the face panel (a library actor's, else the portrait) and the full-length picture beside it when it is another file
+const faceSrc = computed(() => (c.value.face ? file(c.value.face) : photoOf(c.value)))
+const fullSrc = computed(() => (c.value.face && photoOf(c.value) ? photoOf(c.value) : null))
+const src = computed<HeroSource>(() => sourceOf(c.value))
+const facts = computed(() => (P.flow?.steps || []).find((x) => x.id === 'cast') || {} as Record<string, any>)
+const isLinked = computed(() => ((facts.value.linked || []) as number[]).includes(cur.value))
+const isNewer = computed(() => ((facts.value.newer || []) as number[]).includes(cur.value))
+const libActor = computed(() => ACTORS.value.find((a) => a.id === c.value.actor) || null)
+const roleOf = (i: number) => (i === 0 ? t('cast.roleMain') : t('cast.roleN', { n: i + 1 }))
+onMounted(loadActors)
+// the name: the hero's own word in the video (the writer and the Library use it)
+function setName(e: Event) {
+  const v = val(e).trim().slice(0, 60)
+  if (v === (c.value.name || '')) return
+  cast.value[cur.value].name = v
+  scheduleSave(); flushSave()
+}
+// «Заменить актёра» / «+ Герой из Библиотеки»: the list of the Library's actors in a popover
+const pop = ref<HTMLElement | null>(null)
+const popFor = ref(0)   // the hero the pick is for (cast.length: a new one)
+function openActors(e: Event, i = cur.value) {
+  popFor.value = i
+  pop.value = pop.value === e.currentTarget ? null : (e.currentTarget as HTMLElement)
+  if (!ACTORS.value.length) loadActors()
+}
+const pickable = computed(() => ACTORS.value.filter((a) => !cast.value.some((x, k) => k !== popFor.value && x.actor === a.id)))
+async function pick(a: Actor) {
+  pop.value = null
+  if (await putActor(popFor.value, a)) cur.value = Math.min(popFor.value, cast.value.length - 1)
+}
+function addWords() { pop.value = null; addHero() }
+const busyLib = ref(false)
+async function toLib() { busyLib.value = true; try { await heroToLibrary(cur.value) } finally { busyLib.value = false } }
+async function refresh() { busyLib.value = true; try { await refreshActor(cur.value) } finally { busyLib.value = false } }
+// «Откуда герой»: the segment says it; pressing another way starts it (the Library's list, a photo, the words)
+const photoIn = ref<HTMLInputElement>()
+function srcPress(e: Event, s: HeroSource) {
+  if (s === 'library') openActors(e)
+  else if (s === 'photo') photoIn.value?.click()
+  else toLook()
+}
+// «Держать лицо»: on by itself for a hero with a picture (ref_photo + ref_all); a switch only in «Профи»
+const model = computed(() => proj.value.settings.video_model || 'h3')
+const holdsFace = computed(() => !!props.p.ref_photo && !!faceSrc.value)
+function setRef(k: 'ref_photo' | 'ref_all', e: Event) {
+  const on = (e.target as HTMLInputElement).checked
+  props.p[k] = on
+  if (k === 'ref_photo' && !on) props.p.ref_all = false
+  scheduleSave(); flushSave()
+}
+const pro = isPro()
+// «Обновить промт по тексту»: the writer puts the edited look into English - only by this button
+async function updatePrompt() {
+  await flushSave()
+  try { S.jobs = [...S.jobs, await post(`/api/projects/${proj.value.id}/rewrite`, { how: 'looks', scenes: [cur.value] })] } catch (e) { banner((e as Error).message) }
+}
 </script>
 
 <template>
@@ -167,36 +237,75 @@ const pct = (x: number) => `${Math.round(x * 100)}%`
       <button v-for="(x, i) in cast" :key="i" type="button" :class="{ on: i === cur }" @click="cur = i">
         <img v-if="photoOf(x)" :src="photoOf(x)!" alt=""><span v-else class="cc-nopic"><Icon name="user" :size="20" /></span>
         <span><b>{{ nameOf(x, i) }}</b><small>{{ t('board.cast.inScenes', scenesOf(i)) }}</small></span></button>
-      <button v-if="several && cast.length < 3" type="button" class="cc-add" @click="addHero"><span class="cc-nopic"><Icon name="plus" :size="20" /></span>{{ t('board.look.addHero') }}</button>
+      <button v-if="several && cast.length < 3" type="button" class="cc-add" :aria-expanded="!!pop && popFor === cast.length" @click="openActors($event, cast.length)"><span class="cc-nopic"><Icon name="plus" :size="20" /></span><span><b>{{ t('cast.addHero') }}</b><small>{{ t('cast.addHeroSub') }}</small></span></button>
     </aside>
 
     <div class="cc-main">
-      <div class="cc-top">
-        <!-- the approved portrait, or the invitation to draw one -->
-        <div v-if="photoOf(c)" class="cc-shot"><img v-zoom :src="photoOf(c)!" :alt="t('board.look.photoAlt')">
-          <span class="cc-seal" :class="{ stale }"><i><Icon :name="stale ? 'warn' : 'check'" :size="11" /></i>{{ c.drawn ? t('board.cast.approved') : t('board.cast.ownPhoto') }}<template v-if="faces.length">, {{ t('board.cast.holds', { k: held, n: faces.length }) }}</template></span></div>
-        <div v-else class="cc-shot cc-empty"><Icon name="brush" :size="26" /><b>{{ t('board.cast.noPortrait') }}</b><span>{{ t('board.cast.noPortraitHint') }}</span>
+      <article class="hc" :aria-label="nameOf(c, cur)">
+        <!-- the face and the full length, or the invitation to draw a portrait -->
+        <div v-if="faceSrc" class="hc-pics" :class="{ two: !!fullSrc }">
+          <figure class="cc-shot"><img v-zoom :src="faceSrc" :alt="t('cast.faceAlt')">
+            <span class="cc-seal" :class="{ stale }"><i><Icon :name="stale ? 'warn' : 'check'" :size="11" /></i>{{ src === 'library' ? t('cast.fromLibShort') : c.drawn ? t('board.cast.approved') : t('board.cast.ownPhoto') }}</span>
+            <figcaption>{{ fullSrc ? t('cast.face') : t('cast.portrait') }}<template v-if="faces.length"> · {{ t('board.cast.holds', { k: held, n: faces.length }) }}</template></figcaption></figure>
+          <figure v-if="fullSrc" class="cc-shot"><img v-zoom :src="fullSrc" :alt="t('cast.fullAlt')"><figcaption>{{ t('cast.full') }}</figcaption></figure>
+        </div>
+        <div v-else class="cc-shot cc-empty hc-pics"><Icon name="brush" :size="26" /><b>{{ t('board.cast.noPortrait') }}</b><span>{{ t('board.cast.noPortraitHint') }}</span>
           <button type="button" class="primary" :disabled="busy || !(c.ru || c.en)" @click="redraw()"><Icon name="spark" />{{ t('board.cast.draw4') }}</button></div>
 
         <div class="cc-info">
-          <div class="cc-name"><h2>{{ nameOf(c, cur) }}</h2>
-            <HeroKind compact :model-value="kind" @update:model-value="setCast('kind', $event)" />
-            <select v-if="showGender" class="cc-inl" :aria-label="t('board.look.gender')" :value="c.gender" @change="setCast('gender', val($event))"><option v-for="[k, v] in GENDERS" :key="k" :value="k">{{ v }}</option></select>
-            <label v-if="isPerson" class="cc-inl cc-age"><input type="number" min="21" max="99" :aria-label="t('board.look.ageLbl')" :value="c.age || 30" @change="setCast('age', val($event))">{{ t('board.cast.age', c.age || 30).replace(/^\d+\s*/, '') }}</label>
+          <div class="cc-name">
+            <input class="hc-nm" :value="c.name || ''" :placeholder="nameOf(c, cur)" :aria-label="t('cast.name')" maxlength="60" @change="setName">
+            <span class="hc-role">{{ roleOf(cur) }}</span>
+            <span v-if="src === 'library'" class="hc-badge"><Icon name="folder" :size="13" />{{ t('cast.badge') }}</span>
+            <span v-else-if="isLinked" class="hc-badge quiet"><Icon name="folder" :size="13" />{{ t('cast.inLib') }}</span>
             <span class="grow" />
             <button v-if="several && cast.length > 1" type="button" class="ghost" :title="t('board.look.removeHeroTitle')" @click="delHero"><Icon name="trash" />{{ t('board.look.remove') }}</button></div>
+          <div class="hc-kind">
+            <HeroKind compact :model-value="kind" @update:model-value="setCast('kind', $event)" />
+            <select v-if="showGender" class="cc-inl" :aria-label="t('board.look.gender')" :value="c.gender" @change="setCast('gender', val($event))"><option v-for="[k, v] in GENDERS" :key="k" :value="k">{{ v }}</option></select>
+            <label v-if="isPerson" class="cc-inl cc-age"><input type="number" min="21" max="99" :aria-label="t('board.look.ageLbl')" :value="c.age || 30" @change="setCast('age', val($event))">{{ t('board.cast.age', c.age || 30).replace(/^\d+\s*/, '') }}</label></div>
+
+          <!-- where the hero comes from: the segment says it, pressing another way starts it -->
+          <div class="hc-src"><span class="lbl">{{ t('cast.src') }}</span>
+            <span class="seg hc-seg" role="group" :aria-label="t('cast.src')">
+              <button v-for="k in (['library', 'photo', 'words'] as HeroSource[])" :key="k" type="button" :aria-pressed="src === k" :class="{ on: src === k }"
+                :title="t(`cast.srcTitle.${k}`)" @click="srcPress($event, k)">{{ t(`cast.srcBy.${k}`) }}</button></span>
+            <input ref="photoIn" type="file" accept="image/png,image/jpeg,image/webp" hidden @change="upload(($event.target as HTMLInputElement).files?.[0])"></div>
+          <p class="hc-srcnote">{{ src === 'library' ? t('cast.noteLib', { name: libActor?.name || c.name || '' }) : src === 'photo' ? t('cast.notePhoto') : faceSrc ? t('cast.noteDrawn') : t('cast.noteWords') }}
+            <b v-if="isNewer" class="hc-newer">{{ t('cast.newer') }}</b></p>
+
           <label class="cc-field"><span>{{ t(`board.cast.lookBy.${kind}`) }}</span><textarea ref="lookBox" rows="3" :placeholder="t(`board.cast.lookPhBy.${kind}`)" :value="c.ru || ''" @change="setCast('ru', val($event))" /></label>
-          <label v-if="isPerson || c.outfit_ru || showOutfit" class="cc-field"><span>{{ t('board.cast.outfit') }}</span><textarea rows="2" :placeholder="t('board.cast.outfitPh')" :value="c.outfit_ru || ''" @change="setCast('outfit_ru', val($event))" /></label>
+          <label v-if="isPerson || c.outfit_ru || showOutfit" class="cc-field"><span>{{ t('cast.outfitHere') }}</span><textarea rows="2" :placeholder="t('board.cast.outfitPh')" :value="c.outfit_ru || ''" @change="setCast('outfit_ru', val($event))" /></label>
           <button v-if="!isPerson && !c.outfit_ru && !showOutfit" type="button" class="ghost cc-all" @click="showOutfit = true"><Icon name="plus" :size="14" />{{ t('board.cast.addOutfit') }}</button>
+          <div v-if="c.ru_dirty" class="hc-dirty"><Icon name="warn" :size="14" /><span>{{ t('cast.dirty') }}</span>
+            <button type="button" class="btn" :disabled="busy" @click="updatePrompt"><Icon name="spark" />{{ t('board.look.updatePrompt') }}</button></div>
+          <details v-if="pro" class="cc-own"><summary>{{ t('board.look.enAsSent') }}</summary>
+            <textarea class="field-in" rows="3" :value="c.en || ''" :aria-label="t('cast.enLook')" @change="setCast('en', val($event))" />
+            <textarea class="field-in" rows="2" :value="c.outfit_en || ''" :aria-label="t('cast.enOutfit')" @change="setCast('outfit_en', val($event))" /></details>
           <details class="cc-own"><summary>{{ t('board.cast.own') }}<small>{{ t('board.cast.ownSub') }}</small></summary>
             <textarea v-model="ownText" class="field-in" rows="3" maxlength="1200" :placeholder="t(`board.cast.ownPhBy.${kind}`)" :aria-label="t('board.cast.own')" @input="ownErr = ''" />
             <p v-if="ownErr" class="cc-err" role="alert">{{ ownErr }}</p>
             <div class="cc-own-go"><button type="button" class="btn" :disabled="busy" @click="ownGo"><Icon name="spark" />{{ t('board.cast.ownGo') }}</button><small>{{ t('board.cast.ownNote') }}</small></div></details>
           <div v-if="stale" class="cc-stale"><Icon name="warn" :size="16" /><span>{{ t('board.cast.stale') }}</span>
             <button type="button" class="btn" :disabled="busy" @click="redraw()"><Icon name="spark" />{{ t('board.cast.staleGo') }}</button></div>
-          <button type="button" class="ghost cc-all" @click="emit('edit')"><Icon name="pen" :size="14" />{{ t('board.cast.allFields') }}</button>
+
+          <!-- «Держать лицо»: a fact, a switch only in «Профи» -->
+          <template v-if="faceSrc">
+            <p v-if="holdsFace" class="hc-ok"><Icon name="check" :size="15" />{{ t('cast.holdOn') }}<small v-if="model !== 'h3'"> · {{ t('cast.holdH3') }}</small></p>
+            <p v-else class="hc-off"><Icon name="warn" :size="15" />{{ t('cast.holdOff') }}<small v-if="!pro"> · {{ t('cast.holdPro') }}</small></p>
+            <div v-if="pro" class="hc-ref">
+              <label class="check-row"><input type="checkbox" :checked="!!p.ref_photo" :disabled="!h3Ready()" @change="setRef('ref_photo', $event)">{{ t('board.look.ref') }} <HelpQ id="look" term="Держать лицо по фото" /></label>
+              <label v-if="p.ref_photo" class="check-row sub-check"><input type="checkbox" :checked="!!p.ref_all" @change="setRef('ref_all', $event)">{{ t('board.look.refAll') }} <HelpQ id="look" term="На всех сценах" /></label></div>
+          </template>
+
+          <div class="hc-acts">
+            <button type="button" class="btn" :disabled="busyLib" :aria-expanded="!!pop && popFor === cur" @click="openActors($event)"><Icon name="user" />{{ src === 'library' ? t('cast.replace') : t('cast.fromLib') }}</button>
+            <button v-if="isLinked" type="button" class="btn" :class="{ acc: isNewer }" :disabled="busyLib" :title="t('cast.refreshTitle')" @click="refresh"><Icon name="retake" />{{ t('cast.refresh') }}</button>
+            <button v-else type="button" class="btn" :disabled="busyLib || !(c.ru || c.en || c.photo)" :title="t('cast.toLibTitle')" @click="toLib"><Icon name="folder" />{{ t('cast.toLib') }}</button>
+          </div>
+          <p class="hc-rule">{{ t('cast.rule') }}</p>
         </div>
-      </div>
+      </article>
 
       <!-- what to change: the same face, or another person -->
       <section class="cc-change" :aria-label="t('board.cast.change')">
@@ -227,7 +336,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`
               <button type="button" class="btn" :disabled="busy" @click="describe"><Icon name="spark" />{{ t('board.look.describe') }}</button></div>
           </div>
         </div>
-        <PicLoraLine :models="['krea', 'flux2']" :hint="t('loraset.heroHint')" />
+        <PicLoraLine :models="picFams()" :hint="t(!textFams().length ? 'loraset.heroHintNone' : fluxBoth() ? 'loraset.heroHintFlux' : 'loraset.heroHint', { m: textName() })" />
       </section>
 
       <!-- the tries: a click compares, the approve is in the comparison -->
@@ -262,9 +371,20 @@ const pct = (x: number) => `${Math.round(x * 100)}%`
         </div>
       </section>
 
-      <!-- the voice: a row of its own; the full form for it and the English -->
-      <div class="cc-voice"><Icon name="music" /><b>{{ t('board.cast.voice') }}</b><span>{{ c.voice ? c.voice.name : t('board.cast.noVoice') }}</span><span class="grow" />
-        <button type="button" class="btn" @click="emit('edit')">{{ t('board.cast.voiceSet') }}</button></div>
+      <!-- the voice: a row of its own, its form under it -->
+      <details class="cc-voice"><summary><Icon name="music" /><b>{{ t('board.cast.voice') }}</b><span>{{ c.voice ? c.voice.name : t('board.cast.noVoice') }}</span><span class="grow" /><span class="btn">{{ t('board.cast.voiceSet') }}</span></summary>
+        <HeroVoice :p="p" :i="cur" /></details>
+
+      <FlowPop :anchor="pop" :label="t('cast.popLabel')" @close="pop = null">
+        <h4 class="pp-h">{{ t('cast.popH') }}</h4>
+        <p v-if="!pickable.length" class="pp-empty">{{ t('cast.popNone') }}</p>
+        <button v-for="a in pickable" :key="a.id" type="button" class="pp-o" :aria-pressed="a.id === cast[popFor]?.actor" @click="pick(a)">
+          <img v-if="faceUrl(a)" :src="faceUrl(a)" alt=""><span v-else class="pp-nopic"><Icon name="user" :size="14" /></span>{{ a.name }}<small>{{ t(`board.kind.${a.kind || 'person'}`) }}</small></button>
+        <template v-if="popFor === cast.length">
+          <h4 class="pp-h">{{ t('cast.popOr') }}</h4>
+          <button type="button" class="pp-o" @click="addWords"><Icon name="pen" :size="16" />{{ t('cast.popWords') }}</button></template>
+        <router-link class="pp-o pp-link" to="/library"><Icon name="plus" :size="16" />{{ t('cast.popCreate') }}</router-link>
+      </FlowPop>
     </div>
   </div>
 </template>

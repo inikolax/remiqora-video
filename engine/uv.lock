@@ -268,26 +268,26 @@ wheels = [
 
 [[package]]
 name = "comfy-aimdo"
-version = "0.5.6"
+version = "0.6.0"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/49/0b/a878152f2a091d9370a6a5554de8807da556de70531f938bea2159c6a7ef/comfy_aimdo-0.5.6-cp39-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:56f62d68d60ecdcb258614e6f20b758021f8214112731d898552c9d0d587c46e", size = 659238, upload-time = "2026-10-07T21:58:01.548Z" },
-    { url = "https://files.pythonhosted.org/packages/0e/31/1b997a83947c56a9cb30398e5ea04bfca553cd1385528a923a3702920984/comfy_aimdo-0.5.6-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:0332bc33b64597aff1b4f79f6bb74df3d5118418f08c66210665834b4ab6246e", size = 432887, upload-time = "2026-10-07T21:58:03.316Z" },
-    { url = "https://files.pythonhosted.org/packages/c8/d3/dcdcbc268559613975409d280234e35f3b49e26e1161e66d095201ec4bc7/comfy_aimdo-0.5.6-cp39-abi3-win_amd64.whl", hash = "sha256:a323be8befb312398565627a7dc59ec9c8ac7ed1f2e106c9317dfa0f6e718a03", size = 280910, upload-time = "2026-10-07T21:58:05.292Z" },
-    { url = "https://files.pythonhosted.org/packages/60/8a/b760b2c09066af875900506d1996ea60d554f16c2052dc4887c08a07bf74/comfy_aimdo-0.5.6-cp39-abi3-win_arm64.whl", hash = "sha256:2d196207f063cf38b322325f94b5e880ea2bbd7caa44427474b34ba7a9ff6e86", size = 258430, upload-time = "2026-10-07T21:58:06.742Z" },
-    { url = "https://files.pythonhosted.org/packages/9a/56/4b81638c327e437ba12be826e5a9012960ec51f74a405003142c29960c6c/comfy_aimdo-0.5.6-py3-none-any.whl", hash = "sha256:9b327269e7b20712a496da7ab72923f4b784a7824c4dc2509760f3227c214e47", size = 25074, upload-time = "2026-10-07T21:58:07.996Z" },
+    { url = "https://files.pythonhosted.org/packages/bd/71/b6c3e8e1711e3738eb6878e286050698058472a509d5733af8b3ddad61c8/comfy_aimdo-0.6.0-cp39-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:c7775d6122873a710a375f25a32174ada5f0cdee874932d171104a11708dbe00", size = 668226, upload-time = "2026-10-21T23:20:13.584Z" },
+    { url = "https://files.pythonhosted.org/packages/21/7a/d349443e634d56ab3c1d5b279f0d4858e29905234de03171f840258e4a83/comfy_aimdo-0.6.0-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:336a96a0aabe690c5955813a7a3013db670a586910ade798cdac4b0864eb22ac", size = 442966, upload-time = "2026-10-21T23:20:15.173Z" },
+    { url = "https://files.pythonhosted.org/packages/9f/97/e97d1895618957c7fe684790cd3eaa4b9e74c8cc2237feea3b50eed1edce/comfy_aimdo-0.6.0-cp39-abi3-win_amd64.whl", hash = "sha256:45f821b5828c4b38bcac6553f2250b56e6db87bd65334ed37eb938985d809a3c", size = 284475, upload-time = "2026-10-21T23:20:16.433Z" },
+    { url = "https://files.pythonhosted.org/packages/2b/26/9c6974f96e86ff346c37040e42696d9e5316403cb555ae9b1778e56b11c2/comfy_aimdo-0.6.0-cp39-abi3-win_arm64.whl", hash = "sha256:58085b087be9a08c8c5217f0665488fb5a9aaa128f7c207148a5e69c4cb07c95", size = 261353, upload-time = "2026-10-21T23:20:17.873Z" },
+    { url = "https://files.pythonhosted.org/packages/e1/b7/4df602266532178ee08e267747a4a31aded7c81738a0c4482303ce004fa2/comfy_aimdo-0.6.0-py3-none-any.whl", hash = "sha256:0f71c893f030303dea339fdf6e300414661dadabbb3f03d3e7c5b3c4a632c0fb", size = 25555, upload-time = "2026-10-21T23:20:19.038Z" },
 ]
 
 [[package]]
 name = "comfy-kitchen"
-version = "0.2.37"
+version = "0.2.42"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ab/3b/77e68e596cb8097e10753b8095164d07b79b976208da8bde3371ecbfc558/comfy_kitchen-0.2.37-cp312-abi3-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:0f872625af6b3d1f96f18c54b4ef11129df2d9178d28946e1f3d737b8252416d", size = 33278965, upload-time = "2026-10-02T18:26:46.383Z" },
-    { url = "https://files.pythonhosted.org/packages/19/04/d24939d30b077679bfc8bf4a53c7392f9d8650df7ce69164238a673753a1/comfy_kitchen-0.2.37-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:03cca0d10c314aaa13bff8f9422d03974221a344162b23d4f10d27eb2a35d0e8", size = 59238324, upload-time = "2026-10-02T18:26:49.471Z" },
-    { url = "https://files.pythonhosted.org/packages/bf/0a/96c1141180bdc4dce2664cd9316390069c66c6f03e79963a17f252b4b730/comfy_kitchen-0.2.37-cp312-abi3-win_amd64.whl", hash = "sha256:31e1b59351d10374b6351f62a9130712e0cb06c90f059c25522ac1f79249fdb8", size = 48759733, upload-time = "2026-10-02T18:26:52.869Z" },
-    { url = "https://files.pythonhosted.org/packages/3f/e8/cc4ccd684eb3c81ce3bc816ec31d414781c35f020e9811560b8bb79d2b10/comfy_kitchen-0.2.37-cp312-abi3-win_arm64.whl", hash = "sha256:25445cedef6aff9b7d3dea3514dc77ab5b757e729d952dea94f7108a3a70c888", size = 7666973, upload-time = "2026-10-02T18:26:55.46Z" },
-    { url = "https://files.pythonhosted.org/packages/9e/08/0a904ae1a1b82f57e7990eee8d93d48466a185934aa585cc625cdb27761e/comfy_kitchen-0.2.37-py3-none-any.whl", hash = "sha256:b626bd51ff45937f1446accf078ccea9d11c3686ffa0c89b0c1305d66d765afe", size = 232534, upload-time = "2026-10-02T18:26:57.259Z" },
+    { url = "https://files.pythonhosted.org/packages/6b/1c/3e9b0ca6c30eceb39f55ade2f5b9bca62569c6426f5d63e6c616ad2b0d64/comfy_kitchen-0.2.42-cp312-abi3-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:d948a87f8e75271dfbc7a260340788c11600b947fc30ccd105564cc3b2db4381", size = 40569115, upload-time = "2026-11-21T23:37:08.315Z" },
+    { url = "https://files.pythonhosted.org/packages/b7/ad/cab58069ca595e350f786072e0f6e0d0ab980857a9c6faeb9ede3dfafa03/comfy_kitchen-0.2.42-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:7cb5fb389a7ade85cadfcd5d90792bed97a76f111d8c57884066e1bddf19535d", size = 77402708, upload-time = "2026-11-21T23:37:14.852Z" },
+    { url = "https://files.pythonhosted.org/packages/1c/ec/c7d70e6ea7a5ac60904c29e195102e31f62780d20d43826f77931d5ff441/comfy_kitchen-0.2.42-cp312-abi3-win_amd64.whl", hash = "sha256:dd4aaffca31e3998001fb3682cbd6d735b274fea79304d37ddec28061eeb62b0", size = 73170599, upload-time = "2026-11-21T23:37:21.22Z" },
+    { url = "https://files.pythonhosted.org/packages/10/8b/786996e350e2af2da00ed111e3668ac52a796351484d13480bfcb70fec18/comfy_kitchen-0.2.42-cp312-abi3-win_arm64.whl", hash = "sha256:a8406c7fc7a8b725bcdbd81a8a4f6894e3cd7df11b67fba3a5006255d5c73ee6", size = 18605653, upload-time = "2026-11-21T23:37:24.84Z" },
+    { url = "https://files.pythonhosted.org/packages/e0/75/ae3d8709f146433f2e2437be4a5480bb1534ec6d69e83348e4942193cf37/comfy_kitchen-0.2.42-py3-none-any.whl", hash = "sha256:20f4668e02291161495b71ab3568d38dbbbaafd6915fac7ea5a11fa6aa83051b", size = 278089, upload-time = "2026-11-21T23:37:26.838Z" },
 ]
 
 [[package]]
@@ -590,8 +590,8 @@ requires-dist = [
     { name = "alembic", specifier = "==1.19.1" },
     { name = "av", specifier = "==18.1.0" },
     { name = "blake3", specifier = "==1.0.9" },
-    { name = "comfy-aimdo", specifier = "==0.5.6" },
-    { name = "comfy-kitchen", specifier = "==0.2.37" },
+    { name = "comfy-aimdo", specifier = "==0.6.0" },
+    { name = "comfy-kitchen", specifier = "==0.2.42" },
     { name = "demucs", specifier = ">=4.0.1" },
     { name = "einops", specifier = "==0.8.2" },
     { name = "faster-whisper", specifier = ">=1.1.0" },

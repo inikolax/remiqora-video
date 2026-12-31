@@ -7,6 +7,13 @@ export const plural = (n: number, one: string, few: string, many: string) =>
 const tag = () => (currentLocale() === 'en' ? 'en-US' : 'ru-RU')
 export const mins = (sec: number) =>
   sec < 90 ? `${Math.round(sec)} ${t('common.s')}` : `${(sec / 60).toLocaleString(tag(), { maximumFractionDigits: 0 })} ${t('common.min')}`
+// a long wait: «1 ч 45 мин» from an hour on
+export const long = (sec: number) => {
+  const m = Math.round(sec / 60)
+  return m < 60 ? mins(sec) : [`${Math.floor(m / 60)} ${t('common.h')}`, m % 60 ? `${m % 60} ${t('common.min')}` : ''].filter(Boolean).join(' ')
+}
+// an hour of the day, «03:40»
+export const clock = (ts: number) => new Date(ts * 1000).toLocaleTimeString(tag(), { hour: '2-digit', minute: '2-digit' })
 // the lab's: a tenth of a minute counts there (1,6 мин)
 export const minsTenth = (sec: number) =>
   sec < 90 ? `${Math.round(sec)} ${t('common.s')}` : `${(sec / 60).toLocaleString(tag(), { maximumFractionDigits: 1 })} ${t('common.min')}`
