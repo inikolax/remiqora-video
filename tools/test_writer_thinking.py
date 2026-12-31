@@ -59,6 +59,20 @@ class Fake(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         S["bodies"].append(body)
+        S.setdefault("paths", []).append(self.path)
+        if self.path in ("/apply-template", "/completion"):   # the strict retry
+            if self.path == "/apply-template":
+                d = {"prompt": "<the template>"}
+            else:
+                cut = bool(S["replies"]) and S["replies"].pop(0) == "broken"
+                d = {"content": json.dumps(ANSWER, ensure_ascii=False)[:25 if cut else None], "stop_type": "limit" if cut else "eos"}
+            out = json.dumps(d).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+            return
         mode = S["replies"].pop(0) if S["replies"] else S["mode"]
         answer = json.dumps(ANSWER, ensure_ascii=False)
         if mode == "broken":
@@ -89,9 +103,10 @@ class Fake(BaseHTTPRequestHandler):
             for piece in REASONING.split(". ")[:-1]:
                 send({"reasoning_content": piece + ". "})
                 time.sleep(0.03)
-            for piece in _chunks(answer, 9):
-                send({"content": piece})
-        send({}, "stop")
+            if mode != "stuck":   # stuck: the whole limit went to the reasoning, no answer
+                for piece in _chunks(answer, 9):
+                    send({"content": piece})
+        send({}, "length" if mode == "stuck" else "stop")
         self.wfile.write(b"data: [DONE]\n\n")
         self.wfile.flush()
 
@@ -228,8 +243,14 @@ def main() -> None:
     prog6 = Progress()
     c6, d6 = asyncio.run(call(tmp / "e", prog6))
     ok(d6 == ANSWER and c6.retries == 1 and c6.calls == 2, "a cut answer asked once more")
-    ok(S["bodies"][-1]["seed"] == 5 + 7919 and S["bodies"][-1]["stream"] is True, "the retry: another seed, streamed")
+    ok(S["bodies"][-1]["seed"] == 5 + 7919 and S["paths"][-1] == "/completion", "the retry: another seed, the JSON at once")
     ok(prog6["thinking"]["calls"] == 2 and prog6["thinking"]["live"] is False, "both calls in the thinking")
+    S["replies"] = ["stuck"]
+    c9, d9 = asyncio.run(call(tmp / "i", Progress()))
+    ok(d9 == ANSWER and c9.retries == 1, "stuck in its reasoning: the second try answers")
+    ok(S["paths"][-3:] == ["/v1/chat/completions", "/apply-template", "/completion"], "the second try: the template, then a strict call")
+    ok(S["bodies"][-1].get("prompt") == "<the template>" and S["bodies"][-1].get("json_schema") == S["bodies"][-3]["response_format"]["json_schema"]["schema"]
+       and S["bodies"][-1].get("n_predict") == 900, "the strict call: the same prompt, schema and limit")
     S["replies"] = ["broken", "broken"]
     try:
         asyncio.run(call(tmp / "f", Progress()))

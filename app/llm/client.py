@@ -456,6 +456,17 @@ def _post(path: str, body: dict, timeout: float = 600) -> dict:
         raise _unreachable(e) from e
 
 
+def _post_strict(body: dict) -> dict:
+    """The same question with the JSON grammar from the very first token: no room for reasoning. The chat endpoint lets
+    any text come before the JSON (a thinking model's), so a model lost in plain-text drafts never got to its answer.
+    -> the reply in the chat call's shape. Text only: a picture does not go through /apply-template + /completion."""
+    prompt = _post("/apply-template", {k: body[k] for k in ("messages", "chat_template_kwargs")})["prompt"]
+    d = _post("/completion", {"prompt": prompt, "json_schema": body["response_format"]["json_schema"]["schema"],
+                              "n_predict": body["max_tokens"], **{k: body[k] for k in ("temperature", "seed", "top_p")}})
+    return {"choices": [{"message": {"content": d.get("content") or ""},
+                         "finish_reason": "length" if d.get("stop_type") == "limit" else "stop"}]}
+
+
 # ---------- the writer's thinking, live ----------
 # A job's writer calls stream (`stream: true`): the model's reasoning (llama-server's `reasoning_content`, or a
 # <think> block left in the content) goes into job.progress["thinking"] a couple of times a second, the answer is
@@ -699,9 +710,18 @@ class Client:
         }
         # a cut answer (the token limit hit, broken JSON) is asked once more with another seed before it is an error
         thought = ""
+        strict = False   # the first try was lost to the model's reasoning: the second starts with the JSON itself
         for attempt in (1, 2):
             t0 = time.time()
-            if thoughts and not cloud():   # streamed: the same request, its thinking shown as it comes
+            if strict:
+                if thoughts:
+                    thoughts.begin()
+                try:
+                    d = await asyncio.to_thread(_post_strict, body)
+                finally:
+                    if thoughts:
+                        thoughts.end()
+            elif thoughts and not cloud():   # streamed: the same request, its thinking shown as it comes
                 thoughts.begin()
                 try:
                     d = await asyncio.to_thread(_post_stream, "/v1/chat/completions", body, thoughts.piece)
@@ -734,6 +754,13 @@ class Client:
                                           f"{self.model.name} cut its answer short twice: {why}. Try again or another model. {start}")) from e
                 self.retries += 1
                 body = {**body, "seed": seed + 7919}
+                if thought.strip():
+                    # Gemma 4 may reason though enable_thinking is false (its template cannot forbid it), in its thought
+                    # channel or in plain text, to the limit. The budget closes the channel only; the strict call both
+                    if imgs or cloud():   # the cloud's worker passes on /v1/ paths only
+                        body["thinking_budget_tokens"] = 0
+                    else:
+                        strict = True
         fsio.write_text(cache, json.dumps(data, ensure_ascii=False, indent=1))
         if thoughts and thought.strip():   # a job's thinking, beside the answer, not in it: the cached answer stays what it was
             try:
