@@ -1291,18 +1291,19 @@ def _evaluate(c: Ctx, n: dict, stack: set) -> Art:
         fit = render.start_crop(st, w, h, "continue" if start and start[0].start_of else "new")   # a photo's face
         length = videomodels.frames(card, secs)
         text = scene_text(c, nid)
-        old = scene_text(c, nid, legacy=True)   # a drawn look rewrites a hand-written prompt now; 0.3.0 shot it as written
-        if old == text:
-            old = None
+        # (the text its key is made of, the prompt it came from) of the shots made before (earlier_texts; WAN - render)
+        olds = [(t, t) for t in earlier_texts(c, nid)]
+        olds += [(k, t) for t in [text, *(t for t, _ in olds)] if (k := render.said_prompt(card, t))]
 
         def shot_of(s: int) -> tuple[str, Optional[tuple[Path, Path]], str]:
             """(key, cached shot, the prompt it holds) of seed s: a shot made with the earlier prompt is kept, not reshot."""
             k = render.scene_key(text, s, w, h, length, loras, st, refs, card.id, tr, tr_at, end=en, fit=fit, **ak)
             hit = c.cached_shot(k)
-            if not hit and old:
-                k0 = render.scene_key(old, s, w, h, length, loras, st, refs, card.id, tr, tr_at, end=en, fit=fit, **ak)
-                if (hit0 := c.cached_shot(k0)):
-                    return k0, hit0, old
+            if not hit:
+                for keyed, old in olds:
+                    k0 = render.scene_key(keyed, s, w, h, length, loras, st, refs, card.id, tr, tr_at, end=en, fit=fit, **ak)
+                    if (hit0 := c.cached_shot(k0)):
+                        return k0, hit0, old
             return k, hit, text
 
         takes = []
@@ -2027,9 +2028,7 @@ def _evaluate_ref_scene(c: Ctx, n: dict, ins, refl: list[dict], plain: list[dict
         if (u := _upstream(c, clip_in)):
             return u
         text = v2v.prompt_of(prof, scene_text(c, nid) or "")
-        old = v2v.prompt_of(prof, scene_text(c, nid, legacy=True) or "")   # 0.3.0 shot it as written, before a drawn look rewrote it
-        if old == text:
-            old = None
+        olds = [t for t in dict.fromkeys(v2v.prompt_of(prof, x) for x in earlier_texts(c, nid)) if t != text]   # earlier_texts
         if prof["prompt"] == "required" and not (pa and pa.text) and not prof["template"]:
             return Art("error", error=i18n.L("этой LoRA нужен промт: что сделать с клипом", "this LoRA needs a prompt: what to do with the clip"))
         pics = [a.path for a in faces if a.path] if eng == "h3" else []
@@ -2060,7 +2059,7 @@ def _evaluate_ref_scene(c: Ctx, n: dict, ins, refl: list[dict], plain: list[dict
                                f"LoRA not for {card.name} ({', '.join(foreign)}) — the scene will be shot without them"))
         ref = {"mode": "clip", "info": info, "prof": prof, "strength": strength, "guide": guide, "pics": pics, "extra": extra,
                "clip": clip_in[0]}
-        a = _ref_art(c, key_for, seeds, seed, old=old, text=text, seconds=clip_in[0].seconds, model=eng, ref=ref, loras=extra)
+        a = _ref_art(c, key_for, seeds, seed, olds=olds, text=text, seconds=clip_in[0].seconds, model=eng, ref=ref, loras=extra)
         if prof["out"] == "matte":
             a.alpha = a.path.with_suffix(".webm")
             if a.state == "ready" and not a.alpha.exists():
@@ -2111,33 +2110,35 @@ def _evaluate_ref_scene(c: Ctx, n: dict, ins, refl: list[dict], plain: list[dict
     return a
 
 
-def _ref_art(c: Ctx, key_for, seeds: list[int], seed: int, old: Optional[str] = None, **kw) -> Art:
-    """A reference scene's Art: its takes and its shot, here or in a cache, as a scene's. `old`: the prompt as 0.3.0 had it
-    (key_for(s, old)) - a shot made with it is kept, not reshot."""
-    def shot_of(s: int) -> tuple[str, Optional[tuple[Path, Path]], bool]:
+def _ref_art(c: Ctx, key_for, seeds: list[int], seed: int, olds: tuple | list = (), **kw) -> Art:
+    """A reference scene's Art: its takes and its shot, here or in a cache, as a scene's. `olds`: earlier prompts of it
+    (key_for(s, old)) - a shot made with one is kept, not reshot."""
+    def shot_of(s: int) -> tuple[str, Optional[tuple[Path, Path]], Optional[str]]:
         k = key_for(s)
         hit = c.cached_shot(k)
-        if not hit and old:
-            k0 = key_for(s, old)
-            if (hit0 := c.cached_shot(k0)):
-                return k0, hit0, True
-        return k, hit, False
+        if not hit:
+            for old in olds:
+                k0 = key_for(s, old)
+                if (hit0 := c.cached_shot(k0)):
+                    return k0, hit0, old
+        return k, hit, None
     takes = []
     for s in seeds:
         k, hit, _ = shot_of(s)
         takes.append({"seed": s, "key": k, "cached": bool(hit), "png": hit[1] if hit else None})
     key, hit, was_old = shot_of(seed)
-    if was_old:
-        kw["text"] = old
+    if was_old is not None:
+        kw["text"] = was_old
     a = Art("ready" if hit else "todo", key=key, takes=takes, **kw)
     a.path, a.png = hit if hit else render.shot_paths(c.folder / "scenes", key)
     a.checks = checks.saved(a.path) if hit else None
     return a
 
 
-def scene_text(c: Ctx, nid: str, legacy: bool = False) -> Optional[str]:
+def scene_text(c: Ctx, nid: str, legacy: bool = False, cut: bool = False) -> Optional[str]:
     """What H3 gets as a scene's prompt: its «Промт»'s text with the spoken lines woven in for the scene's length
-    (prompts.weave_lines; without lines - the text as it is). None: no prompt or an empty one."""
+    (prompts.weave_lines; without lines - the text as it is). None: no prompt or an empty one. `cut`: the lines woven
+    as before rules_v 14 (actions dropped for room)."""
     pr = c.inputs(nid, "prompt")
     a = _out(c, *pr[0]) if pr and pr[0][0] in c.by else None
     if not a or a.state != "ready":
@@ -2145,7 +2146,15 @@ def scene_text(c: Ctx, nid: str, legacy: bool = False) -> Optional[str]:
     text = look_text(c, nid, pr[0][0], a.text, legacy)
     if cam := camera_words(c, nid):   # in the legacy text too: a shot without the chosen lens is not this scene's
         text = f"{text.rstrip()} {cam}"
-    return prompts.weave_lines(text, a.lines, math.ceil(seconds_of(c.by[nid])), i18n.plan_lang_name(c.proj)) if a.lines else text
+    return prompts.weave_lines(text, a.lines, math.ceil(seconds_of(c.by[nid])), i18n.plan_lang_name(c.proj), not cut) if a.lines else text
+
+
+def earlier_texts(c: Ctx, nid: str) -> list[str]:
+    """The other prompts a shot of this scene may have been made with: 0.3.0 shot a hand-written prompt as written,
+    before a drawn look rewrote it; before rules_v 14 the lines pushed actions out of the timeline."""
+    now = scene_text(c, nid)
+    return [t for t in dict.fromkeys(scene_text(c, nid, legacy, cut) for legacy, cut in ((True, False), (False, True), (True, True)))
+            if t and t != now]
 
 
 def camera_words(c: Ctx, nid: str) -> str:

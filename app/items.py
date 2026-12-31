@@ -439,9 +439,11 @@ def writer_lines(plan: dict) -> str:
         where = ("They must be seen: by default character 1 has them in every scene they are in (in the hands, carried, or "
                  "placed beside them) - name each one in the actions of those scenes; put one elsewhere only when the story "
                  "says so" if plan.get("mode") != "none" else "They must be seen: name each one in the actions of the scenes it is in")
+        from .llm import client
+        in_ru = "the Russian text" if client.lang() == "Russian" else "local"   # the writer's field for the user (client.neutral)
         out.append(f"The video has these objects of the user's: {rows}. {where}. Call each one the same way "
-                   "every time" + (f" (in English by its word: {keys}; in the Russian text by its name)." if keys
-                                   else " (in the Russian text by its name)."))
+                   "every time" + (f" (in English by its word: {keys}; in {in_ru} by its name)." if keys
+                                   else f" (in {in_ru} by its name)."))
     return ("\n".join(out) + "\n") if out else ""
 
 

@@ -574,7 +574,7 @@ def prompt_of(plan: dict, s: dict, names: list[str], place: bool = False, crop: 
         only, "No text, no watermark.") if x)
     if plan.get("rules_v"):   # a plan written since 2026-11-03: its signs drawn as lights (model_prompts.no_signs)
         from .planner.model_prompts import no_signs
-        text = no_signs(text)
+        text = no_signs(text, plan)
     return text
 
 

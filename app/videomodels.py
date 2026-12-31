@@ -264,12 +264,60 @@ _TIME = re.compile(r"^\s*\[\s*\d+(?:[.,]\d+)?\s*s?\s*[-–]\s*\d+(?:[.,]\d+)?\s*
 # what they forbid - LTX put gibberish subtitles under every spoken line (tried 2026-10-23, same seed with and without)
 _NO_TEXT = re.compile(r"\s*No text, subtitles, logos,? (?:or )?watermarks( or people)?\.")
 _ANAMORPHIC = re.compile(r"\banamorphic(\s+lens(es)?)?", re.I)   # LTX letterboxes the picture for it
-_SAYS = re.compile(r"\b(says|whispers|shouts|sings)\b[^:]*,\s*in [A-Z][a-z]+:\s*\"", re.I)   # a spoken line, in the video's language
+# up to rules_v 13 a voiceless model lost the whole row with a spoken line, its action too; shots made so keep their key
+_SAYS_ROW = re.compile(r"\b(says|whispers|shouts|sings)\b[^:]*,\s*in [A-Z][a-z]+:\s*\"", re.I)
+# a spoken line with its quoted words, in any quotes (frontend lib/sceneForm.ts has the same three: keep them alike)
+_SPEECH = re.compile(r'\b(?:says|said|whispers|shouts|sings|asks)\b[^:.!?\n"«“]*:\s*(?:"[^"\n]*"|«[^»\n]*»|“[^”\n]*”)', re.I)
+# where a sentence of the row ends before the speaker (not at «Mr.», «J.»)
+_SENT = re.compile(r'(?<!\bMr\.)(?<!\bMrs\.)(?<!\bMs\.)(?<!\bDr\.)(?<!\bSt\.)(?<!\b[A-Z]\.)(?:(?<=[.!?…])|(?<=[.!?…]["”»]))\s+|\n')
+_JOINT = re.compile(r"[,;]|\b(?:and|then|while|as)\b", re.I)
+_SPEAKER_ONLY = re.compile(r"\s*(?:(?:and|then|while|as)\s+)?(?:\w+ly\s+)*(?:(?:he|she|they|it|character \d+|the|an?)\b[^,;]*)?", re.I)
+_SPEAKER_LEAD = re.compile(r"^(?:(?:and|then|while|as|\w+ly)\b\s*)+", re.I)
+_DANGLES = re.compile(r"(?:[\s,;:—–-]|\b(?:and|then|while|as|before)\b)+$", re.I)
+_GOES_ON = re.compile(r"\s*(?:([,;])\s*)?(?:((?:and then|and|then|while|as|before))\b\s*)?")   # lower case: «Then ...» is a new sentence
+_OWN_SUBJECT = re.compile(r"(?:he|she|they|it|the|an?|his|her|their|character \d+)\b", re.I)
 
 
-def adapt(c: Card, prompt: str, legacy: bool = False) -> str:
+def _cap_first(s: str) -> str:
+    return s[:1].upper() + s[1:]
+
+
+def _silent(text: str) -> str:
+    """A timeline row without its spoken lines: the speaker, the verb and the words go, the actions around them stay."""
+    while m := _SPEECH.search(text):
+        start = max((b.end() for b in _SENT.finditer(text, 0, m.start())), default=0)
+        head, before, tail = text[:start], text[start:m.start()], text[m.end():]
+        # «He nods and the woman says»: the speaker is what follows the last joint that leaves only a speaker
+        cut = next((j.start() for j in reversed(list(_JOINT.finditer(before))) if _SPEAKER_ONLY.fullmatch(before, j.end())), 0)
+        action, who = _DANGLES.sub("", before[:cut]), _DANGLES.sub("", before[cut:]).strip(" ,;")
+        on = _GOES_ON.match(tail)
+        rest = tail[on.end():]
+        if rest and (on.group(1) or on.group(2) or rest[0].islower()):   # the sentence goes on after the words
+            if on.group(2) and _OWN_SUBJECT.match(rest):   # «... as the door opens»: a clause of its own
+                piece, rest = action, _cap_first(rest)
+            elif on.group(2):   # «... and waves»
+                other = _SPEAKER_LEAD.sub("", who)
+                if action and _OWN_SUBJECT.match(other) and on.group(2) in ("and", "then", "and then"):
+                    # «He nods and she says ... and waves»: she waves, not he
+                    piece = f"{action}. {_cap_first(other)}{' then' if 'then' in on.group(2) else ''}"
+                else:
+                    piece = f"{action}{',' if on.group(1) else ''} {on.group(2)}" if action else who
+            else:   # «..., smiling»
+                piece = f"{action or who},"
+            if not (action or who):   # nobody named before the words
+                piece, rest = "", _cap_first(rest)
+        else:
+            piece, rest = action, tail.lstrip(" .,;")
+        if piece and rest[:1].isupper() and piece[-1] not in ".!?…\"”»":
+            piece += "."
+        text = " ".join(x for x in (head.strip(), piece.strip(), rest.strip()) if x)
+    return text
+
+
+def adapt(c: Card, prompt: str, legacy: bool = False, said: bool = False) -> str:
     """H3's prompt -> this model's: the same words without H3's picture tags; the timeline's steps as one paragraph of
-    sentences in their order (LTX and WAN read a flowing description best); WAN without spoken lines and the audio line."""
+    sentences in their order (LTX and WAN read a flowing description best); WAN without spoken lines and the audio line.
+    `said` (and `legacy`): its speech rows dropped whole, as up to rules_v 13 (render.said_prompt)."""
     if c.id == "h3" or not prompt:
         return prompt
     text = _PICTURE_LINE.sub("", prompt)
@@ -283,26 +331,28 @@ def adapt(c: Card, prompt: str, legacy: bool = False) -> str:
             beats.append(_TIME.sub("", r))
             continue
         if beats is not None:
-            out.append(_beats(c, beats))
+            out.append(_beats(c, beats, said or legacy))
             beats = None
         if not c.sound and r.lower().startswith("audio:"):
             continue
         out.append(row)
     if beats is not None:
-        out.append(_beats(c, beats))
+        out.append(_beats(c, beats, said or legacy))
     text = _ANAMORPHIC.sub("widescreen lens, the picture filling the whole frame", _PICTURE.sub("", "\n".join(out)))
     if not legacy:   # the shots of the night of 2026-10-23 before 03:00 (363212f) kept H3's tail: render's legacy key
         text = _NO_TEXT.sub(lambda m: " No people." if m.group(1) else "", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
-def timeline_sentences(c: Card, timeline: str) -> str:
+def timeline_sentences(c: Card, timeline: str, said: bool = False) -> str:
     """A timeline's steps ([0s-2s] ...) as sentences in their order; a model without a voice gets no spoken lines."""
-    return _beats(c, [_TIME.sub("", r.strip()) for r in timeline.splitlines() if r.strip()])
+    return _beats(c, [_TIME.sub("", r.strip()) for r in timeline.splitlines() if r.strip()], said)
 
 
-def _beats(c: Card, beats: list[str]) -> str:
-    keep = [b if b[-1:] in ".!?\"”" else b + "." for b in beats if b and (c.voice or not _SAYS.search(b))]
+def _beats(c: Card, beats: list[str], said: bool = False) -> str:
+    if not c.voice:
+        beats = [b for b in beats if not _SAYS_ROW.search(b)] if said else [_silent(b) for b in beats]
+    keep = [b if b[-1:] in ".!?\"”" else b + "." for b in beats if b]
     return " ".join(keep)
 
 

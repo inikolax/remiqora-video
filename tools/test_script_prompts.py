@@ -217,7 +217,7 @@ def photo_start() -> None:
 
 def third_person() -> None:
     print("ru in the third person (rules_v 7)")
-    ok(writer.RULES_V == 13 and prompts.PROMPT_V == 4, "the versions: rules 13, formula 4")
+    ok(writer.RULES_V == 14 and prompts.PROMPT_V == 4, "the versions: rules 14, formula 4")
     new = writer._system({"mode": "one", "rules_v": 7, "generic": True})
     old = writer._system({"mode": "one", "rules_v": 6, "generic": True})
     ok(new == old + writer.RU_THIRD and "third person" in writer.RU_THIRD and "never \"you\"" in writer.RU_THIRD, "the rule at the end, an older plan without it")

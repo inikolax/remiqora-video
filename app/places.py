@@ -165,7 +165,7 @@ def prompt_of(plan: dict, x: dict) -> str:
     frames copy the place, its gibberish letters with it."""
     if int(plan.get("rules_v") or 0) >= 12:
         from .planner.model_prompts import no_signs   # lazy: the planner imports the studio's modules
-        x = dict(x, en=no_signs(x.get("en") or ""))
+        x = dict(x, en=no_signs(x.get("en") or "", plan))
     if looks.needs_frame(plan):   # a look drawn by every frame: the place painted in its technique (the look's own words)
         frag = looks.look_of(plan)["style_en"]
         return (f"{frag[:1].upper()}{frag[1:]}, not a photograph. An establishing shot of an empty location with nobody in "

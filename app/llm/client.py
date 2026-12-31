@@ -84,6 +84,31 @@ def capped(schema, key: str = "") -> dict:
     return out
 
 
+# The fields for the user are named «ru», «title_ru» ... in the project; a small model follows the name over the words: an
+# English film got its chapters and its people in Russian though nothing asked for Russian (gemma E4B, 2026-12-31). In
+# another text language the model sees neutral names, the answer comes back with ours.
+_RU_JSON = re.compile(r'"ru"(?=\s*:)')
+_RU_FIELD = re.compile(r"\b([a-z]+)_ru\b|\*_ru\b")
+_RU_WORD = re.compile(r"(?<![\w.])ru(?!\w)")
+
+
+def neutral(text: str, words: bool = True) -> str:
+    """The names of the user's fields in a request's text: ru -> local, title_ru -> title_local. `words` False - a text
+    with the user's own words in it: a bare «ru» stays, only names as JSON has them change."""
+    text = _RU_FIELD.sub(lambda m: f"{m[1] or '*'}_local", text)
+    return (_RU_WORD if words else _RU_JSON).sub("local" if words else '"local"', text)
+
+
+def _renamed(x, old: str, new: str):
+    """Every key `old` / `*_old` of a schema or an answer (and a schema's «required») under the name `new`."""
+    def name(k):
+        return new if k == old else k[:-len(old)] + new if isinstance(k, str) and k.endswith("_" + old) else k
+    if isinstance(x, dict):
+        return {name(k): [name(r) for r in v] if k == "required" and isinstance(v, list) else _renamed(v, old, new)
+                for k, v in x.items()}
+    return [_renamed(v, old, new) for v in x] if isinstance(x, list) else x
+
+
 @dataclass
 class LlmModel:
     id: str                    # d<dir index>/<path relative to it>
@@ -637,9 +662,10 @@ class Client:
         """`step`: what this call is to the user while its thinking shows (script, look, places, lines, photo,
         translate, cast) - not a part of the request."""
         system = system.replace("Russian", LANG.get())
-        if LANG.get() != "Russian":   # the fields' names keep their old «_ru», and a model follows the name over the rules
-            system += (f"\n\nLanguage: every field named ru, title_ru, outfit_ru or ending in _ru is written in {LANG.get()}, "
-                       f"never in Russian - the names are historical.")
+        foreign = LANG.get() != "Russian"
+        if foreign:   # (the caps go by our names)
+            system, user, schema = neutral(system), neutral(user, words=False), _renamed(capped(schema), "ru", "local")
+            system += f"\n\nLanguage: every field named local or ending in _local is written in {LANG.get()}."
         if images and not self.model.mmproj:
             raise LLMError(i18n.L(f"Модель {self.model.name} не видит картинок: рядом с ней нет mmproj-файла",
                                   f"The model {self.model.name} does not see pictures: there is no mmproj file next to it"))
@@ -691,6 +717,8 @@ class Client:
             thought = choice["message"].get("reasoning_content") or thought
             try:
                 data = json.loads(text)
+                if foreign:
+                    data = _renamed(data, "local", "ru")
                 break
             except json.JSONDecodeError as e:
                 cut = choice.get("finish_reason") == "length"

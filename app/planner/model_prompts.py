@@ -30,7 +30,7 @@ def for_model(model: str, plan: dict, scene: dict) -> str:
     if c.id == "h3" or prompts.is_raw(scene) or not prompts.is_written(scene):
         return scene.get("prompt") or ""
     text = _wan(c, plan, scene) if videomodels.family(c) == "wan5b" else _ltx(c, plan, scene)
-    return no_signs(text) if plan.get("rules_v") else text   # an older plan's prompt (and key) as it was
+    return no_signs(text, plan) if plan.get("rules_v") else text   # an older plan's prompt (and key) as it was
 
 
 # a sign in the picture is drawn with letters LTX can't spell («EAR WAING» over an empty station, 2026-11-03), though the
@@ -42,7 +42,29 @@ _SIGNS = re.compile(r"\b(?:(?:shop|street|neon|station|store)\s+)?(signage|signb
 _VERB_BEFORE = re.compile(r"\b(?:she|he|they|who|to|and)\s*$", re.I)   # «she signs the paper» is a verb
 
 
-def no_signs(text: str) -> str:
+# from rules_v 14: only words that are nothing but signage (a bare «sign» is often a verb), never inside quoted words.
+# «the man at the bar signs a napkin»: after a place's word, «signs» with an object is the verb
+_SIGNAGE = re.compile(
+    r'(?P<quote>"[^"\n]*"|“[^”\n]*”|«[^»\n]*»)|'
+    r'\b(?:signage|signboards?|billboards?|neon[-\s]+signs?|neon[-\s]+[\w-]+[-\s]+sign|'
+    r'(?:neon[-\s]+)?(?:shop|street|station|store|motel|hotel|bar|caf[eé]|road)[-\s]+'
+    r'(?:sign|signs(?!\s+(?:an?|the|his|her|their|its|my|autographs?|for|up)\b)))\b', re.I)
+
+
+def no_signs(text: str, plan: dict | None = None) -> str:
+    """Signs -> lights. `plan`: one before rules_v 14 keeps the earlier words (its shots' and frames' keys)."""
+    if plan is not None and not prompts._v14(plan):
+        return _no_signs_13(text)
+
+    def light(m: re.Match) -> str:
+        if m["quote"]:
+            return m[0]
+        w = m[0].lower()
+        return "lights" if w == "signage" or w.endswith("s") else "light"
+    return _SIGNAGE.sub(light, text)
+
+
+def _no_signs_13(text: str) -> str:
     def one(m: re.Match) -> str:
         if _VERB_BEFORE.search(text[:m.start()]):
             return m.group(0)
@@ -76,7 +98,10 @@ def _parts(c: videomodels.Card, plan: dict, scene: dict) -> dict:
             # white socks, trousers) - the one function the autopilot's H3 prompt uses (prompts.outfit_hold)
             "outfit": "" if empty or bare or not hold else prompts.outfit_hold(plan, scene),
             "place": place,
-            "action": videomodels.timeline_sentences(c, prompts.scene_timeline(plan, scene)),
+            # rules_v 14: a model without a voice gets the actions alone, timed without the lines that would squeeze them
+            "action": videomodels.timeline_sentences(
+                c, prompts.scene_timeline(plan, scene if c.voice or not prompts._v14(plan) else {**scene, "lines": []}),
+                said=not prompts._v14(plan)),
             "camera": _join(f"The framing of the picture, {prompts.hold_camera(scene)}." if hold else f"{framing}, {cam}{_opt(plan, scene)}.",
                             # a frame drawn by the camera settings: its shot size held, in the family's words
                             prompts.keep_framing(scene, "wan" if videomodels.family(c) == "wan5b" else "ltx")),

@@ -659,6 +659,10 @@ def preview(proj: dict, quality: Optional[str] = None) -> dict:
                         k0 = scene_key(s.get("prompt", ""), t, sw, sh, length, loras, start, ref, c.id, tpath,
                                        tstarts[s["index"]] if tpath else 0.0, legacy=True)
                         k = k0 if is_cached(shots_dir, k0) else k
+                    if not is_cached(shots_dir, k) and (was := said_prompt(c, text)):   # a WAN shot of before rules_v 14
+                        k0 = scene_key(was, t, sw, sh, length, loras, start, ref, c.id, tpath,
+                                       tstarts[s["index"]] if tpath else 0.0, vref, end, fit=fit)
+                        k = k0 if is_cached(shots_dir, k0) else k
                     if c.shoots_as and not is_cached(shots_dir, k):   # an imported shot changed: ours shoots it (shoot_scene's key)
                         k = scene_key(text, t, sw, sh, length, loras, start, ref, c.shoots_as, tpath,
                                       tstarts[s["index"]] if tpath else 0.0, vref, end, fit=fit)
@@ -995,6 +999,16 @@ def scene_graph_preview(proj: dict, index: int, quality: Optional[str] = None) -
     return {"model": card.id, "key": key, "cached": pre["scenes"][index] == "cached", "graph": g, "inputs": inputs}
 
 
+def said_prompt(card: videomodels.Card, prompt: str) -> Optional[str]:
+    """What a voiceless model (WAN) got from `prompt` up to rules_v 13 (a speech row dropped with its action), when that
+    differs from what it gets now: a shot made with it has its key (adapting it again changes nothing). None otherwise."""
+    c = videomodels.shooter(card)
+    if c.voice or not prompt:
+        return None
+    was = videomodels.adapt(c, prompt, said=True)
+    return was if was != videomodels.adapt(c, prompt) else None
+
+
 async def shoot_scene(job: jobs.Job, pid: str, shots_dir: Path, prompt: str, kind: str, seed: int, w: int, h: int,
                       length: int, loras: list[dict], start: Optional[Path], refs: list[Path], quality: str,
                       on_start: Optional[Callable[[str], None]] = None, label: str = "", model: str = "h3",
@@ -1040,6 +1054,9 @@ async def shoot_scene(job: jobs.Job, pid: str, shots_dir: Path, prompt: str, kin
             k0 = scene_key(old_prompt, seed, w, h, length, loras, start, refs, card.id, track, track_start, legacy=True, **ak)
             if is_cached(shots_dir, k0):
                 key = k0
+    if not is_cached(shots_dir, key) and (was := said_prompt(card, prompt)):   # a WAN shot of before rules_v 14
+        k0 = scene_key(was, seed, w, h, length, loras, start, refs, card.id, track, track_start, ref, end, fit=crop)
+        key = k0 if is_cached(shots_dir, k0) else key
     mp4, png = shot_paths(shots_dir, key)
     if not is_cached(shots_dir, key) and card.shoots_as:
         card = videomodels.shooter(card)

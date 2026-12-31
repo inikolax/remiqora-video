@@ -200,6 +200,12 @@ def _v8(plan: dict) -> bool:
     return int((plan or {}).get("rules_v") or 0) >= 8
 
 
+def _v14(plan: dict) -> bool:
+    """rules_v 14 (writer.RULES_V): the timeline keeps every action, a voiceless model keeps the actions of a scene with
+    lines, only explicit signage becomes lights."""
+    return int((plan or {}).get("rules_v") or 0) >= 14
+
+
 def style_of(plan: dict) -> str:
     """The plan's style_en as the models read it: a plan of rules_v 6 loses a film grain the writer (or the user) put in
     it - an image-to-video scene freezes the grain the image model drew. An older plan: as it is (its shots' keys)."""
@@ -300,7 +306,7 @@ def scene_timeline(plan: dict, scene: dict, seconds: Optional[int] = None) -> st
     # walking with a closed mouth (2026-12-10, test 04)
     how = HOW_SUNG if plan.get("clip") and _v8(plan) else None
     return lines_timeline(scene.get("beats_en") or [], [(speaker(plan, ln["who"]), ln["how"], ln["text"]) for ln in lines], seconds,
-                          spoken_lang_name(plan, lines), how)
+                          spoken_lang_name(plan, lines), how, keep_all=_v14(plan))
 
 
 def spoken_lang_name(plan: dict, lines: list[dict]) -> str:
@@ -313,10 +319,57 @@ def spoken_lang_name(plan: dict, lines: list[dict]) -> str:
 
 
 def lines_timeline(beats: list[str], lines: list[tuple[str, str, str]], seconds: int, spoken: str = "Russian",
-                   how_words: Optional[dict] = None) -> str:
+                   how_words: Optional[dict] = None, keep_all: bool = True) -> str:
     """Beats with spoken lines [(who, how, text)]: the first beat, the lines, the rest of the beats. A line gets the
-    seconds its words need (2.5 words a second, at least 2); the beats share what is left, at least a second each
-    (beats past two are dropped to make room). `how_words`: the words for each how (HOW when not given)."""
+    seconds its words need (2.5 words a second, at least 2); the beats share what is left, at least a second each.
+    Every action stays, once and in order: one without a second of its own shares a line's interval, lines past the
+    seconds are grouped. `keep_all` False - a plan before rules_v 14 (its shots' keys): beats past three, and past two
+    when there is no room, are dropped. `how_words`: the words for each how (HOW when not given)."""
+    if not keep_all:
+        return _lines_timeline_13(beats, lines, seconds, spoken, how_words)
+    words_of = how_words or HOW
+    beats = [b.strip() for b in beats if b and b.strip()]
+    speech = [f"{who} {words_of.get(how, 'says')}, in {spoken}: \"{text}\"" for who, how, text in lines]   # spoken: the video's language (i18n.plan_lang)
+    if not speech:
+        if len(beats) > seconds:
+            beats = [" ".join(_sentence(b) for b in g) for g in _groups(beats, seconds)]
+        return "\n".join(_timed([(b, seconds // len(beats) + (k < seconds % len(beats))) for k, b in enumerate(beats)]))
+    need = [max(2, -(-len(text.split()) * 2 // 5)) for _, _, text in lines]   # ceil(words / 2.5)
+    if len(speech) > seconds:
+        speech, need = [" ".join(g) for g in _groups(speech, seconds)], [1] * seconds
+    lead = int(bool(beats) and len(speech) < seconds)   # the first beat's own second, when the lines leave one
+    while sum(need) + lead > seconds:   # long lines on a short scene: squeeze them evenly
+        need[need.index(max(need))] -= 1
+    free = seconds - sum(need)
+    own = min(len(beats), free)   # the beats with seconds of their own: the first and the last ones
+    if not beats:   # no action: the lines take the whole scene
+        need[-1] += free
+    beat_secs = [free // own + (k < free % own) for k in range(own)]
+    tail = len(beats) - max(0, own - 1)
+    items = list(zip(beats[:lead], beat_secs))
+    for actions, line, sec in zip(_groups(beats[lead:tail], len(speech)), speech, need):
+        items.append((" ".join([*map(_sentence, actions), line]), sec))
+    items += list(zip(beats[tail:], beat_secs[1:]))
+    return "\n".join(_timed(items))
+
+
+def _groups(rows: list[str], slots: int) -> list[list[str]]:
+    """`rows` in `slots` runs of near-equal length, in order; the longer runs (and the only rows) first."""
+    at = [-(-i * len(rows) // slots) for i in range(slots + 1)]
+    return [rows[a:b] for a, b in zip(at, at[1:])]
+
+
+def _timed(items: list[tuple[str, int]]) -> list[str]:
+    out, t = [], 0
+    for text, sec in items:
+        out.append(f"[{t}s-{t + sec}s] {text}")
+        t += sec
+    return out
+
+
+def _lines_timeline_13(beats: list[str], lines: list[tuple[str, str, str]], seconds: int, spoken: str,
+                       how_words: Optional[dict]) -> str:
+    """lines_timeline as it was up to rules_v 13, word for word."""
     words_of = how_words or HOW
     beats = [b.strip() for b in beats if b and b.strip()][:3]
     need = [max(2, -(-len(text.split()) * 2 // 5)) for _, _, text in lines]   # ceil(words / 2.5)
@@ -332,13 +385,9 @@ def lines_timeline(beats: list[str], lines: list[tuple[str, str, str]], seconds:
     if beats:
         items.append((beats[0], beat_secs[0]))
     for (who, how, text), sec in zip(lines, need):
-        items.append((f"{who} {words_of.get(how, 'says')}, in {spoken}: \"{text}\"", sec))   # spoken: the video's language (i18n.plan_lang)
+        items.append((f"{who} {words_of.get(how, 'says')}, in {spoken}: \"{text}\"", sec))
     items += list(zip(beats[1:], beat_secs[1:]))
-    out, t = [], 0
-    for text, sec in items:
-        out.append(f"[{t}s-{t + sec}s] {text}")
-        t += sec
-    return "\n".join(out)
+    return "\n".join(_timed(items))
 
 
 # «Склейки внутри сцены»: H3 follows shot markup in its prompt - «[Shot 2] 00:04.000 -
@@ -451,10 +500,11 @@ def split_lines(plan: dict, scene: dict) -> tuple[str, list[dict]]:
     return compose(plan, bare), [{"who": speaker(plan, ln["who"]), "text": ln["text"], "how": ln["how"]} for ln in lines]
 
 
-def weave_lines(text: str, lines: list[dict], seconds: int = SCENE_SECONDS, spoken: str = "Russian") -> str:
+def weave_lines(text: str, lines: list[dict], seconds: int = SCENE_SECONDS, spoken: str = "Russian", keep_all: bool = True) -> str:
     """A prompt and its spoken lines -> the prompt H3 gets: the lines go into its Timeline among the beats
     (lines_timeline; a prompt without a Timeline gets one), the voices first in its Audio line (one is added after the
-    timeline when there is none). No lines: the text as it is."""
+    timeline when there is none). No lines: the text as it is. `keep_all` False: as woven before rules_v 14 (a shot
+    made then is found by it, graph.earlier_texts)."""
     lines = [x for x in (clean_line(ln) for ln in lines or []) if x]
     if not lines:
         return text
@@ -472,7 +522,8 @@ def weave_lines(text: str, lines: list[dict], seconds: int = SCENE_SECONDS, spok
     while end < len(rows) and TIME_TAG.match(rows[end]):
         end += 1
     beats = [TIME_TAG.sub("", r).strip() for r in rows[head + 1:end]]
-    timeline = lines_timeline(beats, [(x["who"], x["how"], x["text"]) for x in lines], seconds, spoken).split("\n")
+    timeline = lines_timeline(beats, [(x["who"], x["how"], x["text"]) for x in lines], seconds, spoken,
+                              keep_all=keep_all).split("\n")
     rows[head + 1:end] = timeline
     who = {x["who"] for x in lines}
     voice = f"Their clear voices speaking {spoken}." if len(who) > 1 else _voice(gender_of(next(iter(who)), text), spoken=spoken)
@@ -953,6 +1004,9 @@ NEW_PLACE = re.compile(r"\b(arriv\w*|enters?|entering|walks? (in)?to (a|an|anoth
                        r"(the )?scene (changes|shifts))\b", re.I)
 TEXT_IN_FRAME = re.compile(r"\b(text|captions?|subtitles?|logos?|watermarks?|lettering|letters|typography|title card|"
                            r"(sign|banner|screen|poster|note) (that )?(reads?|says?|reading|saying)|writ(es|ing) (on|in)|the words)\b", re.I)
+# «strip lights» undress nobody: lighting words are put aside for that one check
+STRIP_LIGHT = re.compile(r"\b(?:strip[-\s]+light(?:s|ing)?|strips? of (?:led )?lights?|"
+                         r"(?:led|light)[-\s]+strips?(?!\s+(?:off|out|down|to|naked|his|her|their)\b))\b", re.I)
 OUTFIT_CHANGE = re.compile(r"\b(takes? off|taking off|puts? on|putting on|chang\w* (into|clothes|outfit)|undress\w*|"
                            r"removes? (her|his|their)|strips?|unbutton\w*|gets? dressed|slips? out of)\b", re.I)
 PEOPLE = re.compile(r"\b(she|he|her|his|him|woman|women|man|men|girl|boy|person|people|crowd|figure|hand|hands|"
@@ -1521,7 +1575,7 @@ def scene_problems(plan: dict, scene: dict) -> list[str]:
                    f"but who does not list them: add {missing} to who or leave them out of the beats")
     if m := TEXT_IN_FRAME.search(en):
         out.append(f"no text, signs or writing in the frame ('{m.group(0)}')")
-    if plan["mode"] != "none" and (m := OUTFIT_CHANGE.search(en)):
+    if plan["mode"] != "none" and (m := OUTFIT_CHANGE.search(STRIP_LIGHT.sub("lighting", en))):
         out.append(f"the outfit never changes ('{m.group(0)}')")
     if plan["mode"] == "none" and (m := PEOPLE.search(en)):
         out.append(f"no people at all in this video ('{m.group(0)}')")

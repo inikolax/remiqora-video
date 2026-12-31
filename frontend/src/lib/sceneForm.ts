@@ -72,8 +72,42 @@ export function compose(f: Fields, own: Lang, seconds: number, frame: boolean): 
 export type Form = 'h3' | 'ltx' | 'wan'
 export const formOf = (model: string): Form => (model === 'h3' ? 'h3' : model.startsWith('wan5b') ? 'wan' : 'ltx')
 
-// a spoken line (videomodels._SAYS), in any quotes the translator leaves («», “”, ""): WAN has no voice
-const SAYS = /\b(says|said|whispers|shouts|sings|asks)\b[^:]*:\s*["«“]/i
+// WAN has no voice: a beat's spoken lines go, the actions around them stay (videomodels._silent: keep them alike)
+const SPEECH = /\b(?:says|said|whispers|shouts|sings|asks)\b[^:.!?\n"«“]*:\s*(?:"[^"\n]*"|«[^»\n]*»|“[^”\n]*”)/i
+const SENT = /(?<!\bMr\.)(?<!\bMrs\.)(?<!\bMs\.)(?<!\bDr\.)(?<!\bSt\.)(?<!\b[A-Z]\.)(?:(?<=[.!?…])|(?<=[.!?…]["”»]))\s+|\n/g
+const JOINT = /[,;]|\b(?:and|then|while|as)\b/gi
+const SPEAKER_ONLY = /^\s*(?:(?:and|then|while|as)\s+)?(?:\w+ly\s+)*(?:(?:he|she|they|it|character \d+|the|an?)\b[^,;]*)?$/i
+const SPEAKER_LEAD = /^(?:(?:and|then|while|as|\w+ly)\b\s*)+/i
+const DANGLES = /(?:[\s,;:—–-]|\b(?:and|then|while|as|before)\b)+$/i
+const GOES_ON = /^\s*(?:([,;])\s*)?(?:((?:and then|and|then|while|as|before))\b\s*)?/
+const OWN_SUBJECT = /^(?:he|she|they|it|the|an?|his|her|their|character \d+)\b/i
+function silent(text: string): string {
+  for (let m = SPEECH.exec(text); m; m = SPEECH.exec(text)) {
+    let start = 0
+    for (const b of text.slice(0, m.index).matchAll(SENT)) start = b.index + b[0].length
+    const head = text.slice(0, start), before = text.slice(start, m.index), tail = text.slice(m.index + m[0].length)
+    const joint = [...before.matchAll(JOINT)].reverse().find((j) => SPEAKER_ONLY.test(before.slice(j.index + j[0].length)))
+    const cut = joint ? joint.index : 0
+    const action = before.slice(0, cut).replace(DANGLES, '')
+    const who = before.slice(cut).replace(DANGLES, '').replace(/^[ ,;]+|[ ,;]+$/g, '')
+    const on = GOES_ON.exec(tail)!
+    let rest = tail.slice(on[0].length), piece = action
+    if (rest && (on[1] || on[2] || /^\p{Ll}/u.test(rest))) {
+      if (on[2] && OWN_SUBJECT.test(rest)) rest = cap(rest)
+      else if (on[2]) {
+        const other = who.replace(SPEAKER_LEAD, '')
+        if (action && OWN_SUBJECT.test(other) && ['and', 'then', 'and then'].includes(on[2]))
+          piece = `${action}. ${cap(other)}${on[2].includes('then') ? ' then' : ''}`
+        else piece = action ? `${action}${on[1] ? ',' : ''} ${on[2]}` : who
+      }
+      else piece = `${action || who},`
+      if (!action && !who) [piece, rest] = ['', cap(rest)]
+    } else rest = tail.replace(/^[ .,;]+/, '')
+    if (piece && /^\p{Lu}/u.test(rest) && !/[.!?…"”»]$/.test(piece)) piece += '.'
+    text = [head.trim(), piece.trim(), rest.trim()].filter(Boolean).join(' ')
+  }
+  return text
+}
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const sentence = (s: string) => { const x = cap(s.trim().replace(/\s+/g, ' ')); return x && !/[.!?"”]$/.test(x) ? x + '.' : x }
 
@@ -84,7 +118,7 @@ export function composeFor(f: Fields, form: Form, seconds: number, frame: boolea
   if (form === 'h3') return compose(f, 'en', seconds, frame)
   const cam = [f.shot && SHOTS[f.shot]?.[1], f.move && MOVES[f.move]?.[1], f.cameraText.trim()].filter(Boolean).join(', ')
   const camera = cam ? sentence(cam) : ''
-  const beats = f.beats.map((b) => b.text).filter((b) => b.trim() && (form === 'ltx' || !SAYS.test(b))).map(sentence)
+  const beats = f.beats.map((b) => form === 'wan' ? silent(b.text) : b.text).filter((b) => b.trim()).map(sentence)
   const parts = form === 'ltx' ? [f.style, f.place, ...beats, camera, f.audio]
     : frame ? [...beats, camera] : [f.place, ...beats, camera, f.style]
   return parts.map(sentence).filter(Boolean).join(' ')

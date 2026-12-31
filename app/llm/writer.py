@@ -325,7 +325,7 @@ def _rules_v2(plan: dict) -> str:
 # words - «девушка едет в ночном трамвае» got a stern 32-year-old twice, once with this rule at the end of the system
 # text: it stands next to the cast's rules (_mode_rules), where the look is written. Nothing fixed: the idea's word
 # decides, nothing said - the writer does. An older plan keeps its brief word for word (its LLM-cache answers).
-RULES_V = 13   # 13: an indoor scene's weather stays outside the windows (prompts.style_in); 2: no «feminine, attractive» in the people's rules (LOOK_RULE_V2) and in Krea's portrait (hero.who_of)
+RULES_V = 14   # 14: the timeline with lines keeps every action, WAN keeps the actions of a scene with lines, only explicit signage becomes lights (prompts._v14); 13: an indoor scene's weather stays outside the windows (prompts.style_in); 2: no «feminine, attractive» in the people's rules (LOOK_RULE_V2) and in Krea's portrait (hero.who_of)
               # 3: no model / tool names in the style (NO_TOOLS_RULE, looks.no_tools); a singer's calm mouth (SING_CALM, frames.SING_CALM)
               # 4: the hero may be an animal / creature / toy / robot (KIND_RULE, cast kind, hero.who_of, frames' «Only this one ...»)
               # 5: a clip with a non-person cast: the singer is that kind, no humans from the lyrics (CLIP_NONPERSON,
@@ -509,7 +509,7 @@ def _model_note(plan: dict) -> str:
     if key == "h3" and not generic(plan):
         return ""   # an older plan: the brief as it always was, H3's answers stay in the LLM cache
     note = MODEL_NOTES.get(key)
-    return f"Video model: {note}\n" if note else ""
+    return f"Video model: {_in_lang(note)}\n" if note else ""
 
 
 def _brief(plan: dict) -> str:
@@ -613,6 +613,30 @@ def _locks_text(plan: dict) -> str:
     return "\n".join(f"Character {i + 1}: {c['en']} Outfit: {c.get('outfit_en', '')}" for i, c in enumerate(plan.get("cast") or []))
 
 
+def _full_looks(plan: dict) -> None:
+    """English texts: beside the English look the model leaves the user's one at «The woman» (gemma E4B, 2026-12-31) -
+    the hero's card then shows the look itself."""
+    if client.lang() != "English":
+        return
+    for c in plan.get("cast") or []:
+        given = c.get("from_actor") or c.get("from_user") or c.get("from_photo")   # the user's own words stay
+        if not given and len((c.get("ru") or "").split()) < 5 and c.get("en"):
+            c["ru"] = c["en"][:1].upper() + c["en"][1:]
+
+
+def _one_based(plan: dict, rows: list[dict]) -> list[dict]:
+    """`who` of one whole reply counted from 1: a small model may count the cast from 0 ([0], [0], [1]), and row by row
+    the 0 would be dropped and the 1 kept as the wrong character. Shifted only when there is a 0 and every number fits
+    0..n-1; else the rows as they are (_take_scene drops what doesn't fit). The reply itself (cached) is not changed."""
+    if plan["mode"] != "several":
+        return rows
+    n = len(plan.get("cast") or [])
+    ids = [x for r in rows if isinstance(r.get("who"), list) for x in r["who"]]
+    if 0 not in ids or not all(x in range(n) for x in ids):
+        return rows
+    return [{**r, "who": [x + 1 for x in r["who"]]} if isinstance(r.get("who"), list) else r for r in rows]
+
+
 def _take_scene(plan: dict, index: int, d: dict) -> None:
     s = plan["scenes"][index]
     if plan["mode"] == "several" and isinstance(d.get("who"), list):
@@ -708,6 +732,7 @@ async def _fix_looks(llm: client.Client, plan: dict, seed: int) -> None:
     elif others and d.get("cast"):
         plan["cast"] = keep + list(d["cast"])
         prompts.fix_cast(plan)
+        _full_looks(plan)
     looks.apply(plan)   # «Вид»: style_en from the look, the heroes by its rules
     items.dress(plan)   # the video's clothes items (plan["items"]) on the first hero
 
@@ -722,11 +747,12 @@ async def _rewrite(llm: client.Client, plan: dict, indices: list[int], why: dict
     item = {**item, "properties": {"scene": {"type": "integer"}, **item["properties"]}, "required": ["scene", *item["required"]]}
     schema = {"type": "object", "properties": {"scenes": {"type": "array", "items": item, "minItems": len(want), "maxItems": len(want)}},
               "required": ["scenes"], "additionalProperties": False}
-    label = "old version, do NOT repeat its actions or wording" if different else "the user's Russian text" if ru_only else "now"
+    label = "old version, do NOT repeat its actions or wording" if different else _in_lang("the user's Russian text") if ru_only else "now"
     keys = ("ru",) if ru_only else ("ru", "beats_en", "place_en", "to_en")
     current = "\n".join(f"scene {i + 1} {label}: " + json.dumps({k: plan["scenes"][i].get(k) for k in keys},
                                                              ensure_ascii=False) for i in sorted(want))
-    problems = "\n".join(f"scene {i + 1}: " + "; ".join(p) for i, p in why.items() if p)
+    named = "ru " if client.lang() == "Russian" else "local "   # «ru must tell ...»: the field as the model sees it (client.neutral)
+    problems = "\n".join(f"scene {i + 1}: " + "; ".join(re.sub(r"^ru ", named, x) for x in p) for i, p in why.items() if p)
     user = (_brief(plan) + "\n" + _mode_rules(plan) + (("\n" + _clip_rules(plan)) if plan.get("clip") else "")
             + "\n\n" + _locks_text(plan)
             + f"\nStyle: {plan.get('style_en', '')}\n\n" + ("The whole video:\n" + _grid_text(plan) if _near(plan, want) is None
@@ -737,7 +763,7 @@ async def _rewrite(llm: client.Client, plan: dict, indices: list[int], why: dict
             + f"\n\nAnswer with scenes {', '.join(str(i + 1) for i in sorted(want))} (field scene = its number).")
     d = await llm.chat_json(_system(plan), user, schema, temperature=1.0 if different else 0.8, seed=seed,
                             max_tokens=500 * len(want) + 200)
-    got = d.get("scenes", [])
+    got = _one_based(plan, d.get("scenes", []))
     order = sorted(want)
     numbers = [int(s.get("scene", 0)) - 1 for s in got]
     if sorted(numbers) != order:   # a small model numbers its answer 1, 2... whatever was asked: take them in order
@@ -904,8 +930,8 @@ def fixed_text(cast: list[dict]) -> str:
     return (f"\n\nThe cast is fixed from the user's actor library: exactly {len(cast)} "
             + ("character" if len(cast) == 1 else "characters") + ", in this order; do not add, remove or change anyone, "
             "do not repeat their looks in the beats:\n" + "\n".join(rows)
-            + ("\nThe idea calls them by these names: in the English fields refer to them as the rules say, never by name; "
-               "the Russian text may use the names." if names else ""))
+            + (_in_lang("\nThe idea calls them by these names: in the English fields refer to them as the rules say, never by name; "
+                        "the Russian text may use the names.") if names else ""))
 
 
 # rules_v 7: the idea's own clothes win over a given hero's card for this video - «она идёт ... на каблуках» got the
@@ -1055,15 +1081,29 @@ async def write(plan: dict, photo: Optional[Path] = None, folder: Optional[Path]
             plan["cast"] = ([hero] if hero else []) + list(d.get("cast") or [])
         take_outfits(plan, d.get("outfits") or [], given)   # rules_v 7: the idea's clothes for this video
         prompts.fix_cast(plan)
+        _full_looks(plan)
         looks.apply(plan)   # «Вид»: style_en from the look, the heroes by its rules
         items.dress(plan)   # the video's clothes items (plan["items"]) on the first hero
-        for i, s in enumerate(d.get("scenes", [])[:n]):
+        for i, s in enumerate(_one_based(plan, d.get("scenes", [])[:n])):
             _take_scene(plan, i, s)
         await _fix_round(llm, plan, plan["seed"])
         vary_cameras(plan)
         items.carry(plan)   # a prop not put down elsewhere: in the first hero's hands (items.unplaced)
         plan["writer"] = {"model": llm.model.name, "seconds": round(time.time() - t0, 1), "calls": llm.calls, "cached": llm.cached}
     return plan
+
+
+def _in_lang(text: str) -> str:
+    """An app-owned line of a user message (chat_json changes «Russian» in the system one only): the text language in
+    force put in. Russian: word for word as it was. Never for a text with the user's words in it."""
+    name = client.lang()
+    if name == "Russian":
+        return text
+    if name == "English":   # beside the English fields «the same in English» says nothing
+        for old, new in (("the same in Russian", "a plain description of the same in English"),
+                         ("what the Russian says", "what local says"), ("the Russian text may use", "the field local may use")):
+            text = text.replace(old, new)
+    return client.neutral(text.replace("Russian", name))   # the fields as the model sees them (client.neutral)
 
 
 OUTLINE_RULES = """This is a long film. First write its outline: one chapter per chain of scenes (a chain is a "new"
@@ -1113,7 +1153,7 @@ async def write_long(plan: dict, photo: Optional[Path] = None, folder: Optional[
         for c in chains:
             idx = [s["index"] for s in plan["scenes"] if s["chain"] == c]
             spans.append((c, idx[0], idx[-1]))
-        user = (_brief(plan) + "\n" + _mode_rules(plan) + "\n\n" + OUTLINE_RULES
+        user = (_brief(plan) + "\n" + _mode_rules(plan) + "\n\n" + _in_lang(OUTLINE_RULES)
                 + f"\n\nThe film has {n} scenes in {len(chains)} chains:\n"
                 + "\n".join(f"chapter {c + 1}: scenes {a + 1}-{b + 1} ({sum(grid_seconds(plan['scenes'][i]) for i in range(a, b + 1)):g} s)" for c, a, b in spans))
         if fixed:
@@ -1133,6 +1173,7 @@ async def write_long(plan: dict, photo: Optional[Path] = None, folder: Optional[
             plan["cast"] = ([hero] if hero else []) + list(d.get("cast") or [])
         take_outfits(plan, d.get("outfits") or [], given)   # rules_v 7: the idea's clothes for this video
         prompts.fix_cast(plan)
+        _full_looks(plan)
         looks.apply(plan)   # «Вид»: style_en from the look, the heroes by its rules
         items.dress(plan)   # the video's clothes items (plan["items"]) on the first hero
         got = d.get("chapters") or []
@@ -1265,7 +1306,7 @@ async def write_clip(plan: dict, photo: Optional[Path] = None, folder: Optional[
                 cast_count = CAST_COUNT["one"]
             elif mode == "several" and not (fixed and len(fixed) > 1):
                 cast_count = (1, 2) if hero else CAST_COUNT["several"]
-            user = (_brief(plan) + "\n" + _mode_rules(plan) + "\n" + _clip_rules(plan) + "\n\n" + TREATMENT_RULES
+            user = (_brief(plan) + "\n" + _mode_rules(plan) + "\n" + _clip_rules(plan) + "\n\n" + _in_lang(TREATMENT_RULES)
                     + (f"\n{IDEA_AS_IS}" if plan["clip"].get("story") == "idea" else "")
                     + f"\n\nThe parts ({len(chapters)} chapters, in order):\n"
                     + "\n".join(f"chapter {k + 1}: {_mmss(c['start'])}-{_mmss(c['end'])}, scenes {c['first'] + 1}-{c['last'] + 1}"
@@ -1297,6 +1338,7 @@ async def write_clip(plan: dict, photo: Optional[Path] = None, folder: Optional[
                 plan["cast"] = ([hero] if hero else []) + list(d.get("cast") or [])
             take_outfits(plan, d.get("outfits") or [], given)   # rules_v 7: the idea's clothes for this video
             prompts.fix_cast(plan)
+            _full_looks(plan)
             looks.apply(plan)   # «Вид»: style_en from the look, the heroes by its rules
             items.dress(plan)   # the video's clothes items (plan["items"]) on the first hero
             got = d.get("chapters") or []
@@ -1315,7 +1357,7 @@ async def write_clip(plan: dict, photo: Optional[Path] = None, folder: Optional[
                                    "treatment; choose each one's shot by its part and its voice.", plan["seed"] + 10 + batch[0])
                 own_words = [i for i in batch if i in typed]
                 if own_words:
-                    await _rewrite(llm, plan, own_words, {}, TRANSLATE_ASK, plan["seed"] + 20 + batch[0], ru_only=True)
+                    await _rewrite(llm, plan, own_words, {}, _in_lang(TRANSLATE_ASK), plan["seed"] + 20 + batch[0], ru_only=True)
                 for i in write + own_words:   # a scene without a place takes its chapter's
                     sc = plan["scenes"][i]
                     if not sc.get("place_en") and sc.get("chapter") is not None and sc["chapter"] < len(plan["outline"]):
@@ -1475,6 +1517,7 @@ async def rewrite_looks(plan: dict, indices: Optional[list[int]] = None, seed: O
                 cast[i].update(en=_ECHO.sub("", str(got.get("en", ""))).strip() or cast[i].get("en", ""),
                                outfit_en=_ECHO.sub("", str(got.get("outfit_en", ""))).strip(), ru_dirty=False)
             prompts.fix_cast(plan)
+            _full_looks(plan)
             looks.apply(plan)   # «Вид»: style_en from the look, the heroes by its rules
             items.dress(plan)   # the video's clothes items (plan["items"]) on the first hero
         check(plan)
@@ -1501,7 +1544,7 @@ async def rewrite_scenes(plan: dict, indices: list[int], how: str = "variant", s
            "variant": "Write a different version of these scenes: another action and angle that still fits the video.",
            "unlocked": "Write these scenes anew; they must fit with the scenes that stay.",
            "fill": "Write these new scenes so they fit between the scenes that stay.",
-           "translate": TRANSLATE_ASK,
+           "translate": _in_lang(TRANSLATE_ASK),
            "frame": ("These scenes start from the user's photo (see STARTS FROM THE USER'S PHOTO above): write them so second 0 "
                      "is exactly that picture and the action grows out of it, while the scene still fits the video.")}[how]
     if note:

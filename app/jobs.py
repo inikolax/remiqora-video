@@ -396,8 +396,10 @@ async def shoot(job: Job, prompt: str, width: int, height: int, length: int, see
         raise
     except EngineError as e:
         # out of video memory after several scenes (a 24 GB cloud card, 2026-11-01: the 5th scene of a run): the
-        # memory is fragmented or a model stayed in - everything out and the same scene once more
-        if "out of memory" in str(e).lower():
+        # memory is fragmented or a model stayed in - everything out and the same scene once more. The same for the
+        # Windows guard of RAM + page file (h3worker.py). KEPT stays: a conditioning free() drops, the node encodes itself
+        said = str(e).lower()
+        if "out of memory" in said or "not enough memory (ram + page file)" in said:
             job.phase = "loading"
             await COMFY.free()
         # the local worker died (2026-11-04, four times in a night: an access violation in torch reading the LTX 2.3
